@@ -5,7 +5,7 @@
 #
 # The two Tesseract folders come from scripts/build_tesseract.py, or from the Tesseract workflow's
 # artifacts (tesseract-macos-arm64, tesseract-macos-x86_64). The script:
-#   1. bundles Tesseract (universal2) and its models;
+#   1. bundles Tesseract (universal2), its models and HeOCR's four models;
 #   2. builds the app with Briefcase and signs every binary with the Developer ID Application
 #      identity, hardened runtime on (Briefcase does this);
 #   3. smoke-tests the signed app on the fixtures;
@@ -22,7 +22,7 @@ PY="${PYTHON:-python3}"
 [ $# -eq 2 ] || { echo "usage: $0 <tess-arm64-dir> <tess-x86_64-dir>"; exit 2; }
 
 "$PY" scripts/prebuild_wheels.py
-"$PY" scripts/assemble_resources.py "$1" "$2"
+"$PY" scripts/assemble_resources.py --models "$1" "$2"
 
 APP="build/heocr_desktop/macos/app/HeOCR.app"
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
