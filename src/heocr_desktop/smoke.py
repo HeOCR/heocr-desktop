@@ -34,11 +34,13 @@ import heocr
 
 from heocr_desktop import batch, engine, exports, i18n, licences, models as menu
 
-_MODEL = re.compile(r"^tesseract:(.+)\.traineddata$")
+# ``tesseract:<model>.traineddata``, or with a pass's role: ``tesseract:latin_review:<model>.traineddata``
+# (heocr's second pass over Latin-script runs, since heocr#264's base). The model is what is checked.
+_MODEL = re.compile(r"^tesseract:(?:[a-z_]+:)?([^:]+)\.traineddata$")
 
 
 def models(doc) -> list[str]:
-    """The Tesseract models a reading used, from its record (``heb``, ``eng``)."""
+    """The Tesseract models a reading used, from its record (``heb``, ``eng``), whatever pass used them."""
     return sorted({m.group(1) for key in getattr(doc, "components", {}) or {} if (m := _MODEL.match(key))})
 
 
