@@ -37,7 +37,7 @@ jobs:
       - run: |
           python -m pip install briefcase==0.4.7
           python scripts/prebuild_wheels.py
-          python scripts/assemble_resources.py build/tess/windows-x64
+          python scripts/assemble_resources.py --models build/tess/windows-x64
           briefcase create windows -a heocr_desktop --no-input
           briefcase build windows -a heocr_desktop --no-input
           python scripts/prune_desktop_bundle.py build/heocr_desktop/windows/app/src/app_packages
