@@ -20,6 +20,10 @@ HeOCR desktop is Apache-2.0. This is every component its macOS app and Windows i
 |---|---|---|---|
 | Tesseract OCR | 5.5.3 | Apache-2.0 | Built from the release tarball by `scripts/build_tesseract.py`: one static executable; no libcurl, no libarchive, no OpenMP, no training tools. Its `configs` folder ships with it |
 | tessdata_best `heb` (`e12c65a`), tessdata_fast `eng` | 4.1.0 | Apache-2.0 | sha256 `dbaa827a…` and `7d4322bd…`, pinned in `tesseract/pins.json`: the files heocr's release gate ran with |
+| HeOCR modern MEASURED (`modern_measured`) | v1.0 | Apache-2.0 | HeOCR/heocr-modern-measured, doi:10.5281/zenodo.24615080. Bundled with the model menu (`assemble_resources.py --models`) |
+| HeOCR Literature MEASURED (`heocr_literature`) | v1.0 | Apache-2.0 | HeOCR/heocr-literature-measured, doi:10.5281/zenodo.24620176. Bundled with the model menu |
+| HeOCR P-hist MEASURED (`phist_v2`) | v1.1 | Apache-2.0 | HeOCR/heocr-p-hist-measured, doi:10.5281/zenodo.24581274. Bundled with the model menu |
+| HeOCR Pointed MEASURED (`heocr_pointed`) | v1.0 | Apache-2.0 | HeOCR/heocr-pointed-measured, doi:10.5281/zenodo.24620184. Bundled with the model menu |
 | Leptonica | 1.87.0 | Leptonica licence (BSD-2-Clause style) | Static, via vcpkg 2026.10.16 |
 | libpng | 1.6.59 | PNG Reference Library License v2 | Static, inside Tesseract |
 | zlib | 1.3.2 | zlib | Static, inside Tesseract |
@@ -30,6 +34,8 @@ HeOCR desktop is Apache-2.0. This is every component its macOS app and Windows i
 | libwebp | 1.6.0 | BSD-3-Clause | Static, inside Tesseract |
 | OpenJPEG | 2.5.4 | BSD-2-Clause | Static, inside Tesseract |
 | libspng | from vcpkg | BSD-2-Clause | Static, inside Tesseract |
+
+The four HeOCR models are fine-tunes of **Rivok Full** (`heb_rivok`, Copyright 2026 Rivok Labs, Apache-2.0), itself a derivative of the tessdata_best models (Copyright Google, Apache-2.0). Each model's NOTICE (credits for the training data, including CC BY-SA 4.0 labels) and LICENSE ship in the app as `licenses/heocr-model-<name>-NOTICE.txt` and `-LICENSE.txt`, pinned by sha256 with the weights in `tesseract/pins.json` (`heocr_models`).
 
 heocr passes Tesseract PNG images only; Leptonica's other image libraries come with its vcpkg port.
 

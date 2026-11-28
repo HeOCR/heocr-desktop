@@ -132,3 +132,28 @@ def test_configure_points_the_engine_elsewhere(monkeypatch, tmp_path):
     engine.configure(tesseract=exe, tessdata=data)
     assert engine.tesseract_path() == exe
     assert engine.tessdata_path() == data
+
+
+def test_the_model_menu_choice_reaches_heocr(monkeypatch, tmp_path):
+    """Without a choice: stock heb, as since #62. With one: heocr's auto, or the bundled model's path."""
+    import heocr
+
+    from heocr_desktop import models
+
+    seen = []
+    real = heocr.extract
+
+    def spy(path, **options):
+        seen.append(options["ocr_model"])
+        return real(path, **{**options, "ocr_model": None})
+
+    monkeypatch.setattr(heocr, "extract", spy)
+    monkeypatch.setattr(models, "MODELS_DIR", tmp_path)
+    (tmp_path / "models.json").write_text('{"files": {"oldprint": {"file": "phist_v2.traineddata"}}}', "utf-8")
+    (tmp_path / "phist_v2.traineddata").write_bytes(b"weights")
+    plain = engine.convert(FIX / "garden.pdf")
+    auto = engine.convert(FIX / "garden.pdf", model="auto")
+    old = engine.convert(FIX / "garden.pdf", model="oldprint")
+    assert seen == [None, "auto", str(tmp_path / "phist_v2.traineddata")]
+    assert plain.chose is None and plain.used == {}
+    assert auto.chose == "auto" and old.chose == "oldprint" and "model" in old.used

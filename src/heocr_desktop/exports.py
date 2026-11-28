@@ -6,11 +6,17 @@
 - ``json``: heocr's full record, UTF-8.
 - ``docx``: Word, from heocr's own writer (``Document.to_docx()``, HeOCR/heocr#124), so the CLI and both
   apps write the same file. It is offered only when the installed heocr has it, and then first.
+
+With the model menu on (``models.enabled()``), Markdown, Word and JSON also say which model read the
+document and why (``note``: ``models.read_with_line``); plain text stays exactly the text.
 """
 
 from __future__ import annotations
 
+import io
 import json
+import zipfile
+from xml.sax.saxutils import escape
 
 import heocr
 
@@ -33,14 +39,42 @@ def formats() -> tuple[str, ...]:
     return (("docx",) if has_docx() else ()) + FORMATS
 
 
-def export(doc, kind: str) -> bytes:
-    """The saved file's bytes for a reading, in one of ``formats()``."""
+def _docx_with_line(data: bytes, line: str) -> bytes:
+    """heocr's Word file with one closing paragraph (left to right) appended to the body."""
+    paragraph = (
+        '<w:p><w:pPr><w:bidi w:val="0"/></w:pPr><w:r><w:t xml:space="preserve">'
+        + escape(line) + "</w:t></w:r></w:p>"
+    )
+    source = zipfile.ZipFile(io.BytesIO(data))
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as target:
+        for item in source.infolist():
+            content = source.read(item.filename)
+            if item.filename == "word/document.xml":
+                xml = content.decode("utf-8")
+                # Before the last section properties if there are any, else before the body closes.
+                at = xml.rfind("<w:sectPr")
+                at = at if at != -1 and at > xml.rfind("</w:p>") else xml.rfind("</w:body>")
+                content = (xml[:at] + paragraph + xml[at:]).encode("utf-8")
+            target.writestr(item, content)
+    return out.getvalue()
+
+
+def export(doc, kind: str, note: dict | None = None) -> bytes:
+    """The saved file's bytes for a reading, in one of ``formats()``.
+
+    ``note`` (model menu on): ``{"line": …, "choice": …, "model": …, "route_reason": …}``."""
     if kind == "docx" and has_docx():
-        return doc.to_docx()
+        data = doc.to_docx()
+        return _docx_with_line(data, note["line"]) if note else data
     if kind == "txt":
         return doc.text.encode("utf-8-sig")
     if kind == "md":
-        return doc.markdown.encode("utf-8")
+        markdown = doc.markdown + ("\n\n" + note["line"] + "\n" if note else "")
+        return markdown.encode("utf-8")
     if kind == "json":
-        return (json.dumps(doc.to_dict(), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        record = doc.to_dict()
+        if note:
+            record["app"] = {k: note.get(k) for k in ("choice", "model", "route_reason", "line")}
+        return (json.dumps(record, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     raise ValueError(f"unknown format {kind!r}; known: {', '.join(formats())}")

@@ -26,6 +26,8 @@ from typing import Callable
 
 import heocr
 
+from heocr_desktop import models
+
 RESOURCES = Path(__file__).resolve().parent / "resources"
 
 # Formats heocr reads only through LibreOffice, which the app does not ship.
@@ -177,6 +179,8 @@ class Result:
     unread: int = 0
     ocr_available: bool = True
     notes: list[str] = field(default_factory=list)  # the app's own notes, e.g. "numbers_not_rechecked"
+    chose: str | None = None  # the model menu's choice (models.CHOICES), or None: stock heb, no menu
+    used: dict = field(default_factory=dict)  # models.used(doc): model, route_reason, choice
 
 
 _hook_lock = threading.Lock()
@@ -237,8 +241,12 @@ def convert(
     path: str | os.PathLike[str],
     report: Callable[[Progress], None] | None = None,
     cancel: threading.Event | None = None,
+    model: str | None = None,
 ) -> Result:
-    """Read one file with heocr, as the app does: bundled OCR, no conversion, no downloads."""
+    """Read one file with heocr, as the app does: bundled OCR, no conversion, no downloads.
+
+    ``model`` is the model menu's choice (``models.CHOICES``: Automatic or one of the four). Without it
+    the app reads with stock Tesseract ``heb``, as it has since #62."""
     _install_page_hook()
     tess = tesseract_path()
     tessdata = tessdata_path()
@@ -250,10 +258,11 @@ def convert(
     try:
         if report:
             report(Progress(stage="reading"))
-        # Select the stock model explicitly even if the upstream default changes.
+        # Without a menu choice, select the stock model explicitly even if the upstream default changes.
+        ocr_model = models.ocr_model(model) if model is not None else None
         options = dict(
             ocr=tess is not None, tesseract=str(tess) if tess else None,
-            convert=False, ocr_lang="heb", ocr_model=None,
+            convert=False, ocr_lang="heb", ocr_model=ocr_model,
         )
         notes: list[str] = []
         doc = heocr.extract(str(path), **options)
@@ -286,4 +295,6 @@ def convert(
         unread=len(doc.unread),
         ocr_available=tess is not None,
         notes=notes,
+        chose=models.normalise(model) if model is not None else None,
+        used=models.used(doc) if model is not None else {},
     )

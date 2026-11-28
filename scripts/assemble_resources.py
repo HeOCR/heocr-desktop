@@ -12,6 +12,10 @@ It also fetches the two models (``heb`` from tessdata_best 4.1.0, ``eng`` from t
 4.1.0) and checks their sha256 against ``tesseract/pins.json``. The resources folder is generated,
 never committed.
 
+``--models`` also bundles HeOCR's four released models (``heocr_models`` in the pins: Hugging Face
+files at pinned revisions, each with its NOTICE and LICENSE, every file checked by sha256) into
+``resources/models``, which turns on the app's model menu (docs/plan-models.md).
+
 On Android an app may run executables only from its native-library folder, so ``--android``
 puts Tesseract at ``build/android/jniLibs/arm64-v8a/libtesseract_exec.so``; the Android build
 copies that folder into the Gradle project.
@@ -51,9 +55,22 @@ def model(name: str, pin: dict) -> Path:
     return cached
 
 
+def heocr_models(resources: Path) -> None:
+    """The four HeOCR models with their NOTICE and LICENSE, into ``resources/models`` and ``licenses``."""
+    folder = resources / "models"
+    folder.mkdir()
+    for key, pin in PINS["heocr_models"]["files"].items():
+        shutil.copy2(model(pin["file"], pin), folder / pin["file"])
+        for part in ("notice", "license"):
+            text = model(f"{key}-{part.upper()}", pin[part])
+            shutil.copy2(text, resources / "licenses" / f"heocr-model-{key}-{part.upper()}.txt")
+    (folder / "models.json").write_text(json.dumps(PINS["heocr_models"], indent=2) + "\n", "utf-8")
+
+
 def main(dirs: list[str]) -> None:
     android = "--android" in dirs
-    builds = [Path(d).resolve() for d in dirs if d != "--android"]
+    with_models = "--models" in dirs
+    builds = [Path(d).resolve() for d in dirs if d not in ("--android", "--models")]
     if not builds:
         sys.exit(__doc__)
     resources = MOBILE_RESOURCES if android else RESOURCES
@@ -95,6 +112,8 @@ def main(dirs: list[str]) -> None:
             shutil.copy2(text, resources / "licenses" / f"{folder.name}-{text.name}")
     info = [json.loads((b / "BUILD_INFO.json").read_text("utf-8")) for b in builds]
     (resources / "BUILD_INFO.json").write_text(json.dumps({"tesseract_builds": info, "tessdata": PINS["tessdata"]}, indent=2) + "\n", "utf-8")
+    if with_models:
+        heocr_models(resources)
     shutil.copy2(ROOT / "THIRD_PARTY_LICENSES.md", resources / "THIRD_PARTY_LICENSES.md")
     if android:
         # An invented sample page for the app's "Try a sample" button (the CI fixture, invented text).
