@@ -125,6 +125,9 @@ def test_strings_are_the_reviewed_design_strings():
 def test_ocr_models_come_from_the_record():
     d = SimpleNamespace(components={"tesseract:heb.traineddata": "sha256:x", "tesseract:eng.traineddata": "sha256:y", "Pillow": "13.0.0"})
     assert view.ocr_models(d) == {"heb", "eng"}
+    review = SimpleNamespace(components={"tesseract:heb.traineddata": "x", "tesseract:latin_review:eng.traineddata": "y",
+                                         "tesseract:latin_review:heocr_pointed.traineddata": "z", "tesseract:latin_review_lang": "heb+eng"})
+    assert view.ocr_models(review) == {"heb", "eng", "heocr_pointed"}  # a non-stock model in any pass still shows
 
 
 def test_app_screens_never_zoom_and_the_reading_can(monkeypatch):
