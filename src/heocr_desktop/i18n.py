@@ -140,7 +140,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "m_cancelled_t": "הקריאה הופסקה",
         "m_cancelled_b": "הפסקת את הקריאה אחרי עמוד {done} מתוך {total}. שום דבר לא נשמר.",
         "read_again": "קריאה מחדש",
-        # The model menu (docs/plan-models.md). DRAFT Hebrew, pending the owner's review.
+        # The model menu (docs/plan-models.md). Hebrew approved by Shay, 2026-11-28.
         "reading_with": "קריאה עם",
         "model_auto": "אוטומטי",
         "model_modern": "מסמכים מודרניים",
@@ -149,7 +149,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "model_pointed": "דפוס מנוקד",
         "model_used": "מודל",
         "read_again_with": "קריאה מחדש עם…",
-        "batch_report_models": "המודלים שנבחרו:",
+        "batch_report_models": "המודלים ששימשו:",
         "nothing_saved": "שום דבר לא נשמר.",
         "zoom_in": "הגדלת הטקסט",
         "zoom_out": "הקטנת הטקסט",
