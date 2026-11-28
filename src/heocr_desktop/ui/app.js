@@ -108,7 +108,7 @@
   function fillModelOptions() {
     if (!MODEL_MENU.length) return;
     var pick = $("model-select");
-    var keep = pick.value || "auto";
+    var keep = pick.value || BOOT.model_default || "modern";
     pick.textContent = "";
     MODEL_MENU.forEach(function (key) {
       var option = document.createElement("option");

@@ -51,7 +51,7 @@ def test_choices_map_to_heocrs_selectors_and_point_its_cache_at_the_bundle(four_
     assert [models.ocr_model(c) for c in models.CHOICES] == [
         "auto", "modern-documents", "modern-literature", "old-print", "pointed"]
     assert os.environ["HEOCR_MODELS"] == str(four_models)
-    assert models.normalise("anything else") == models.AUTO == models.normalise(None)
+    assert models.normalise("anything else") == models.DEFAULT == models.normalise(None) == "modern"
 
 
 def test_without_the_bundle_heocrs_own_cache_is_left_alone(no_models, monkeypatch):

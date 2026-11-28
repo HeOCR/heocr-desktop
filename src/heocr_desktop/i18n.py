@@ -25,7 +25,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "read_again": "Read it again",
         # The model menu (docs/plan-models.md). Hebrew pending the owner's review: shown only with the menu on.
         "reading_with": "Reading with",
-        "model_auto": "Automatic",
+        "model_auto": "Automatic (experimental)",
         "model_modern": "Modern documents",
         "model_literature": "Literature",
         "model_oldprint": "Old print",
@@ -142,7 +142,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "read_again": "קריאה מחדש",
         # The model menu (docs/plan-models.md). Hebrew approved by Shay, 2026-11-28.
         "reading_with": "קריאה עם",
-        "model_auto": "אוטומטי",
+        "model_auto": "אוטומטי (ניסיוני)",
         "model_modern": "מסמכים מודרניים",
         "model_literature": "ספרות",
         "model_oldprint": "דפוס ישן",

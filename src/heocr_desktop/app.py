@@ -85,6 +85,7 @@ def page_html(language: str) -> str:
         "models": bundled_models(),
         # The model menu (docs/plan-models.md): off until the four models ship with the app.
         "model_menu": list(models.CHOICES) if models.enabled() else [],
+        "model_default": models.DEFAULT,
     }
     html = (UI / "index.html").read_text("utf-8")
     html = html.replace("/*STYLE*/", (UI / "app.css").read_text("utf-8"))
@@ -108,8 +109,8 @@ class Api:
         self._last_push = 0.0
         self._last_progress: engine.Progress | None = None
         self._language = i18n.load_language()
-        # The model menu's choice. Not remembered: every launch starts on Automatic (the lead, 2026-11-28).
-        self._model = models.AUTO
+        # The model menu's choice. Not remembered: every launch starts on models.DEFAULT (the lead, 2026-11-28).
+        self._model = models.DEFAULT
 
     # -- page -> app -------------------------------------------------------------------
 

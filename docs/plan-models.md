@@ -25,6 +25,7 @@ All are Apache-2.0, with cards and DOIs. The app also keeps stock `heb` (heocr's
 - **Where:** a "Reading with" control on the start screen, under the drop zone: a native `<select>` labelled by the current choice, with the options **Automatic** (default), **Modern documents**, **Literature**, **Old print** and **Pointed**. The same choice applies to folder runs.
 - **On the result:** the "How it was read" row (`#how`, `#routes`) gains a chip with the model used. With Automatic it reads "Automatic: Old print", and a tooltip and the About-style details give the route reason. A **Read again with…** menu next to Save re-runs the same file with another model.
 - **Persistence:** the choice lasts for the session and resets to Automatic at launch, so a forgotten override never sticks silently. (To decide; see the open questions.)
+- **Default (2026-11-28, the lead):** until heocr's automatic routing passes eval (0.3.1), each launch starts on **Modern documents** (`models.DEFAULT`), heocr 0.3.0's own default family. Automatic stays in the menu as **Automatic (experimental)** / **אוטומטי (ניסיוני)**. Both flip back when 0.3.1's routing passes.
 - **Strings:** the five labels, "Reading with", "Read again with…" and the route-reason phrases are new Hebrew. They go to the owner for review before release; the labels reuse the site's model names where they exist.
 - **No numbers:** the app shows no accuracy figures. About gets one line per model (name, version, licence, DOI) and a link to the held-out tables on heocr.org.
 
