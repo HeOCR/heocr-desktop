@@ -35,7 +35,7 @@ All are Apache-2.0, with cards and DOIs. The app also keeps stock `heb` (heocr's
   1. The `ocr_model` values for the four models and for `auto`.
   2. Whether the four files ship inside the heocr wheel (`models_data/`, as `heocr_modern_v1` did) or the app passes paths.
   3. Where the record carries the chosen model and the route reason, per page and per document. The app shows and saves exactly that.
-  4. A heocr version or tag to pin.
+  4. A heocr version or tag to pin. Until heocr publishes a release, integration pins heocr at the router PR's merge commit (`heocr @ git+…@<sha>`, as #62 does now). It moves to the tagged release once one exists.
 - **Written to the output:**
   - The JSON record carries heocr's own fields.
   - Markdown and Word get one closing line: "Read with HeOCR <version>, model <name> (<automatic: reason>)."
@@ -43,7 +43,10 @@ All are Apache-2.0, with cards and DOIs. The app also keeps stock `heb` (heocr's
 
 ## 3. Bundling
 
-- **Preferred:** the models come inside the pinned heocr wheel, so the app needs no model code of its own. If they don't, `scripts/assemble_resources.py` fetches the four files from Hugging Face at a pinned revision, with sha256 pins in `tesseract/pins.json` (a new `heocr_models` section), like tessdata today.
+- **Either way works:** the app is built so it doesn't depend on which path pipeline picks.
+  - **If heocr bundles the four files** in its wheel (`models_data/`), the app uses them as they come.
+  - **If it doesn't,** `scripts/assemble_resources.py` fetches the four files from Hugging Face at a pinned revision, checks each against a sha256 pin in `tesseract/pins.json` (a new `heocr_models` section, like tessdata today), and puts them in `resources/models/`. The app then passes heocr each file's path, or sets `HEOCR_MODELS` to that folder.
+  - In both cases, a missing or mismatched file fails the build, not the user's reading.
 - **Licences:** each model's LICENSE and NOTICE ship in the app, and `THIRD_PARTY_LICENSES.md` gains a row per model with its DOI.
 - **Size:** the models add about 30–40 MB (5–12 MB each) to the DMG and MSI, which were about 58 MB and 30 MB. #67 (trim unused bundle files and debug symbols) offsets part of that.
 
@@ -83,4 +86,4 @@ All are Apache-2.0, with cards and DOIs. The app also keeps stock `heb` (heocr's
 1. Should the manual choice persist across launches? (Proposed: no, Automatic at every launch.)
 2. Markdown and Word get the "Read with…" line; plain text does not. Agreed?
 3. Is Android in scope for this round? (Proposed: no; desktop first, Android after.)
-4. Does SignPath for Windows go ahead before 0.3.0, or does 0.3.0 ship unsigned with the asterisk as 0.2.0 did?
+4. **For the owner:** did SignPath Foundation answer the application of 2026-11-19 (heocrproject@gmail.com, which I can't read)? If it's approved, the Windows build gets signed before 0.3.0; if not, 0.3.0 ships unsigned with the asterisk, as 0.2.0 did.
