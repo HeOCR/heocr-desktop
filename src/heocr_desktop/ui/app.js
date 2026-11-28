@@ -54,6 +54,7 @@
     if (currentMessage) localizeMessage();
     if (batchResult) localizeBatch();
     setShortcutTitles();
+    fillModelOptions();
     $("about-version").textContent = t("version", { v: BOOT.version, h: BOOT.heocr, t: BOOT.tesseract });
     if (current) {
       showChips(current);
@@ -100,6 +101,46 @@
     return el;
   }
 
+  // The model menu (docs/plan-models.md): Automatic or one of the four, shown only when the app
+  // ships the models (BOOT.model_menu). The choice is not remembered between launches.
+  var MODEL_MENU = BOOT.model_menu || [];
+
+  function fillModelOptions() {
+    if (!MODEL_MENU.length) return;
+    var pick = $("model-select");
+    var keep = pick.value || "auto";
+    pick.textContent = "";
+    MODEL_MENU.forEach(function (key) {
+      var option = document.createElement("option");
+      option.value = key;
+      option.textContent = t("model_" + key);
+      pick.appendChild(option);
+    });
+    pick.value = keep;
+    var again = $("again-select");
+    again.textContent = "";
+    var first = document.createElement("option");
+    first.value = "";
+    first.textContent = t("read_again_with");
+    again.appendChild(first);
+    MODEL_MENU.forEach(function (key) {
+      var option = document.createElement("option");
+      option.value = key;
+      option.textContent = t("model_" + key);
+      again.appendChild(option);
+    });
+    $("model-pick").hidden = false;
+  }
+
+  function modelChip(r) {
+    if (!r.chose) return null;
+    var label = t("model_" + r.chose);
+    if (r.chose === "auto") label += ": " + (r.model_choice ? t("model_" + r.model_choice) : (r.model || "?"));
+    var el = chip(label);
+    if (r.route_reason) el.title = r.route_reason;
+    return el;
+  }
+
   function showChips(r) {
     var box = $("chips");
     box.textContent = "";
@@ -122,6 +163,9 @@
       if (sources.ocr) routeBox.appendChild(chip(t("route_ocr")));
     }
     box.appendChild(chip(t("seconds", { s: r.seconds })));
+    var used = modelChip(r);
+    if (used) routeBox.appendChild(used);
+    $("again-select").hidden = !(MODEL_MENU.length && r.chose);
     $("how").hidden = !routeBox.childElementCount;
     var notes = $("notes");
     notes.textContent = "";
@@ -644,6 +688,17 @@
     });
     $("again").addEventListener("click", openFile);
     $("message-again").addEventListener("click", openFile);
+    $("model-select").addEventListener("change", function () {
+      if (api()) api().set_model(this.value);
+    });
+    $("again-select").addEventListener("change", function () {
+      var choice = this.value;
+      this.value = "";
+      if (choice && !working && api()) {
+        $("model-select").value = choice;
+        api().read_again(choice);
+      }
+    });
     $("message-retry").addEventListener("click", function () {
       if (!working && api()) api().retry();
     });

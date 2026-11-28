@@ -18,7 +18,7 @@ from importlib import metadata
 from pathlib import Path
 from uuid import uuid4
 
-from heocr_desktop import batch, engine, exports, i18n, licences, menus, render, reveal
+from heocr_desktop import batch, engine, exports, i18n, licences, menus, models, render, reveal
 
 UI = Path(__file__).resolve().parent / "ui"
 APP_NAME = "HeOCR"
@@ -56,10 +56,18 @@ def bundled_models() -> list[dict]:
         files = info["tessdata"]["files"]
     except (OSError, ValueError, KeyError):
         return []
-    return [
+    stock = [
         {"name": Path(name).stem, "origin": pin.get("origin", ""), "licence": "Apache-2.0"}
         for name, pin in sorted(files.items())
     ]
+    # HeOCR's own models, when the build bundled them (docs/plan-models.md): name, version, DOI, and the
+    # model they derive from. No accuracy figures here; those are the site's held-out tables.
+    own = [
+        {"name": pin["name"], "origin": f"{pin['repo']} · doi:{pin['doi']} · from {pin['derived_from']}",
+         "licence": pin.get("licence", "Apache-2.0")}
+        for pin in models.bundled().values()
+    ]
+    return own + stock
 
 
 def page_html(language: str) -> str:
@@ -75,6 +83,8 @@ def page_html(language: str) -> str:
         "platform": sys.platform,
         "suffixes": list(engine.SUPPORTED_SUFFIXES),
         "models": bundled_models(),
+        # The model menu (docs/plan-models.md): off until the four models ship with the app.
+        "model_menu": list(models.CHOICES) if models.enabled() else [],
     }
     html = (UI / "index.html").read_text("utf-8")
     html = html.replace("/*STYLE*/", (UI / "app.css").read_text("utf-8"))
@@ -98,6 +108,8 @@ class Api:
         self._last_push = 0.0
         self._last_progress: engine.Progress | None = None
         self._language = i18n.load_language()
+        # The model menu's choice. Not remembered: every launch starts on Automatic (the lead, 2026-11-28).
+        self._model = models.AUTO
 
     # -- page -> app -------------------------------------------------------------------
 
@@ -105,6 +117,27 @@ class Api:
         if language in i18n.STRINGS:
             self._language = language
             i18n.save_language(language)
+
+    def set_model(self, choice: str) -> str:
+        """The page's model menu: Automatic or one of the four. Returns the choice kept."""
+        self._model = models.normalise(choice)
+        return self._model
+
+    def read_again(self, choice: str) -> bool:
+        """Read the same file again with another model (the result's "Read again with…")."""
+        self.set_model(choice)
+        return self.retry()
+
+    def _menu_choice(self) -> str | None:
+        return self._model if models.enabled() else None
+
+    def _note(self, r: engine.Result) -> dict | None:
+        """What Markdown, Word and JSON say about the model (not plain text), when the menu is on."""
+        if r.chose is None:
+            return None
+        import heocr
+
+        return {**r.used, "choice": r.chose, "line": models.read_with_line(r.used, heocr.__version__, r.chose)}
 
     def open_file(self) -> None:
         import webview
@@ -178,6 +211,10 @@ class Api:
             "text": doc.text if r.kind == "ok" else "",
             "markdown": doc.markdown if r.kind == "ok" else "",
             "formats": list(exports.formats()),
+            "chose": r.chose,
+            "model": r.used.get("model"),
+            "model_choice": r.used.get("choice"),
+            "route_reason": r.used.get("route_reason"),
         }
 
     def save(self, kind: str) -> dict | None:
@@ -196,7 +233,7 @@ class Api:
             return None
         target = target[0] if isinstance(target, (list, tuple)) else target
         target = Path(target)
-        target.write_bytes(exports.export(r.doc, kind))
+        target.write_bytes(exports.export(r.doc, kind, self._note(r)))
         path = reveal.local_file(target)
         token = None
         if self._result is r:
@@ -261,7 +298,8 @@ class Api:
         payload = {"kind": "batch_read_error"}
         try:
             result = batch.convert_folder(
-                folder, self._start_batch_file, self._progress, self._cancel, language=self._language
+                folder, self._start_batch_file, self._progress, self._cancel, language=self._language,
+                model=self._menu_choice(),
             )
             files = [item["output"] for item in result.items if "output" in item]
             token = None
@@ -291,7 +329,7 @@ class Api:
 
     def _run(self, path: Path) -> None:
         try:
-            result = engine.convert(path, report=self._progress, cancel=self._cancel)
+            result = engine.convert(path, report=self._progress, cancel=self._cancel, model=self._menu_choice())
             if self._cancel.is_set():
                 # Unpaginated formats may complete without reaching a cancel checkpoint.
                 raise engine.Cancelled()

@@ -10,7 +10,9 @@ from itertools import count
 from pathlib import Path
 from typing import Callable
 
-from heocr_desktop import engine, exports, i18n
+import heocr
+
+from heocr_desktop import engine, exports, i18n, models
 
 REPORT_NAME = "batch-report.txt"
 
@@ -77,6 +79,14 @@ def _report_bytes(items: list[dict], total: int, cancelled: bool, language: str)
             unread = item["unread"]
             warning = strings["unread_1" if unread == 1 else "unread_n"].format(n=unread)
             lines.append(f"- {name}: {warning}")
+    chosen = [item for item in items if item.get("model")]
+    if chosen:
+        # The model menu (docs/plan-models.md): which model read each file, and with Automatic why.
+        lines.extend(("", strings["batch_report_models"]))
+        for item in chosen:
+            name = json.dumps(item["name"], ensure_ascii=False)
+            reason = f" ({item['route_reason']})" if item.get("route_reason") else ""
+            lines.append(f"- {name}: {item['model']}{reason}")
     lines.extend(("", strings["batch_report_failures"].format(n=len(failures))))
     for item in failures:
         name = json.dumps(item["name"], ensure_ascii=False)
@@ -91,6 +101,7 @@ def convert_folder(
     cancel: threading.Event,
     *,
     language: str = "en",
+    model: str | None = None,
 ) -> BatchResult:
     files = sorted(
         (p for p in folder.iterdir() if not p.name.startswith(".") and not p.is_symlink() and p.is_file()),
@@ -103,7 +114,7 @@ def convert_folder(
             break
         start_file(path.name, index, len(files))
         try:
-            result = engine.convert(path, report=report, cancel=cancel)
+            result = engine.convert(path, report=report, cancel=cancel, model=model)
         except engine.Cancelled:
             break
         except Exception:
@@ -113,11 +124,17 @@ def convert_folder(
         if cancel.is_set():
             break
         item = {"name": path.name, "kind": result.kind, "unread": result.unread}
+        note = None
+        if result.chose is not None:
+            item["model"] = result.used.get("model") or "unknown"
+            item["route_reason"] = result.used.get("route_reason")
+            note = {**result.used, "choice": result.chose,
+                    "line": models.read_with_line(result.used, heocr.__version__, result.chose)}
         if result.kind == "ok":
             doc = result.doc
             item["pages"] = doc.page_count if doc.page_count is not None else len(doc.pages)
             try:
-                data = exports.export(doc, "docx")
+                data = exports.export(doc, "docx", note)
                 if cancel.is_set():
                     break
                 if directory is None:

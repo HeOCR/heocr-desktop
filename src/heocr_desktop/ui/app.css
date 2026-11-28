@@ -383,3 +383,9 @@ dialog#about::backdrop { background: var(--scrim); }
   .scan { min-height: 0; padding: 18px 24px; } .sheet-lines { gap: 10px; } .work { gap: 12px; } #view-reading, #view-message { padding: 16px 32px; } }
 /* Windows draws its own scrollbars; keep the layout steady when they appear */
 .reader, .index { scrollbar-gutter: stable; }
+
+/* The model menu (docs/plan-models.md): native selects, shown only when the app ships the models. */
+.model-pick { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.model-pick select, .again-select { font: inherit; font-size: 13px; min-height: 28px; padding: 2px 8px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--control-line); border-radius: var(--radius); }
+.model-pick select:focus-visible, .again-select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
