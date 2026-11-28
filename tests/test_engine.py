@@ -135,7 +135,7 @@ def test_configure_points_the_engine_elsewhere(monkeypatch, tmp_path):
 
 
 def test_the_model_menu_choice_reaches_heocr(monkeypatch, tmp_path):
-    """Without a choice: stock heb, as since #62. With one: heocr's auto, or the bundled model's path."""
+    """Without a choice: stock heb, as since #62. With one: heocr's selector (heocr#264)."""
     import heocr
 
     from heocr_desktop import models
@@ -149,11 +149,9 @@ def test_the_model_menu_choice_reaches_heocr(monkeypatch, tmp_path):
 
     monkeypatch.setattr(heocr, "extract", spy)
     monkeypatch.setattr(models, "MODELS_DIR", tmp_path)
-    (tmp_path / "models.json").write_text('{"files": {"oldprint": {"file": "phist_v2.traineddata"}}}', "utf-8")
-    (tmp_path / "phist_v2.traineddata").write_bytes(b"weights")
     plain = engine.convert(FIX / "garden.pdf")
     auto = engine.convert(FIX / "garden.pdf", model="auto")
     old = engine.convert(FIX / "garden.pdf", model="oldprint")
-    assert seen == [None, "auto", str(tmp_path / "phist_v2.traineddata")]
+    assert seen == [None, "auto", "old-print"]
     assert plain.chose is None and plain.used == {}
     assert auto.chose == "auto" and old.chose == "oldprint" and "model" in old.used

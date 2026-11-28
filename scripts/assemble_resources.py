@@ -55,12 +55,48 @@ def model(name: str, pin: dict) -> Path:
     return cached
 
 
+def heocr_model_table() -> dict:
+    """heocr's released-model table (``heocr.models.MODELS``) at the commit pyproject.toml pins.
+
+    heocr's models.py uses only the standard library, so it is loaded on its own, from the pinned commit,
+    without installing heocr into the build job."""
+    import importlib.util
+    import re
+
+    commit = re.search(r"HeOCR/heocr\.git@([0-9a-f]{40})", (ROOT / "pyproject.toml").read_text("utf-8"))[1]
+    source = CACHE / f"heocr-models-{commit}.py"
+    if not source.is_file():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        url = f"https://raw.githubusercontent.com/HeOCR/heocr/{commit}/src/heocr/models.py"
+        print("fetch", url, flush=True)
+        with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 - a pinned commit
+            source.write_bytes(response.read())
+    spec = importlib.util.spec_from_file_location("heocr_pinned_models", source)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look the module up while the class is built
+    spec.loader.exec_module(module)
+    return module.MODELS
+
+
+def check_heocr_pins() -> None:
+    """The app's model pins must be heocr's own: heocr checks each file's sha256 when it loads it."""
+    MODELS = heocr_model_table()
+    for key, pin in PINS["heocr_models"]["files"].items():
+        released = MODELS.get(pin["heocr_name"])
+        if released is None or released.sha256 != pin["sha256"] or released.hf_revision != pin["revision"]:
+            sys.exit(f"pins.json heocr_models.{key} differs from heocr's {pin['heocr_name']}")
+
+
 def heocr_models(resources: Path) -> None:
-    """The four HeOCR models with their NOTICE and LICENSE, into ``resources/models`` and ``licenses``."""
+    """The four HeOCR models with their NOTICE and LICENSE, into ``resources/models`` and ``licenses``.
+
+    Each file is saved under heocr's model name, so heocr finds it when the app sets ``HEOCR_MODELS``
+    to that folder (``heocr_desktop.models``)."""
+    check_heocr_pins()
     folder = resources / "models"
     folder.mkdir()
     for key, pin in PINS["heocr_models"]["files"].items():
-        shutil.copy2(model(pin["file"], pin), folder / pin["file"])
+        shutil.copy2(model(pin["file"], pin), folder / f"{pin['heocr_name']}.traineddata")
         for part in ("notice", "license"):
             text = model(f"{key}-{part.upper()}", pin[part])
             shutil.copy2(text, resources / "licenses" / f"heocr-model-{key}-{part.upper()}.txt")

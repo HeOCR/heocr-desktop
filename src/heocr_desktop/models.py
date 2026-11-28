@@ -2,20 +2,22 @@
 
 docs/plan-models.md. The owner's decision of 2026-11-28: one app, automatic by default, manual override.
 
-**Stub contract.** pipeline is building heocr's four-route ``auto`` router. Until its contract lands,
-the values below are this app's stub, and everything heocr-specific lives here so that adopting the
-real contract is a change to this file only:
+**heocr's router contract** (HeOCR/heocr#264, pinned at its merge commit). Everything heocr-specific lives
+here:
 
-- ``OCR_MODEL``: the ``ocr_model`` value passed to ``heocr.extract`` for each menu choice.
-- ``used(doc)``: where the record says which model read a document, and why (``model``, ``route_reason``).
+- ``OCR_MODEL``: the ``ocr_model`` selector passed to ``heocr.extract`` for each menu choice: ``auto``, or a
+  domain (``modern-documents``, ``modern-literature``, ``old-print``, ``pointed``), which bypasses the probe.
+- ``HEOCR_NAME``: the model name heocr records for each choice, e.g. ``heocr_phist_measured``.
+- ``used(doc)``: the record's decision, ``options.ocr.model_route`` (``model``, ``reason``, ``domain``), and
+  ``unavailable`` when Automatic fell back to stock ``heb``.
 
-The menu is shown only when ``enabled()``: when the build bundled the four models
-(``scripts/assemble_resources.py --models`` puts them in ``resources/models``), or with the developer
-switch ``HEOCR_DESKTOP_MODELS=1``. Otherwise the app reads with stock Tesseract ``heb`` as before
-(#62), so nothing changes for users until the models ship.
+The app bundles the four files under those names in ``resources/models``
+(``scripts/assemble_resources.py --models``) and points heocr's model cache, ``HEOCR_MODELS``, at that
+folder; heocr checks each file's pinned sha256 when it loads it. Nothing is downloaded.
 
-A manual choice passes heocr the bundled file's path when there is one (heocr reads any
-``.traineddata`` path), so the four manual choices work before heocr's router knows their names.
+The menu is shown only when ``enabled()``: when the build bundled the four models, or with the developer
+switch ``HEOCR_DESKTOP_MODELS=1`` (then heocr's own cache is used). Otherwise the app reads with stock
+Tesseract ``heb`` as before (#62), so nothing changes for users until the models ship.
 """
 
 from __future__ import annotations
@@ -30,17 +32,23 @@ AUTO = "auto"
 # The menu, in order. The keys are the app's own; the labels are i18n strings ``model_<key>``.
 CHOICES = (AUTO, "modern", "literature", "oldprint", "pointed")
 
-# STUB: heocr's ocr_model values. auto = heocr's router; the four = the released models' file stems
-# (HeOCR/heocr-modern-measured, -literature-measured, -p-hist-measured, -pointed-measured on HF).
+# heocr's ocr_model selectors (heocr#264): auto = the router; the four domains bypass its probe.
 OCR_MODEL: dict[str, str] = {
     AUTO: "auto",
-    "modern": "modern_measured",
+    "modern": "modern-documents",
+    "literature": "modern-literature",
+    "oldprint": "old-print",
+    "pointed": "pointed",
+}
+# The model name heocr records for each choice (its pinned measured models).
+HEOCR_NAME: dict[str, str] = {
+    "modern": "heocr_modern_measured",
     "literature": "heocr_literature",
-    "oldprint": "phist_v2",
+    "oldprint": "heocr_phist_measured",
     "pointed": "heocr_pointed",
 }
 # heocr's model name -> the menu key, to label what Automatic chose.
-CHOICE_OF_MODEL = {model: key for key, model in OCR_MODEL.items() if key != AUTO}
+CHOICE_OF_MODEL = {model: key for key, model in HEOCR_NAME.items()}
 
 
 def bundled() -> dict:
@@ -49,22 +57,25 @@ def bundled() -> dict:
         files = json.loads((MODELS_DIR / "models.json").read_text("utf-8"))["files"]
     except (OSError, ValueError, KeyError):
         return {}
-    return {key: pin for key, pin in files.items() if (MODELS_DIR / pin["file"]).is_file()}
+    return {key: pin for key, pin in files.items()
+            if (MODELS_DIR / f"{pin.get('heocr_name', '')}.traineddata").is_file()}
 
 
 def enabled() -> bool:
     """Whether the menu is on: all four models bundled, or the developer switch."""
-    return os.environ.get("HEOCR_DESKTOP_MODELS") == "1" or len(bundled()) == len(CHOICES) - 1
+    return os.environ.get("HEOCR_DESKTOP_MODELS") == "1" or len(bundled()) == len(HEOCR_NAME)
+
+
+def use_bundled() -> None:
+    """Point heocr's model cache at the app's bundled models, when the build has them."""
+    if len(bundled()) == len(HEOCR_NAME):
+        os.environ["HEOCR_MODELS"] = str(MODELS_DIR)
 
 
 def ocr_model(choice: object) -> str:
-    """The ``ocr_model`` value heocr gets for a menu choice: ``auto``, or a manual model as the
-    bundled file's path when the app ships it, else heocr's name for it."""
-    key = normalise(choice)
-    if key == AUTO:
-        return OCR_MODEL[AUTO]
-    pin = bundled().get(key)
-    return str(MODELS_DIR / pin["file"]) if pin else OCR_MODEL[key]
+    """The ``ocr_model`` selector heocr gets for a menu choice (and heocr's cache set to the bundled models)."""
+    use_bundled()
+    return OCR_MODEL[normalise(choice)]
 
 
 def normalise(choice: object) -> str:
@@ -73,29 +84,25 @@ def normalise(choice: object) -> str:
 
 
 def used(doc) -> dict:
-    """Which model read the document and why, from heocr's record.
+    """Which model read the document and why, from heocr's record (``options.ocr.model_route``).
 
-    STUB: the record fields are ``model`` and ``route_reason``, on the document (and, when the router
-    decides page by page, on its pages). Without them the model comes from the Tesseract components
-    the record lists, and the reason is unknown.
+    ``route_reason`` is heocr's reason code (``probe``, ``probe_unsure``, ``manual_override``,
+    ``born_digital``…). ``unavailable`` names the model Automatic asked for when it fell back to stock
+    ``heb``. Without a route the model comes from the Tesseract components the record lists.
     """
-    model = getattr(doc, "model", None)
-    reason = getattr(doc, "route_reason", None)
-    if isinstance(model, str) and model.endswith(".traineddata"):  # a path the app passed
-        model = Path(model).stem
+    record = doc.to_dict() if hasattr(doc, "to_dict") else {}
+    route = ((record.get("options") or {}).get("ocr") or {}).get("model_route") or {}
+    model, reason = route.get("model"), route.get("reason")
     if model is None:
-        record = doc.to_dict() if hasattr(doc, "to_dict") else {}
-        model = record.get("model")
-        reason = reason or record.get("route_reason")
-        if model is None:
-            components = (record.get("producer") or {}).get("components", {}) or getattr(doc, "components", {}) or {}
-            names = sorted(
-                key[len("tesseract:"):-len(".traineddata")]
-                for key in components
-                if key.startswith("tesseract:") and key.endswith(".traineddata") and key != "tesseract:eng.traineddata"
-            )
-            model = names[0] if len(names) == 1 else (",".join(names) or None)
-    return {"model": model, "route_reason": reason, "choice": CHOICE_OF_MODEL.get(model)}
+        components = (record.get("producer") or {}).get("components", {}) or {}
+        names = sorted(
+            key[len("tesseract:"):-len(".traineddata")]
+            for key in components
+            if key.startswith("tesseract:") and key.endswith(".traineddata") and key != "tesseract:eng.traineddata"
+        )
+        model = names[0] if len(names) == 1 else (",".join(names) or None)
+    return {"model": model, "route_reason": reason, "domain": route.get("domain"),
+            "unavailable": route.get("unavailable"), "choice": CHOICE_OF_MODEL.get(model)}
 
 
 def read_with_line(info: dict, heocr_version: str, chose: str) -> str:
@@ -106,4 +113,7 @@ def read_with_line(info: dict, heocr_version: str, chose: str) -> str:
     if chose == AUTO:
         reason = info.get("route_reason")
         line += f" (automatic: {reason})" if reason else " (automatic)"
-    return line + "."
+    line += "."
+    if info.get("unavailable"):
+        line += f" {info['unavailable']} was not available, so stock heb read it."
+    return line
