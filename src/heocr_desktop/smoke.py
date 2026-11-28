@@ -12,6 +12,10 @@ Every reading also records the Tesseract models it used and the document's flags
 The structured PDF and Word fixtures also round-trip through the app's Word exporter.
 Fixtures with a ``batch_name`` also run together in a folder to check Word copies and the batch report.
 OCR must use the shipped stock ``heb`` model. ``eng`` may also be used for number checks.
+
+When the build bundles HeOCR's four models (``--models``), one OCR fixture is also read with every menu
+choice: each must be read by one of the four bundled models (the manual choices by their own), never by a
+stock fallback, and the record must carry the model's sha256.
 """
 
 from __future__ import annotations
@@ -28,13 +32,15 @@ from pathlib import Path
 
 import heocr
 
-from heocr_desktop import batch, engine, exports, i18n, licences
+from heocr_desktop import batch, engine, exports, i18n, licences, models as menu
 
-_MODEL = re.compile(r"^tesseract:(.+)\.traineddata$")
+# ``tesseract:<model>.traineddata``, or with a pass's role: ``tesseract:latin_review:<model>.traineddata``
+# (heocr's second pass over Latin-script runs, since heocr#264's base). The model is what is checked.
+_MODEL = re.compile(r"^tesseract:(?:[a-z_]+:)?([^:]+)\.traineddata$")
 
 
 def models(doc) -> list[str]:
-    """The Tesseract models a reading used, from its record (``heb``, ``eng``)."""
+    """The Tesseract models a reading used, from its record (``heb``, ``eng``), whatever pass used them."""
     return sorted({m.group(1) for key in getattr(doc, "components", {}) or {} if (m := _MODEL.match(key))})
 
 
@@ -109,6 +115,37 @@ def _batch_problems(base: Path, fixtures: dict) -> list[str]:
     return problems
 
 
+def _menu_checks(base: Path, expect: dict) -> dict:
+    """Read one OCR fixture with each model-menu choice and check which model heocr used."""
+    name = next(name for name, want in sorted(expect.items()) if want.get("route") == "ocr")
+    checks = {}
+    for choice in menu.CHOICES:
+        entry: dict = {"file": name}
+        try:
+            result = engine.convert(base / name, model=choice)
+            used = result.used
+            components = result.doc.to_dict().get("producer", {}).get("components", {})
+            entry.update(kind=result.kind, model=used.get("model"), reason=used.get("route_reason"))
+            problems = []
+            if result.kind != "ok":
+                problems.append(f"kind {result.kind}")
+            if used.get("unavailable") or "bundled_model_unavailable" in (result.doc.flags or []):
+                problems.append(f"fell back to stock heb: {used.get('unavailable')}")
+            if used.get("model") not in menu.CHOICE_OF_MODEL:
+                problems.append(f"not a bundled model: {used.get('model')}")
+            elif choice != menu.AUTO and used["model"] != menu.HEOCR_NAME[choice]:
+                problems.append(f"{choice} read with {used['model']}")
+            elif not str(components.get(f"tesseract:{used['model']}.traineddata", "")).startswith("sha256:"):
+                problems.append("no sha256 for the model in the record")
+            entry["problems"] = problems
+        except Exception as exc:  # noqa: BLE001
+            entry["problems"] = [f"{type(exc).__name__}: {exc}"]
+        checks[choice] = entry
+        if sys.stdout is not None:
+            print("model", choice, entry.get("model"), "OK" if not entry["problems"] else entry["problems"], flush=True)
+    return checks
+
+
 def run(folder: str, *, resources: Path | None = None) -> int:
     """Run fixture and font licence checks using the packaged app's resources."""
     if resources is None:
@@ -165,6 +202,9 @@ def run(folder: str, *, resources: Path | None = None) -> int:
         report["files"][name] = entry
         if sys.stdout is not None:  # a Windows GUI app may have no console at all
             print(name, "OK" if not entry["problems"] else entry["problems"], flush=True)
+    if menu.enabled():
+        report["model_menu"] = _menu_checks(base, expect)
+        failures += sum(bool(entry["problems"]) for entry in report["model_menu"].values())
     if batch_fixtures := {name: want for name, want in expect.items() if "batch_name" in want}:
         try:
             problems = _batch_problems(base, batch_fixtures)
