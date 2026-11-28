@@ -31,6 +31,9 @@ MODELS_DIR = Path(__file__).resolve().parent / "resources" / "models"
 AUTO = "auto"
 # The menu, in order. The keys are the app's own; the labels are i18n strings ``model_<key>``.
 CHOICES = (AUTO, "modern", "literature", "oldprint", "pointed")
+# What each launch starts on. Modern documents until heocr's automatic routing passes eval (0.3.1); Automatic
+# stays in the menu, labelled experimental (the lead, 2026-11-28). Flip back to AUTO then.
+DEFAULT = "modern"
 
 # heocr's ocr_model selectors (heocr#264): auto = the router; the four domains bypass its probe.
 OCR_MODEL: dict[str, str] = {
@@ -79,8 +82,8 @@ def ocr_model(choice: object) -> str:
 
 
 def normalise(choice: object) -> str:
-    """A menu key from the page, or Automatic for anything else."""
-    return choice if isinstance(choice, str) and choice in CHOICES else AUTO
+    """A menu key from the page, or the default for anything else."""
+    return choice if isinstance(choice, str) and choice in CHOICES else DEFAULT
 
 
 def used(doc) -> dict:
