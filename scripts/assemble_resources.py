@@ -56,21 +56,23 @@ def model(name: str, pin: dict) -> Path:
 
 
 def heocr_model_table() -> dict:
-    """heocr's released-model table (``heocr.models.MODELS``) at the commit pyproject.toml pins.
+    """heocr's released-model table (``heocr.models.MODELS``) from the pinned PyPI wheel.
 
-    heocr's models.py uses only the standard library, so it is loaded on its own, from the pinned commit,
-    without installing heocr into the build job."""
+    The wheel is checked against the sha256 in the pins, and must be the version pyproject.toml requires.
+    heocr's models.py uses only the standard library, so it is loaded on its own, without installing heocr
+    into the build job."""
     import importlib.util
     import re
+    import zipfile
 
-    commit = re.search(r"HeOCR/heocr\.git@([0-9a-f]{40})", (ROOT / "pyproject.toml").read_text("utf-8"))[1]
-    source = CACHE / f"heocr-models-{commit}.py"
-    if not source.is_file():
-        CACHE.mkdir(parents=True, exist_ok=True)
-        url = f"https://raw.githubusercontent.com/HeOCR/heocr/{commit}/src/heocr/models.py"
-        print("fetch", url, flush=True)
-        with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 - a pinned commit
-            source.write_bytes(response.read())
+    pin = PINS["heocr_wheel"]
+    required = set(re.findall(r'"heocr==([^"]+)"', (ROOT / "pyproject.toml").read_text("utf-8")))
+    if required != {pin["version"]}:
+        sys.exit(f"pyproject.toml requires heocr {sorted(required)}; pins.json heocr_wheel is {pin['version']}")
+    wheel = model(f"heocr-{pin['version']}-py3-none-any.whl", pin)
+    source = CACHE / f"heocr-models-{pin['sha256'][:16]}.py"
+    with zipfile.ZipFile(wheel) as archive:
+        source.write_bytes(archive.read("heocr/models.py"))
     spec = importlib.util.spec_from_file_location("heocr_pinned_models", source)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module  # dataclasses look the module up while the class is built

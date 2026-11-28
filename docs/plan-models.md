@@ -5,7 +5,7 @@ Status: plan for review (the lead), 2026-11-28. Owner decision 2026-11-28: one a
 ## Where the app stands (main 88d79ca)
 
 - **Reading:** the app reads with stock Tesseract `heb` only (`engine.convert` passes `ocr_model=None`, `ocr_lang="heb"`; #62). The bundled tessdata is `heb` and `eng`. No HeOCR model ships.
-- **heocr:** pinned to Git commit `af7acf0`, the merge of HeOCR/heocr#264, the four-model router (heocr is not on PyPI). The app passes heocr's selectors (`auto`, `modern-documents`, `modern-literature`, `old-print`, `pointed`), bundles the four files under heocr's model names and sets `HEOCR_MODELS` to them; heocr checks each sha256 on load. (Until #264 this line read: pinned to `86cd364`, whose `auto` was the older two-route table.)
+- **heocr:** pinned to `heocr==0.3.0` from PyPI. The app passes heocr's selectors (`auto`, `modern-documents`, `modern-literature`, `old-print`, `pointed`), bundles the four files under heocr's model names and sets `HEOCR_MODELS` to them; heocr checks each sha256 on load. The build checks the app's model pins against the table in the sha-pinned 0.3.0 wheel. (Earlier pins were Git commits: `86cd364`, then `af7acf0`, the merge of HeOCR/heocr#264.)
 - **Releases:** none (all deleted). Tags `v0.1.0` and `v0.2.0` remain.
 - **Signing:** the Developer ID (8X657D2YAU) and the keychain profile `heocr-notary` work on the maintainer's Mac. Windows is unsigned; no SignPath configuration.
 
