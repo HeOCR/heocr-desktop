@@ -6,7 +6,7 @@
 
 It is a window around [heocr](https://github.com/HeOCR/heocr), HeOCR's open pipeline for Hebrew documents, with Tesseract OCR and its Hebrew model built in.
 
-> Status: built from pinned heocr Git source. OCR uses the stock Tesseract Hebrew model. Word export uses the same headings and tables shown in the reading.
+> Status: built from heocr 0.3.0 from PyPI. Release builds bundle HeOCR's four models, chosen from the model menu: Modern documents (the default), Literature, Old print and Pointed; Automatic is in the menu as experimental. Word export uses the same headings and tables shown in the reading.
 
 ## What it does
 
