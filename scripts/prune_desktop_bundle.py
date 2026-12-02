@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Make the built desktop app's Python packages ready to package.
 
-1. Remove what the app never loads: test fixtures, debug symbols, and the parts of onnxruntime and numpy
+1. Check that every package another one requires is there. pyproject.toml lists them all and pip resolves
+   nothing (``--no-deps``), because onnxruntime asks for sympy, protobuf and others (about 80 MB) that only its
+   conversion tools import. Those, ``UNUSED``, are the only ones that may be missing.
+2. Remove what the app never loads: test fixtures, debug symbols, and the parts of onnxruntime and numpy
    that serve model authors and C developers. heocr uses onnxruntime only to run two small models on photos.
-   onnxruntime's Python module is self-contained: the separate library beside it is for C programs, and
-   sympy, protobuf and the rest are for its conversion tools. The packaged app's smoke test reads photos,
+   onnxruntime's Python module is self-contained: the separate library beside it is for C programs. The packaged app's smoke test reads photos,
    so a part that turns out to be needed fails the build.
-2. On Windows, put Microsoft's C++ runtime beside onnxruntime. Python for Windows brings ``vcruntime140.dll``
+3. On Windows, put Microsoft's C++ runtime beside onnxruntime. Python for Windows brings ``vcruntime140.dll``
    but not ``msvcp140.dll``, which onnxruntime needs and a clean PC may not have.
 
 The licence files of everything that stays are kept.
@@ -17,10 +19,10 @@ import shutil
 import sys
 from pathlib import Path
 
-# Packages onnxruntime requires but the app never imports, with their metadata.
-UNUSED = ("sympy", "mpmath", "coloredlogs", "humanfriendly", "protobuf", "flatbuffers", "packaging", "pyreadline3")
+# Required by onnxruntime, imported only by its conversion tools, and not installed.
+UNUSED = {"sympy", "coloredlogs", "protobuf", "flatbuffers", "packaging"}
 PATHS = (
-    "PyObjCTest", "isympy.py", "google/protobuf", "google/_upb",
+    "PyObjCTest",
     "onnxruntime/quantization", "onnxruntime/tools", "onnxruntime/transformers", "onnxruntime/datasets", "onnxruntime/backend",
     "onnxruntime/capi/libonnxruntime*.dylib", "onnxruntime/capi/onnxruntime.dll",
     "numpy/f2py", "numpy/tests", "numpy/*/tests", "numpy/_core/include", "numpy/_core/lib", "numpy/random/lib",
@@ -55,15 +57,37 @@ def vc_redist() -> Path:
     return found[-1]
 
 
+def missing_requirements(packages: Path) -> list[str]:
+    """``package needs other`` for each requirement on this platform that is not in the app."""
+    from importlib.metadata import distributions
+
+    from pip._vendor.packaging.requirements import Requirement
+    from pip._vendor.packaging.utils import canonicalize_name
+
+    found = {canonicalize_name(d.metadata["Name"]): d for d in distributions(path=[str(packages)])}
+    missing = []
+    for name, dist in sorted(found.items()):
+        for text in dist.requires or []:
+            need = Requirement(text)
+            if need.marker and not need.marker.evaluate({"extra": ""}):
+                continue
+            other = canonicalize_name(need.name)
+            if other in found:
+                if not need.specifier.contains(found[other].version, prereleases=True):
+                    missing.append(f"{name} needs {need}, the app has {found[other].version}")
+            elif other not in UNUSED:
+                missing.append(f"{name} needs {need}")
+    return missing
+
+
 def main(packages: Path) -> None:
     if packages.name != "app_packages" or not packages.is_dir():
         raise SystemExit(f"could not find Briefcase's app_packages at {packages}")
+    if missing := missing_requirements(packages):
+        sys.exit("pyproject.toml does not list everything the app needs:\n" + "\n".join(missing))
     before = size(packages)
     for pattern in PATHS:
         for path in sorted(packages.glob(pattern)):
-            remove(path)
-    for name in UNUSED:
-        for path in [packages / name, *packages.glob(f"{name}-*.dist-info")]:
             remove(path)
     for path in [*packages.rglob("*.dSYM"), *packages.rglob("*.pdb")]:
         remove(path)
