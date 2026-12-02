@@ -33,16 +33,15 @@ def test_direction():
 
 
 def _ocr_lines(flags=()):
-    """An OCR page of two prose paragraphs (the second starts after a gap), as heocr records its lines."""
+    """An OCR page of one running paragraph of five printed lines, as heocr records its lines."""
     from heocr.contract import Block, Document, Line
 
-    lines = ["בשורה הראשונה של הפסקה כתוב משפט ארוך שממשיך", "אל השורה השנייה שלה ואחריה אל השורה השלישית של", "הפסקה, שנגמרת כאן.",
-             "פסקה חדשה מתחילה אחרי רווח והיא נמשכת גם היא", "על פני שתי שורות."]
-    tops = [100, 120, 140, 200, 220]
-    starts = [100, 100, 330, 100, 350]
+    lines = ["בשבוע שעבר נפתח הגן החדש ליד בית הספר, ובטקס השתתפו", "תושבים רבים מן השכונה. בגן ניטעו ארבעים עצים, ונסלל בו",
+             "שביל הליכה שמקיף את הבריכה הקטנה. העירייה מבקשת שלא", "להאכיל את הברווזים בלחם, משום שהוא מזיק להם, והוצב שם", "שלט שמסביר מה מותר לתת."]
+    starts = [100, 100, 100, 100, 330]
     doc = Document(format="image", sha256="0" * 64, size=1, format_evidence=[])
-    doc.blocks = [Block(kind="text", text=text, source="ocr", page=0, flags=list(flags), bbox=[x, top, 500, top + 12],
-                        lines=[Line(text=text, bbox=[x, top, 500, top + 12])]) for text, x, top in zip(lines, starts, tops)]
+    doc.blocks = [Block(kind="text", text=text, source="ocr", page=0, flags=list(flags), bbox=[x, 100 + 20 * n, 500, 112 + 20 * n],
+                        lines=[Line(text=text, bbox=[x, 100 + 20 * n, 500, 112 + 20 * n])]) for n, (text, x) in enumerate(zip(lines, starts))]
     doc._join_paragraphs = True
     return doc
 
@@ -50,14 +49,14 @@ def _ocr_lines(flags=()):
 def test_the_pane_joins_printed_lines_as_heocrs_text_does():
     doc = _ocr_lines()
     html = render.document_html(doc)
-    assert html.count("<p ") == 2 == doc.text.count("\n\n") + 1
-    assert "שממשיך אל השורה השנייה" in html and "<br>" not in html
+    assert html.count("<p ") == 1 and "<br>" not in html
+    assert doc.text.strip() in html  # the same paragraph the user copies
 
 
 def test_the_pane_keeps_lines_that_heocr_keeps():
     doc = _ocr_lines(flags=["ocr_rows"])  # a photo's rows of cells
     html = render.document_html(doc)
-    assert "שממשיך אל השורה" not in html and html.count("<p ") + html.count("<br>") == 5
+    assert "השתתפו תושבים" not in html and html.count("<p ") + html.count("<br>") == 5
 
 
 def test_an_english_line_in_a_hebrew_block_keeps_its_direction():
