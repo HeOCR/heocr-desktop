@@ -58,3 +58,9 @@ def test_the_pane_keeps_lines_that_heocr_keeps():
     doc = _ocr_lines(flags=["ocr_rows"])  # a photo's rows of cells
     html = render.document_html(doc)
     assert "שממשיך אל השורה" not in html and html.count("<p ") + html.count("<br>") == 5
+
+
+def test_an_english_line_in_a_hebrew_block_keeps_its_direction():
+    assert render._lines("שלום לכולם.\nSee you on Friday.\nA-104 שולחן") == (
+        'שלום לכולם.<br><bdi dir="ltr">See you on Friday.</bdi><br>A-104 שולחן')
+    assert render._lines("See you on Friday.") == "See you on Friday."  # the block's own direction rules

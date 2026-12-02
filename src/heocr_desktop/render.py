@@ -30,8 +30,17 @@ def _dir(block) -> str:
     return direction if direction in ("rtl", "ltr") else "auto"
 
 
+def _line(text: str) -> str:
+    """One line of several. A line of Latin letters with no Hebrew keeps its own direction, so its full stop
+    stays at its right end inside a right-to-left block."""
+    hebrew = any("\u0590" <= ch <= "\u05ff" for ch in text)
+    latin = any(ch.isascii() and ch.isalpha() for ch in text)
+    return f'<bdi dir="ltr">{escape(text)}</bdi>' if latin and not hebrew else escape(text)
+
+
 def _lines(text: str) -> str:
-    return "<br>".join(escape(part) for part in text.split("\n"))
+    parts = text.split("\n")
+    return "<br>".join(map(_line, parts)) if len(parts) > 1 else escape(text)
 
 
 def _labelled(block) -> str:
