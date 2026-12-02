@@ -14,7 +14,8 @@ Fixtures with a ``batch_name`` also run together in a folder to check Word copie
 OCR must use the shipped stock ``heb`` model. ``eng`` may also be used for number checks.
 
 Fixtures marked ``photo`` are phone photos. They are skipped when heocr has no photo reader (before 0.4.0,
-the Android app). Otherwise each must be read by it (page flag ``ocr_photo_pieces``), so onnxruntime, numpy
+the Android app). Otherwise each is read with the app's starting choice (heocr keeps its ordinary reading of a photo when stock
+``heb`` reads it poorly) and must be read by it (page flag ``ocr_photo_pieces``), so onnxruntime, numpy
 and the detector's file all work inside the packaged app. On Windows the app must also hold the C++ runtime
 files onnxruntime loads: the build machine has its own copies, a clean PC may not.
 
@@ -193,7 +194,9 @@ def run(folder: str, *, resources: Path | None = None) -> int:
             continue
         entry: dict = {"want": want}
         try:
-            result = engine.convert(base / name)
+            photo = bool(want.get("photo"))
+            result = engine.convert(base / name, model=menu.DEFAULT if photo else None)
+            expected = {menu.HEOCR_NAME[menu.DEFAULT]} if photo else {"heb", "eng"}
             text = result.doc.text if result.doc is not None else ""
             used = models(result.doc) if result.doc is not None else []
             flags = list(getattr(result.doc, "flags", []) or []) if result.doc is not None else []
@@ -203,11 +206,11 @@ def run(folder: str, *, resources: Path | None = None) -> int:
                 problems.append("bundled_model_unavailable")
             if "photo_detector_unavailable" in flags:
                 problems.append("photo_detector_unavailable")
-            if want.get("photo") and not any("ocr_photo_pieces" in (page.flags or []) for page in result.doc.pages):
+            if photo and not any("ocr_photo_pieces" in (page.flags or []) for page in result.doc.pages):
                 problems.append("not read as a photo")
-            if unexpected := set(used) - {"heb", "eng"}:
+            if unexpected := set(used) - expected:
                 problems.append(f"unexpected OCR model: {sorted(unexpected)}")
-            if "ocr" in result.routes and want_model not in used:
+            if not photo and "ocr" in result.routes and want_model not in used:
                 problems.append(f"read without {want_model}: {used}")
             if result.kind != want.get("kind", "ok"):
                 problems.append(f"kind {result.kind}")
