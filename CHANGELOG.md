@@ -7,8 +7,9 @@ Built on heocr 0.4.0.
 - **Photos have a reader of their own.** It finds the lines of a photographed page itself, follows the bend
   of the sheet, and reads columns and open books in order.
 - **Photos can be taken any way up.** A page on its side or on its head is turned before it is read.
-- **Whole paragraphs** in the reading pane, in copied text and in saved Word, text and Markdown files. The
-  printed lines of a scan or a photo are joined; lists, verse and tables keep their lines.
+- **Whole paragraphs** in the reading pane, in copied text and in saved Word, text and Markdown files. Where
+  a scan or a photo has running text, its printed lines are joined. Lists, verse and tables keep their
+  lines, and where there is doubt the lines stay.
 - **Scans are read faster**, because their numbers are no longer read twice.
 - The app still downloads nothing and sends nothing. onnxruntime, which reads photos, emits trace events on
   Windows unless told not to; the app switches them off.
