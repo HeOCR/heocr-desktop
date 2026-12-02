@@ -10,7 +10,8 @@ Built on heocr 0.4.0.
 - **Whole paragraphs** in the reading pane, in copied text and in saved Word, text and Markdown files. Where
   a scan or a photo has running text, its printed lines are joined. Lists, verse and tables keep their
   lines, and where there is doubt the lines stay.
-- **Scans are read faster**, because their numbers are no longer read twice.
+- Check figures in photographed tables against the page: single ones can be misread without a warning.
+- PDFs with two columns of text are read one column after the other.
 - The app still downloads nothing and sends nothing. onnxruntime, which reads photos, emits trace events on
   Windows unless told not to; the app switches them off.
 - Windows: the C++ runtime files the photo reader needs come with the app.
