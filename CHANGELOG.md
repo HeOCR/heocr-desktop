@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 (not released yet)
+
+Built on heocr 0.4.0.
+
+- **Photos have a reader of their own.** It finds the lines of a photographed page itself, follows the bend
+  of the sheet, and reads columns and open books in order.
+- **Photos can be taken any way up.** A page on its side or on its head is turned before it is read.
+- **Whole paragraphs** in the reading pane, in copied text and in saved Word, text and Markdown files. The
+  printed lines of a scan or a photo are joined; lists, verse and tables keep their lines.
+- **Scans are read faster**, because their numbers are no longer read twice.
+- The app still downloads nothing and sends nothing. onnxruntime, which reads photos, emits trace events on
+  Windows unless told not to; the app switches them off.
+- Windows: the C++ runtime files the photo reader needs come with the app.
+- macOS: the release build now leaves out unused parts, as the test builds already did.
+
 ## 0.3.0 (2026-11-28)
 
 First public release of the HeOCR desktop app for macOS and Windows with HeOCR's own models.

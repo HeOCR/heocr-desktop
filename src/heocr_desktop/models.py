@@ -11,8 +11,8 @@ here:
 - ``used(doc)``: the record's decision, ``options.ocr.model_route`` (``model``, ``reason``, ``domain``), and
   ``unavailable`` when Automatic fell back to stock ``heb``.
 
-The app bundles the four files under those names in ``resources/models``
-(``scripts/assemble_resources.py --models``) and points heocr's model cache, ``HEOCR_MODELS``, at that
+The app ships the four files under those names, in ``resources/models``
+(``scripts/assemble_resources.py --models``) or in heocr's own package, and points heocr's model cache, ``HEOCR_MODELS``, at that
 folder; heocr checks each file's pinned sha256 when it loads it. Nothing is downloaded.
 
 The menu is shown only when ``enabled()``: when the build bundled the four models, or with the developer
@@ -54,14 +54,21 @@ HEOCR_NAME: dict[str, str] = {
 CHOICE_OF_MODEL = {model: key for key, model in HEOCR_NAME.items()}
 
 
+def _shipped(name: str) -> bool:
+    """Whether a model's file is in the app: in ``MODELS_DIR``, or inside heocr itself (0.4.0 holds the
+    default recognizer)."""
+    from heocr.models import bundled_dir
+
+    return any((folder / f"{name}.traineddata").is_file() for folder in (MODELS_DIR, bundled_dir()))
+
+
 def bundled() -> dict:
     """The bundled models' pins (``resources/models/models.json``), by menu key; empty when none."""
     try:
         files = json.loads((MODELS_DIR / "models.json").read_text("utf-8"))["files"]
     except (OSError, ValueError, KeyError):
         return {}
-    return {key: pin for key, pin in files.items()
-            if (MODELS_DIR / f"{pin.get('heocr_name', '')}.traineddata").is_file()}
+    return {key: pin for key, pin in files.items() if _shipped(pin.get("heocr_name", ""))}
 
 
 def enabled() -> bool:

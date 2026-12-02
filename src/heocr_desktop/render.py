@@ -4,11 +4,21 @@ It follows heocr's own Markdown view (``heocr.render.to_markdown``): the body in
 order with page breaks, then footnotes, endnotes, comments, headers, footers, speaker notes and
 navigation, each under its own heading. Every block gets ``dir="auto"`` unless heocr recorded
 its direction, so Hebrew reads right to left and English left to right in the same document.
+
+The body is walked through heocr's ``view_blocks``, as heocr's text, Markdown and Word views are, so the
+pane shows the same paragraphs the user copies and saves: the printed lines of a scan or a photo joined,
+with lists, verse and rows of figures keeping their lines.
 """
 
 from __future__ import annotations
 
 from html import escape
+
+try:
+    from heocr.paragraphs import view_blocks
+except ImportError:  # heocr before 0.4.0 (the Android app): its views did not join lines either
+    def view_blocks(doc, blocks):
+        return [(block, False) for block in blocks]
 
 MAX_SPAN = 1000
 _INLINE_ROLES = ("body", "textbox")
@@ -70,7 +80,7 @@ def document_html(doc) -> str:
     """The reading pane's content: body, then the other parts under their own titles."""
     parts: list[str] = []
     previous = None
-    for block in doc.blocks:
+    for block, _ in view_blocks(doc, doc.blocks):
         if block.role not in _INLINE_ROLES:
             continue
         where = block.page if block.page is not None else block.slide

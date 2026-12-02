@@ -1,9 +1,86 @@
 {
-  "garden.pdf": {"kind": "ok", "route": "text_layer", "contains": ["גינה קהילתית ברחוב הדקלים", "1,400"], "docx_structure": {"table": 1}, "batch_name": "גינה.pdf"},
-  "garden.docx": {"kind": "ok", "route": "office_xml", "contains": ["הצעדים הבאים", "An English summary"], "docx_structure": {"heading": 3, "table": 1}, "batch_name": "גינה.docx"},
-  "garden.doc": {"kind": "needs_converter", "batch_name": "גינה.doc"},
-  "garden-scan.pdf": {"kind": "ok", "route": "ocr", "contains": ["הדקלים"]},
-  "garden-scan.png": {"kind": "ok", "route": "ocr", "contains": ["הדקלים"]},
-  "garden-scan.jpg": {"kind": "ok", "route": "ocr", "contains": ["הדקלים"]},
-  "garden-scan.tiff": {"kind": "ok", "route": "ocr", "contains": ["הדקלים"]}
+  "garden.pdf": {
+    "kind": "ok",
+    "route": "text_layer",
+    "contains": [
+      "גינה קהילתית ברחוב הדקלים",
+      "1,400"
+    ],
+    "docx_structure": {
+      "table": 1
+    },
+    "batch_name": "גינה.pdf"
+  },
+  "garden.docx": {
+    "kind": "ok",
+    "route": "office_xml",
+    "contains": [
+      "הצעדים הבאים",
+      "An English summary"
+    ],
+    "docx_structure": {
+      "heading": 3,
+      "table": 1
+    },
+    "batch_name": "גינה.docx"
+  },
+  "garden.doc": {
+    "kind": "needs_converter",
+    "batch_name": "גינה.doc"
+  },
+  "garden-scan.pdf": {
+    "kind": "ok",
+    "route": "ocr",
+    "contains": [
+      "הדקלים"
+    ]
+  },
+  "garden-scan.png": {
+    "kind": "ok",
+    "route": "ocr",
+    "contains": [
+      "הדקלים"
+    ]
+  },
+  "garden-scan.jpg": {
+    "kind": "ok",
+    "route": "ocr",
+    "contains": [
+      "הדקלים"
+    ]
+  },
+  "garden-scan.tiff": {
+    "kind": "ok",
+    "route": "ocr",
+    "contains": [
+      "הדקלים"
+    ]
+  },
+  "garden-photo.jpg": {
+    "kind": "ok",
+    "route": "ocr",
+    "photo": true,
+    "contains": [
+      "הדקלים",
+      "4,250"
+    ]
+  },
+  "garden-photo-side.jpg": {
+    "kind": "ok",
+    "route": "ocr",
+    "photo": true,
+    "contains": [
+      "הדקלים",
+      "4,250"
+    ]
+  },
+  "garden-photo-head.jpg": {
+    "kind": "ok",
+    "route": "ocr",
+    "photo": true,
+    "contains": [
+      "הדקלים",
+      "4,250"
+    ]
+  }
 }

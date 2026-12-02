@@ -13,6 +13,11 @@ The structured PDF and Word fixtures also round-trip through the app's Word expo
 Fixtures with a ``batch_name`` also run together in a folder to check Word copies and the batch report.
 OCR must use the shipped stock ``heb`` model. ``eng`` may also be used for number checks.
 
+Fixtures marked ``photo`` are phone photos. They are skipped when heocr has no photo reader (before 0.4.0,
+the Android app). Otherwise each must be read by it (page flag ``ocr_photo_pieces``), so onnxruntime, numpy
+and the detector's file all work inside the packaged app. On Windows the app must also hold the C++ runtime
+files onnxruntime loads: the build machine has its own copies, a clean PC may not.
+
 When the build bundles HeOCR's four models (``--models``), one OCR fixture is also read with every menu
 choice: each must be read by one of the four bundled models (the manual choices by their own), never by a
 stock fallback, and the record must carry the model's sha256.
@@ -20,6 +25,7 @@ stock fallback, and the record must carry the model's sha256.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -115,9 +121,23 @@ def _batch_problems(base: Path, fixtures: dict) -> list[str]:
     return problems
 
 
+def _reads_photos() -> bool:
+    return importlib.util.find_spec("heocr.ocr.pieces") is not None
+
+
+def _runtime_problems() -> list[str]:
+    """On Windows, the C++ runtime files onnxruntime needs that the app does not ship (the build machine has
+    its own copies, a clean PC may not)."""
+    if sys.platform != "win32" or "onnxruntime" not in sys.modules:
+        return []
+    capi = Path(sys.modules["onnxruntime"].__file__).resolve().parent / "capi"
+    return [f"{name} is not shipped with the app" for name in ("msvcp140.dll", "msvcp140_1.dll", "vcruntime140_1.dll")
+            if not (capi / name).is_file()]
+
+
 def _menu_checks(base: Path, expect: dict) -> dict:
     """Read one OCR fixture with each model-menu choice and check which model heocr used."""
-    name = next(name for name, want in sorted(expect.items()) if want.get("route") == "ocr")
+    name = next(name for name, want in sorted(expect.items()) if want.get("route") == "ocr" and not want.get("photo"))
     checks = {}
     for choice in menu.CHOICES:
         entry: dict = {"file": name}
@@ -169,6 +189,8 @@ def run(folder: str, *, resources: Path | None = None) -> int:
     report["missing_font_licences"] = missing
     failures = len(missing)
     for name, want in sorted(expect.items()):
+        if want.get("photo") and not _reads_photos():
+            continue
         entry: dict = {"want": want}
         try:
             result = engine.convert(base / name)
@@ -179,6 +201,10 @@ def run(folder: str, *, resources: Path | None = None) -> int:
             problems = []
             if "bundled_model_unavailable" in flags:
                 problems.append("bundled_model_unavailable")
+            if "photo_detector_unavailable" in flags:
+                problems.append("photo_detector_unavailable")
+            if want.get("photo") and not any("ocr_photo_pieces" in (page.flags or []) for page in result.doc.pages):
+                problems.append("not read as a photo")
             if unexpected := set(used) - {"heb", "eng"}:
                 problems.append(f"unexpected OCR model: {sorted(unexpected)}")
             if "ocr" in result.routes and want_model not in used:
@@ -202,6 +228,9 @@ def run(folder: str, *, resources: Path | None = None) -> int:
         report["files"][name] = entry
         if sys.stdout is not None:  # a Windows GUI app may have no console at all
             print(name, "OK" if not entry["problems"] else entry["problems"], flush=True)
+    if problems := _runtime_problems():
+        report["runtime"] = problems
+        failures += 1
     if menu.enabled():
         report["model_menu"] = _menu_checks(base, expect)
         failures += sum(bool(entry["problems"]) for entry in report["model_menu"].values())

@@ -30,3 +30,31 @@ def test_direction():
     assert render.document_direction("שלום עולם hi") == "rtl"
     assert render.document_direction("hello there עולם") == "ltr"
     assert render.document_direction("") == "ltr"
+
+
+def _ocr_lines(flags=()):
+    """An OCR page of two prose paragraphs (the second starts after a gap), as heocr records its lines."""
+    from heocr.contract import Block, Document, Line
+
+    lines = ["בשורה הראשונה של הפסקה כתוב משפט ארוך שממשיך", "אל השורה השנייה שלה ואחריה אל השורה השלישית של", "הפסקה, שנגמרת כאן.",
+             "פסקה חדשה מתחילה אחרי רווח והיא נמשכת גם היא", "על פני שתי שורות."]
+    tops = [100, 120, 140, 200, 220]
+    starts = [100, 100, 330, 100, 350]
+    doc = Document(format="image", sha256="0" * 64, size=1, format_evidence=[])
+    doc.blocks = [Block(kind="text", text=text, source="ocr", page=0, flags=list(flags), bbox=[x, top, 500, top + 12],
+                        lines=[Line(text=text, bbox=[x, top, 500, top + 12])]) for text, x, top in zip(lines, starts, tops)]
+    doc._join_paragraphs = True
+    return doc
+
+
+def test_the_pane_joins_printed_lines_as_heocrs_text_does():
+    doc = _ocr_lines()
+    html = render.document_html(doc)
+    assert html.count("<p ") == 2 == doc.text.count("\n\n") + 1
+    assert "שממשיך אל השורה השנייה" in html and "<br>" not in html
+
+
+def test_the_pane_keeps_lines_that_heocr_keeps():
+    doc = _ocr_lines(flags=["ocr_rows"])  # a photo's rows of cells
+    html = render.document_html(doc)
+    assert "שממשיך אל השורה" not in html and html.count("<p ") + html.count("<br>") == 5

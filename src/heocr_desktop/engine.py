@@ -116,6 +116,24 @@ def hide_child_consoles() -> None:
     subprocess._heocr_hidden = True
 
 
+# -- onnxruntime: no telemetry -------------------------------------------------------------
+
+
+def quiet_onnxruntime() -> None:
+    """Switch off the trace events Microsoft's onnxruntime builds emit on Windows (on by default there).
+
+    heocr reads photos with onnxruntime. Windows may collect those events and send them to Microsoft, and
+    the app promises that nothing is sent. Called before each reading, so before any model is loaded."""
+    if sys.platform != "win32" or getattr(quiet_onnxruntime, "done", False):
+        return
+    try:
+        import onnxruntime
+    except ImportError:  # heocr then reads photos the ordinary way and says so (photo_detector_unavailable)
+        return
+    onnxruntime.disable_telemetry_events()
+    quiet_onnxruntime.done = True
+
+
 # -- bundled Tesseract ---------------------------------------------------------------------
 
 
@@ -248,6 +266,7 @@ def convert(
     ``model`` is the model menu's choice (``models.CHOICES``: Automatic or one of the four). Without it
     the app reads with stock Tesseract ``heb``, as it has since #62."""
     _install_page_hook()
+    quiet_onnxruntime()
     tess = tesseract_path()
     tessdata = tessdata_path()
     if tessdata is not None:
