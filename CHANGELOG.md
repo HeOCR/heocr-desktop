@@ -15,7 +15,8 @@ Built on heocr 0.4.1.
 - **Digital PDFs:** formulas inside Hebrew sentences are read in order, and fonts with tall letter boxes no
   longer mix columns or run words together.
 - **"<" and ">"** no longer come out reversed in PDFs, scans and photos, as they sometimes did in 0.4.0.
-- Check against the page: amounts on forms scanned slightly askew and filled-in fields (a value can come out
+- Check against the page: pages in two columns on old or unevenly lit paper and in some PDFs (the columns can
+  be mixed line by line), amounts on forms scanned slightly askew and filled-in fields (a value can come out
   away from its label), verse set in two halves per row (read column by column), figures that matter, short numbers written one
   digit to a box, and photos blurred by motion.
 
