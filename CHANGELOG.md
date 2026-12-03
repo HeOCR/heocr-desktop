@@ -15,8 +15,8 @@ Built on heocr 0.4.0.
   read one after the other.
 - Check against the page: figures in photographed tables (single ones can be misread without a warning),
   formulas inside Hebrew sentences in PDFs, "<" and ">" in Hebrew text on scans and photos, "<" and ">"
-  in PDF lines or table cells with only Latin letters or numbers, and PDFs with narrow columns in some fonts,
-  whose columns can be mixed or words run together.
+  in PDF lines or table cells with only Latin letters or numbers (in a few files also beside Hebrew), and PDFs
+  with narrow columns in some fonts, whose columns can be mixed or words run together.
 - The app still downloads nothing and sends nothing. onnxruntime, which reads photos, emits trace events on
   Windows unless told not to; the app switches them off.
 - Windows: the C++ runtime files the photo reader needs come with the app.
