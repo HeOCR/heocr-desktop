@@ -9,10 +9,14 @@ HeOCR desktop is Apache-2.0. This is every component its macOS app and Windows i
 
 | Component | Version | Licence | Notes |
 |---|---|---|---|
-| heocr | [0.3.0](https://pypi.org/project/heocr/0.3.0/) from PyPI | Apache-2.0 | Its NOTICE ships in its `dist-info`. heocr's own audit of its dependencies: [THIRD_PARTY_LICENSES.md](https://github.com/HeOCR/heocr/blob/main/THIRD_PARTY_LICENSES.md) |
+| heocr | [0.4.0](https://pypi.org/project/heocr/0.4.0/) from PyPI (the Android app: 0.3.0) | Apache-2.0 | Its NOTICE ships in its `dist-info`. heocr's own audit of its dependencies: [THIRD_PARTY_LICENSES.md](https://github.com/HeOCR/heocr/blob/main/THIRD_PARTY_LICENSES.md) |
 | pypdfium2 | 5.15.2 | Apache-2.0 or BSD-3-Clause | Bundles PDFium (BSD-3-Clause) with Abseil, Highway, AGG, Dragonbox, fast_float, FreeType (FTL), HarfBuzz (MIT), ICU (Unicode-3.0), Little CMS (MIT), libjpeg-turbo, OpenJPEG, libpng, libtiff, simdutf, zlib, Brotli, libyuv and LLVM libc pieces, all permissive; listed in heocr's audit |
 | Pillow | 13.0.0 | MIT-CMU (HPND) | Bundles libjpeg-turbo, libtiff, libwebp, OpenJPEG, libpng, zlib-ng, FreeType (FTL), HarfBuzz, Little CMS, libavif, Brotli, liblzma (0BSD), libxcb/libXau (MIT); listed in heocr's audit |
 | defusedxml | 0.7.1 | PSF-2.0 | |
+| PP-OCRv5 mobile text detection (`ppocrv5_mobile_det.onnx`) | PaddlePaddle's ONNX release | Apache-2.0 | Inside the heocr wheel, with its LICENSE and NOTICE. Finds the text of photos. Desktop only |
+| HeOCR orientation classifier (`orient-v1.onnx`) | v1 | Apache-2.0 | Inside the heocr wheel, with its NOTICE. Desktop only |
+| onnxruntime | 1.23.2 | MIT | Runs the two models above. Its `ThirdPartyNotices.txt` ships with it. Its conversion tools and its separate C library are removed by `scripts/prune_desktop_bundle.py`; the packages only those use (sympy, protobuf, flatbuffers, coloredlogs, packaging) are not installed. Microsoft's Windows build emits trace events by default; the app switches them off before any model is loaded (`engine.quiet_onnxruntime`). Desktop only |
+| NumPy | 2.5.5 | BSD-3-Clause | Bundles OpenBLAS and LAPACK (BSD-3-Clause) with parts of GCC's runtime (GPL-3.0 with the GCC Runtime Library Exception, see below); its licence texts are in its `dist-info`. Desktop only |
 
 ## OCR
 
@@ -44,13 +48,13 @@ heocr passes Tesseract PNG images only; Leptonica's other image libraries come w
 | Component | Version | Licence | Platform |
 |---|---|---|---|
 | pywebview | 6.2.1 | BSD-3-Clause | both |
-| bottle | 0.13.4 | MIT | both (a pywebview dependency; the app never starts its server) |
+| bottle | 0.13.5 | MIT | both (a pywebview dependency; the app never starts its server) |
 | proxy_tools | 0.1.0 | MIT | both |
 | typing_extensions | 4.16.0 | PSF-2.0 | both |
-| PyObjC (core, Cocoa, Quartz, WebKit, Security, UniformTypeIdentifiers) | 13.0 | MIT | macOS |
+| PyObjC (core, Cocoa, Quartz, WebKit, Security, UniformTypeIdentifiers) | 13.1 | MIT | macOS |
 | pythonnet, clr_loader | 3.2.1, 0.3.1 | MIT | Windows |
 | distlib launcher (`t64.exe`, the console-script stubs pip writes) | from pip | PSF-2.0 / MIT | Windows |
-| cffi, pycparser | 2.1.1, from PyPI | MIT, BSD-3-Clause | Windows |
+| cffi, pycparser | 2.1.1, 3.12 | MIT, BSD-3-Clause | Windows |
 | Microsoft WebView2 SDK 1.0.3856.49 (`WebView2Loader.dll`, `Microsoft.Web.WebView2.Core.dll`, `.WinForms.dll`) | inside pywebview | BSD-3-Clause (its NuGet package's LICENSE.txt; its NOTICE lists ANTLR 3 and StringTemplate 4, both BSD-3-Clause) | Windows. Published by Microsoft as binaries. pywebview omits the texts, so the app ships them (`third_party/webview2/`). The WebView2 runtime itself is part of Windows 10 and 11 and is not bundled |
 
 ## Python
@@ -65,7 +69,7 @@ heocr passes Tesseract PNG images only; Leptonica's other image libraries come w
 | bzip2 | bzip2 licence (BSD-style) | |
 | libmpdec | BSD-2-Clause | `decimal` |
 | Expat | MIT | |
-| Microsoft Visual C++ runtime (`vcruntime140*.dll`) | Microsoft redistributable | Windows only: ships with every python.org Windows Python; a system runtime, not modified |
+| Microsoft Visual C++ runtime (`vcruntime140*.dll`, `msvcp140*.dll`) | Microsoft redistributable | Windows only, not modified. `vcruntime140*.dll` ships with every python.org Windows Python; `msvcp140.dll` and `msvcp140_1.dll`, which onnxruntime needs, are copied from Visual Studio's redistributable folder by the build |
 
 On macOS the app removes the parts of Python it never uses: Tcl/Tk, curses (ncurses), IDLE and the test suite (`cleanup_paths` in `pyproject.toml`). Python's `readline` module links to macOS's own libedit.
 
@@ -73,6 +77,7 @@ On macOS the app removes the parts of Python it never uses: Tcl/Tk, curses (ncur
 
 - **FreeType** (inside PDFium and Pillow) is dual-licensed; its FTL applies, not the GPLv2 alternative.
 - **pypdfium2** ships `BUILD_LICENSES/cibw_musl/libgcc_and_libstdc++.txt` (GCC's licence with the Runtime Library Exception) in every wheel; it applies to its musl-Linux builds, not to the macOS or Windows binaries, and the exception allows use in non-GPL programs anyway.
+- **NumPy**'s OpenBLAS contains parts of GCC's runtime library, under GPL-3.0 **with the GCC Runtime Library Exception 3.1**. The exception allows use in programs under any licence, so it puts no condition on the app.
 - **Microsoft's WebView2 NOTICE** carries Microsoft's standard sentence about LGPL libraries; the components it lists are BSD-3-Clause.
 
 ## Not bundled, on purpose

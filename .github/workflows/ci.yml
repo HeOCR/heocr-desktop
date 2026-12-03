@@ -32,7 +32,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install ".[test,desktop]"
+      - run: python scripts/prebuild_wheels.py
+      - run: python -m pip install --find-links build/wheels ".[test,desktop]"
       - run: python -m pytest -q
 
   macos:
@@ -49,13 +50,12 @@ jobs:
       - uses: ./.github/actions/tesseract
         with:
           target: macos-x86_64
+      - run: python scripts/prebuild_wheels.py
       - name: Bundle Tesseract (universal2) and its models
         run: |
           chmod +x build/tess/*/tesseract
           python scripts/assemble_resources.py --models build/tess/macos-arm64 build/tess/macos-x86_64
-      - run: |
-          python -m pip install briefcase==0.4.7
-          python scripts/prebuild_wheels.py
+      - run: python -m pip install briefcase==0.4.7
       - name: Build, trim and package the app (ad-hoc signed)
         run: |
           briefcase create macOS -a heocr_desktop --no-input
@@ -103,11 +103,10 @@ jobs:
       - uses: ./.github/actions/tesseract
         with:
           target: windows-x64
+      - run: python scripts/prebuild_wheels.py
       - name: Bundle Tesseract and its models
         run: python scripts/assemble_resources.py --models build/tess/windows-x64
-      - run: |
-          python -m pip install briefcase==0.4.7
-          python scripts/prebuild_wheels.py
+      - run: python -m pip install briefcase==0.4.7
       - name: Build the app
         run: |
           briefcase create windows -a heocr_desktop --no-input

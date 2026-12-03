@@ -6,7 +6,7 @@
 
 It is a window around [heocr](https://github.com/HeOCR/heocr), HeOCR's open pipeline for Hebrew documents, with Tesseract OCR and its Hebrew model built in.
 
-> Status: built from heocr 0.3.0 from PyPI. Release builds bundle HeOCR's four models, chosen from the model menu: Modern documents (the default), Literature, Old print and Pointed; Automatic is in the menu as experimental. Word export uses the same headings and tables shown in the reading.
+> Status: built from heocr 0.4.0 from PyPI. Release builds bundle HeOCR's four models, chosen from the model menu: Modern documents (the default), Literature, Old print and Pointed; Automatic is in the menu as experimental. Word export uses the same headings and tables shown in the reading.
 
 ## What it does
 
@@ -40,7 +40,8 @@ HeOCR does not transfer any information to other networked systems. Concretely:
 
 | Part | Version | Licence |
 |---|---|---|
-| [heocr](https://github.com/HeOCR/heocr) | [0.3.0](https://pypi.org/project/heocr/0.3.0/) from PyPI | Apache-2.0 |
+| [heocr](https://github.com/HeOCR/heocr) | [0.4.0](https://pypi.org/project/heocr/0.4.0/) from PyPI, with its photo text detector | Apache-2.0 |
+| onnxruntime, NumPy | 1.23.2, 2.5.5: heocr reads photos with them. onnxruntime's Windows trace events are switched off | MIT, BSD-3-Clause |
 | [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) | 5.5.3, built from source in CI by `scripts/build_tesseract.py`: static, without network code (no libcurl, no libarchive) | Apache-2.0 |
 | Leptonica and image libraries | 1.87.0, via vcpkg `2026.10.16` | BSD-style, see the list |
 | OCR models | `heb` from [tessdata_best](https://github.com/tesseract-ocr/tessdata_best) 4.1.0 (`e12c65a`) and `eng` from [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) 4.1.0 (for heocr's second reading of numbers): exactly the files heocr's release gate ran with, pinned by sha256 in `tesseract/pins.json` | Apache-2.0 |
@@ -64,10 +65,11 @@ python -m pytest                                     # unit tests; OCR tests nee
 
 python scripts/build_tesseract.py --target macos-arm64  --out build/tess/macos-arm64
 python scripts/build_tesseract.py --target macos-x86_64 --out build/tess/macos-x86_64
-python scripts/prebuild_wheels.py                     # proxy_tools has no wheel on PyPI
+python scripts/prebuild_wheels.py                     # proxy_tools has no wheel on PyPI; heocr too, when pinned by commit
 python scripts/assemble_resources.py build/tess/macos-arm64 build/tess/macos-x86_64
 
 briefcase create macOS && briefcase build macOS
+python scripts/prune_desktop_bundle.py build/heocr_desktop/macos/app/HeOCR.app/Contents/Resources/app_packages
 python scripts/smoke_app.py macos                     # the packaged app reads every fixture
 ```
 

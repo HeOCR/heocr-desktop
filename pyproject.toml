@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "heocr-desktop"
-version = "0.3.0"
+version = "0.4.0"
 description = "HeOCR desktop app: drop in a PDF, Word file or image and get its Hebrew text out. Fully offline."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -18,7 +18,7 @@ dependencies = []
 [project.optional-dependencies]
 test = ["pytest>=8"]
 # The desktop app from a checkout (python -m heocr_desktop) and its unit tests.
-desktop = ["heocr==0.3.0", "pywebview==6.2.1"]
+desktop = ["heocr==0.4.0", "numpy==2.5.5", "onnxruntime==1.23.2", "pywebview==6.2.1"]
 
 [project.urls]
 Homepage = "https://heocr.github.io"
@@ -40,7 +40,7 @@ testpaths = ["tests"]
 [tool.briefcase]
 project_name = "HeOCR"
 bundle = "io.github.heocr"
-version = "0.3.0"
+version = "0.4.0"
 url = "https://heocr.github.io"
 license = "Apache-2.0"
 author = "HeOCR maintainers"
@@ -54,14 +54,22 @@ Markdown or JSON. It runs entirely on your computer: no network, no telemetry.""
 sources = ["src/heocr_desktop"]
 icon = "icons/heocr"
 requires = [
-  "heocr==0.3.0",
+  "heocr==0.4.0",
+  # heocr reads photos with these. 1.23.2 is the last onnxruntime with wheels for Intel Macs and for macOS 13.
+  "numpy==2.5.5",
+  "onnxruntime==1.23.2",
   "pypdfium2==5.15.2",
   "Pillow==13.0.0",
   "defusedxml==0.7.1",
   "pywebview==6.2.1",
+  "bottle==0.13.5",
+  "proxy_tools==0.1.0",
+  "typing_extensions==4.16.0",
 ]
-# proxy_tools (a pywebview dependency, MIT) ships no wheel; scripts/prebuild_wheels.py builds it.
-requirement_installer_args = ["--find-links", "build/wheels"]
+# Only what is listed here is installed (--no-deps): onnxruntime asks for sympy, protobuf and others, about
+# 80 MB that only its conversion tools use. scripts/prune_desktop_bundle.py fails the build when anything
+# else a package requires is missing. proxy_tools ships no wheel; scripts/prebuild_wheels.py builds it.
+requirement_installer_args = ["--no-deps", "--find-links", "build/wheels"]
 test_sources = ["tests"]
 test_requires = ["pytest"]
 
@@ -77,13 +85,25 @@ cleanup_paths = [
   "**/lib/python3.12/test", "**/lib/python3.12/idlelib", "**/lib/python3.12/tkinter", "**/lib/python3.12/turtledemo", "**/lib/python3.12/ensurepip", "**/lib/python3.12/lib2to3", "**/lib/python3.12/curses",
 ]
 min_os_version = "13.0"  # pypdfium2 5.15.2 wheels need macOS 13
-requires = []
+requires = [  # pywebview's, for WebKit
+  "pyobjc-core==13.1",
+  "pyobjc-framework-Cocoa==13.1",
+  "pyobjc-framework-Quartz==13.1",
+  "pyobjc-framework-Security==13.1",
+  "pyobjc-framework-UniformTypeIdentifiers==13.1",
+  "pyobjc-framework-WebKit==13.1",
+]
 # pywebview's WebKit window. No camera, microphone, location or network entitlement.
 info."NSHumanReadableCopyright" = "Apache-2.0. heocr.github.io"
 info."LSApplicationCategoryType" = "public.app-category.productivity"
 
 [tool.briefcase.app.heocr_desktop.windows]
-requires = []
+requires = [  # pywebview's, for WebView2
+  "pythonnet==3.2.1",
+  "clr_loader==0.3.1",
+  "cffi==2.1.1",
+  "pycparser==3.12",
+]
 use_full_install_path = false
 
 [tool.briefcase.app.heocr_desktop.linux]
@@ -101,7 +121,7 @@ phone itself. It has no internet permission: nothing you read ever leaves the ph
 sources = ["src/heocr_mobile", "src/heocr_desktop"]
 icon = "icons/heocr"
 requires = [
-  "heocr==0.3.0",
+  "heocr==0.3.0",  # 0.4.0 needs onnxruntime, which has no Android wheel
   "pypdfium2==5.15.2",
   "Pillow==13.0.0",  # built for Android by scripts/build_pillow_android.py (Pillow has no Android wheels)
   "defusedxml==0.7.1",

@@ -21,7 +21,7 @@ PROFILE="${HEOCR_NOTARY_PROFILE:-heocr-notary}"
 PY="${PYTHON:-python3}"
 [ $# -eq 2 ] || { echo "usage: $0 <tess-arm64-dir> <tess-x86_64-dir>"; exit 2; }
 
-"$PY" scripts/prebuild_wheels.py
+"$PY" scripts/prebuild_wheels.py --release
 "$PY" scripts/assemble_resources.py --models "$1" "$2"
 
 APP="build/heocr_desktop/macos/app/HeOCR.app"
@@ -33,6 +33,7 @@ if [ -d build/heocr_desktop/macos ]; then
 fi
 briefcase create macOS -a heocr_desktop --no-input
 briefcase build macOS -a heocr_desktop --no-input
+"$PY" scripts/prune_desktop_bundle.py "$APP/Contents/Resources/app_packages"
 PLIST_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")
 [ "$PLIST_VERSION" = "$VERSION" ] || { echo "Info.plist says $PLIST_VERSION, pyproject.toml says $VERSION"; exit 1; }
 

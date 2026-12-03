@@ -56,9 +56,10 @@ def model(name: str, pin: dict) -> Path:
 
 
 def heocr_model_table() -> dict:
-    """heocr's released-model table (``heocr.models.MODELS``) from the pinned PyPI wheel.
+    """heocr's released-model table (``heocr.models.MODELS``) from the heocr wheel the app ships.
 
-    The wheel is checked against the sha256 in the pins, and must be the version pyproject.toml requires.
+    That is the pinned PyPI wheel, checked against the sha256 in the pins, or, for a version pinned by
+    commit, the one scripts/prebuild_wheels.py built (run it first). It must be the version the desktop app requires.
     heocr's models.py uses only the standard library, so it is loaded on its own, without installing heocr
     into the build job."""
     import importlib.util
@@ -66,11 +67,16 @@ def heocr_model_table() -> dict:
     import zipfile
 
     pin = PINS["heocr_wheel"]
-    required = set(re.findall(r'"heocr==([^"]+)"', (ROOT / "pyproject.toml").read_text("utf-8")))
+    project = (ROOT / "pyproject.toml").read_text("utf-8").split("[tool.briefcase.app.heocr_mobile]")[0]
+    required = set(re.findall(r'"heocr==([^"]+)"', project))
     if required != {pin["version"]}:
         sys.exit(f"pyproject.toml requires heocr {sorted(required)}; pins.json heocr_wheel is {pin['version']}")
-    wheel = model(f"heocr-{pin['version']}-py3-none-any.whl", pin)
-    source = CACHE / f"heocr-models-{pin['sha256'][:16]}.py"
+    name = f"heocr-{pin['version']}-py3-none-any.whl"
+    wheel = ROOT / "build" / "wheels" / name if "commit" in pin else model(name, pin)
+    if not wheel.is_file():
+        sys.exit(f"{wheel} is missing: run scripts/prebuild_wheels.py first")
+    CACHE.mkdir(parents=True, exist_ok=True)
+    source = CACHE / f"heocr-models-{sha256(wheel)[:16]}.py"
     with zipfile.ZipFile(wheel) as archive:
         source.write_bytes(archive.read("heocr/models.py"))
     spec = importlib.util.spec_from_file_location("heocr_pinned_models", source)
@@ -80,25 +86,28 @@ def heocr_model_table() -> dict:
     return module.MODELS
 
 
-def check_heocr_pins() -> None:
+def check_heocr_pins() -> dict:
     """The app's model pins must be heocr's own: heocr checks each file's sha256 when it loads it."""
     MODELS = heocr_model_table()
     for key, pin in PINS["heocr_models"]["files"].items():
         released = MODELS.get(pin["heocr_name"])
         if released is None or released.sha256 != pin["sha256"] or released.hf_revision != pin["revision"]:
             sys.exit(f"pins.json heocr_models.{key} differs from heocr's {pin['heocr_name']}")
+    return MODELS
 
 
 def heocr_models(resources: Path) -> None:
     """The four HeOCR models with their NOTICE and LICENSE, into ``resources/models`` and ``licenses``.
 
     Each file is saved under heocr's model name, so heocr finds it when the app sets ``HEOCR_MODELS``
-    to that folder (``heocr_desktop.models``)."""
-    check_heocr_pins()
+    to that folder (``heocr_desktop.models``). A model heocr's own wheel holds (``bundled``) is not copied
+    a second time: heocr looks in its package after that folder."""
+    table = check_heocr_pins()
     folder = resources / "models"
     folder.mkdir()
     for key, pin in PINS["heocr_models"]["files"].items():
-        shutil.copy2(model(pin["file"], pin), folder / f"{pin['heocr_name']}.traineddata")
+        if not table[pin["heocr_name"]].bundled:
+            shutil.copy2(model(pin["file"], pin), folder / f"{pin['heocr_name']}.traineddata")
         for part in ("notice", "license"):
             text = model(f"{key}-{part.upper()}", pin[part])
             shutil.copy2(text, resources / "licenses" / f"heocr-model-{key}-{part.upper()}.txt")
