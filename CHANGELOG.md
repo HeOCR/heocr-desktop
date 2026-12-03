@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (not released yet)
+## 0.4.0 (2026-12-03)
 
 Built on heocr 0.4.0.
 
@@ -10,8 +10,12 @@ Built on heocr 0.4.0.
 - **Whole paragraphs** in the reading pane, in copied text and in saved Word, text and Markdown files. Where
   a scan or a photo has running text, its printed lines are joined. Lists, verse and tables keep their
   lines, and where there is doubt the lines stay.
-- Check figures in photographed tables against the page: single ones can be misread without a warning.
-- PDFs with two columns of text are read one column after the other.
+- **Digital PDFs are read better.** Slanted text is read, fractions stay with their number, "<" and ">" keep
+  their meaning, English sentences with Hebrew in them keep their order, and columns are read one after the
+  other.
+- Check against the page: figures in photographed tables (single ones can be misread without a warning),
+  formulas inside Hebrew sentences in PDFs, "<" and ">" in Hebrew text on scans and photos, and PDFs with
+  narrow columns in some fonts, whose columns can be mixed or words run together.
 - The app still downloads nothing and sends nothing. onnxruntime, which reads photos, emits trace events on
   Windows unless told not to; the app switches them off.
 - Windows: the C++ runtime files the photo reader needs come with the app.
