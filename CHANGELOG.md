@@ -12,10 +12,12 @@ Built on heocr 0.4.1.
   one number, and print under a coloured stamp or signature is read.
 - **Scans lose less:** short pieces of text that stood alone, such as a figure or a page number, are read.
   Small lists without ruling lines keep each amount beside its label.
-- **Digital PDFs:** formulas inside Hebrew sentences are read in order, "<" and ">" are the ones the page
-  shows in more places, and fonts with tall letter boxes no longer mix columns or run words together.
+- **Digital PDFs:** formulas inside Hebrew sentences are read in order, and fonts with tall letter boxes no
+  longer mix columns or run words together.
+- **"<" and ">"** no longer come out reversed in PDFs, scans and photos, as they sometimes did in 0.4.0.
 - Check against the page: amounts on forms scanned slightly askew and filled-in fields (a value can come out
-  away from its label), verse set in two halves per row (read column by column), figures in photographed tables.
+  away from its label), verse set in two halves per row (read column by column), figures that matter, short numbers written one
+  digit to a box, and photos blurred by motion.
 
 ## 0.4.0 (2026-12-03)
 
