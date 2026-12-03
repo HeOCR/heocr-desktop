@@ -6,7 +6,7 @@
 
 It is a window around [heocr](https://github.com/HeOCR/heocr), HeOCR's open pipeline for Hebrew documents, with Tesseract OCR and its Hebrew model built in.
 
-> Status: built from heocr 0.4.0 from PyPI. Release builds bundle HeOCR's four models, chosen from the model menu: Modern documents (the default), Literature, Old print and Pointed; Automatic is in the menu as experimental. Word export uses the same headings and tables shown in the reading.
+> Status: built from heocr 0.4.1 from PyPI. Release builds bundle HeOCR's four models, chosen from the model menu: Modern documents (the default), Literature, Old print and Pointed; Automatic is in the menu as experimental. Word export uses the same headings and tables shown in the reading.
 
 ## What it does
 
@@ -40,7 +40,7 @@ HeOCR does not transfer any information to other networked systems. Concretely:
 
 | Part | Version | Licence |
 |---|---|---|
-| [heocr](https://github.com/HeOCR/heocr) | [0.4.0](https://pypi.org/project/heocr/0.4.0/) from PyPI, with its photo text detector | Apache-2.0 |
+| [heocr](https://github.com/HeOCR/heocr) | [0.4.1](https://pypi.org/project/heocr/0.4.1/) from PyPI, with its photo text detector | Apache-2.0 |
 | onnxruntime, NumPy | 1.23.2, 2.5.5: heocr reads photos with them. onnxruntime's Windows trace events are switched off | MIT, BSD-3-Clause |
 | [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) | 5.5.3, built from source in CI by `scripts/build_tesseract.py`: static, without network code (no libcurl, no libarchive) | Apache-2.0 |
 | Leptonica and image libraries | 1.87.0, via vcpkg `2026.10.16` | BSD-style, see the list |
