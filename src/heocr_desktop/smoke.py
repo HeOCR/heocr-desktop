@@ -196,7 +196,8 @@ def run(folder: str, *, resources: Path | None = None) -> int:
         try:
             photo = bool(want.get("photo"))
             result = engine.convert(base / name, model=menu.DEFAULT if photo else None)
-            expected = {menu.HEOCR_NAME[menu.DEFAULT]} if photo else {"heb", "eng"}
+            default = menu.HEOCR_NAME[menu.DEFAULT]
+            expected = {default, "eng"} if photo else {"heb", "eng"}  # since 0.4.1 heocr checks figures on photos with eng too
             text = result.doc.text if result.doc is not None else ""
             used = models(result.doc) if result.doc is not None else []
             flags = list(getattr(result.doc, "flags", []) or []) if result.doc is not None else []
@@ -210,6 +211,8 @@ def run(folder: str, *, resources: Path | None = None) -> int:
                 problems.append("not read as a photo")
             if unexpected := set(used) - expected:
                 problems.append(f"unexpected OCR model: {sorted(unexpected)}")
+            if photo and default not in used:
+                problems.append(f"read without {default}: {used}")
             if not photo and "ocr" in result.routes and want_model not in used:
                 problems.append(f"read without {want_model}: {used}")
             if result.kind != want.get("kind", "ok"):

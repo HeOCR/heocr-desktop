@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.1 (2026-12-03)
+
+Built on heocr 0.4.1.
+
+- **Figures alone in their cell on photographed tables** are cut out and read again. Where the readings
+  don't agree the cell stays empty, and the app says that a part was not read.
+- **Difficult photos** (folded, crumpled, badly lit, taken from the side, a little out of focus) are read
+  better, and more of their tables come out as tables.
+- **Forms on scans:** ticked and empty boxes come out as ☑, ☒ and ☐, a number written one digit to a box is
+  one number, and print under a coloured stamp or signature is read.
+- **Scans lose less:** short pieces of text that stood alone, such as a figure or a page number, are read.
+  Small lists without ruling lines keep each amount beside its label.
+- **Digital PDFs:** formulas inside Hebrew sentences are read in order, and fonts with tall letter boxes no
+  longer mix columns or run words together.
+- **"<" and ">"** no longer come out reversed in PDFs, scans and photos, as they sometimes did in 0.4.0.
+- Check against the page: amounts on forms scanned slightly askew and filled-in fields (a value can come out
+  away from its label), verse set in two halves per row (read column by column), figures that matter, short numbers written one
+  digit to a box, and photos blurred by motion.
+
 ## 0.4.0 (2026-12-03)
 
 Built on heocr 0.4.0.
