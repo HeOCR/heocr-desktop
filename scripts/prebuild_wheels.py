@@ -27,7 +27,8 @@ def build_heocr(out: Path) -> None:
     for command in (
         ["git", "init", "-q"],
         ["git", "fetch", "-q", "--depth", "1", "https://github.com/HeOCR/heocr", PIN["commit"]],
-        ["git", "checkout", "-q", "FETCH_HEAD"],
+        # Keep the source-pinned wheel's notices and credits byte-identical on Windows too.
+        ["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf", "checkout", "-q", "FETCH_HEAD"],
         [sys.executable, "scripts/fetch_models.py"],
         [sys.executable, "-m", "pip", "wheel", "--no-deps", "-w", str(out), "."],
     ):

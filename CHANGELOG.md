@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- Ordinary modern scans use the bundled line reader. Named old, literary and pointed print use a second bundled reader shared by those three modes.
+- Close columns, tables and form fields stay in reading order more often. A PDF page that fails to render is reported unread and HeOCR continues with the document.
+- See the [release notes](docs/release-notes/0.4.2.md) for current limits on signs and other marks.
+
 ## 0.4.1 (2026-12-03)
 
 Built on heocr 0.4.1.
