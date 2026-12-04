@@ -1,0 +1,44 @@
+name: Installed 0.4.2 desktop gate
+on:
+  push:
+    branches: [codex/desktop-042-installed-gate]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installed-windows:
+    runs-on: windows-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 5acc754865adbe152d05f63cb3165cd6e2676edd
+          path: desktop-source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: HeOCR/heocr
+          ref: aa8e020d4f59d4ed40580f33deeb590186bfe4d4
+          path: cli-source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: heocr-windows-msi-unsigned
+          path: candidate-msi
+          run-id: 47352615394
+          github-token: ${{ github.token }}
+      - name: Headless release upgrade, parity and uninstall
+        shell: pwsh
+        run: ./tests/desktop-gate-042/installed-windows.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-installed-gate-042
+          path: gate-results
+          retention-days: 7
