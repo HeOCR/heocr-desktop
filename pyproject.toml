@@ -115,6 +115,7 @@ requires = []
 # ---------------------------------------------------------------------------------------------
 [tool.briefcase.app.heocr_mobile]
 formal_name = "HeOCR"
+version = "0.4.1"
 description = "Hebrew text out of photos and documents, fully offline"
 long_description = """HeOCR reads Hebrew text out of photos, PDFs, Word files and images, on the \
 phone itself. It has no internet permission: nothing you read ever leaves the phone."""
