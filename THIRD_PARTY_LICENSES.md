@@ -9,13 +9,15 @@ HeOCR desktop is Apache-2.0. This is every component its macOS app and Windows i
 
 | Component | Version | Licence | Notes |
 |---|---|---|---|
-| heocr | [0.4.1](https://pypi.org/project/heocr/0.4.1/) from PyPI (the Android app: 0.3.0) | Apache-2.0 | Its NOTICE ships in its `dist-info`. heocr's own audit of its dependencies: [THIRD_PARTY_LICENSES.md](https://github.com/HeOCR/heocr/blob/main/THIRD_PARTY_LICENSES.md) |
+| heocr | [0.4.2](https://pypi.org/project/heocr/0.4.2/) from PyPI (the Android app: 0.3.0) | Apache-2.0 | Its NOTICE ships in its `dist-info`. heocr's own audit of its dependencies: [THIRD_PARTY_LICENSES.md](https://github.com/HeOCR/heocr/blob/main/THIRD_PARTY_LICENSES.md) |
 | pypdfium2 | 5.15.2 | Apache-2.0 or BSD-3-Clause | Bundles PDFium (BSD-3-Clause) with Abseil, Highway, AGG, Dragonbox, fast_float, FreeType (FTL), HarfBuzz (MIT), ICU (Unicode-3.0), Little CMS (MIT), libjpeg-turbo, OpenJPEG, libpng, libtiff, simdutf, zlib, Brotli, libyuv and LLVM libc pieces, all permissive; listed in heocr's audit |
 | Pillow | 13.0.0 | MIT-CMU (HPND) | Bundles libjpeg-turbo, libtiff, libwebp, OpenJPEG, libpng, zlib-ng, FreeType (FTL), HarfBuzz, Little CMS, libavif, Brotli, liblzma (0BSD), libxcb/libXau (MIT); listed in heocr's audit |
 | defusedxml | 0.7.1 | PSF-2.0 | |
 | PP-OCRv5 mobile text detection (`ppocrv5_mobile_det.onnx`) | PaddlePaddle's ONNX release | Apache-2.0 | Inside the heocr wheel, with its LICENSE and NOTICE. Finds the text of photos. Desktop only |
 | HeOCR orientation classifier (`orient-v1.onnx`) | v1 | Apache-2.0 | Inside the heocr wheel, with its NOTICE. Desktop only |
-| onnxruntime | 1.23.2 | MIT | Runs the two models above. Its `ThirdPartyNotices.txt` ships with it. Its conversion tools and its separate C library are removed by `scripts/prune_desktop_bundle.py`; the packages only those use (sympy, protobuf, flatbuffers, coloredlogs, packaging) are not installed. Microsoft's Windows build emits trace events by default; the app switches them off before any model is loaded (`engine.quiet_onnxruntime`). Desktop only |
+| HeOCR modern scan line reader | [Pinned release](https://huggingface.co/HeOCR/heocr-lines-modern/tree/9d25e1cbe2dcfea9a436e52e2617c31d744fcf8d) | Apache-2.0 | Inside the heocr wheel (16.9 MB). Its license, notice and training-text credits also ship under `resources/licenses`. Desktop only |
+| HeOCR old, literary and pointed line reader | [Pinned release](https://huggingface.co/HeOCR/heocr-lines-print/tree/bc8d98f74892b8d7b8365a956a54cebb1ac99b0c) | Apache-2.0 | 30.6 MB in `resources/models`, shared by the three named print modes. Its license, notice and training-text credits ship under `resources/licenses`. Desktop only |
+| onnxruntime | 1.23.2 | MIT | Runs the photo, orientation and line-reading models. Its `ThirdPartyNotices.txt` ships with it. Its conversion tools and its separate C library are removed by `scripts/prune_desktop_bundle.py`; the packages only those use (sympy, protobuf, flatbuffers, coloredlogs, packaging) are not installed. Microsoft's Windows build emits trace events by default; the app switches them off before any model is loaded (`engine.quiet_onnxruntime`). Desktop only |
 | NumPy | 2.5.5 | BSD-3-Clause | Bundles OpenBLAS and LAPACK (BSD-3-Clause) with parts of GCC's runtime (GPL-3.0 with the GCC Runtime Library Exception, see below); its licence texts are in its `dist-info`. Desktop only |
 
 ## OCR

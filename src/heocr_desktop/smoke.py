@@ -138,6 +138,8 @@ def _runtime_problems() -> list[str]:
 
 def _menu_checks(base: Path, expect: dict) -> dict:
     """Read one OCR fixture with each model-menu choice and check which model heocr used."""
+    from heocr.models import LINE_READERS
+
     name = next(name for name, want in sorted(expect.items()) if want.get("route") == "ocr" and not want.get("photo"))
     checks = {}
     for choice in menu.CHOICES:
@@ -158,6 +160,12 @@ def _menu_checks(base: Path, expect: dict) -> dict:
                 problems.append(f"{choice} read with {used['model']}")
             elif not str(components.get(f"tesseract:{used['model']}.traineddata", "")).startswith("sha256:"):
                 problems.append("no sha256 for the model in the record")
+            if choice != menu.AUTO:
+                reader, _ = LINE_READERS[menu.HEOCR_NAME[choice]]
+                reader_digest = components.get(f"line_reader:{reader.name}")
+                entry["line_reader"] = reader_digest
+                if reader_digest != f"sha256:{reader.sha256}":
+                    problems.append(f"missing pinned line reader {reader.name}")
             entry["problems"] = problems
         except Exception as exc:  # noqa: BLE001
             entry["problems"] = [f"{type(exc).__name__}: {exc}"]
