@@ -12,14 +12,10 @@ if (@($newMsi).Count -ne 1) { throw 'Expected a single candidate MSI' }
 $state = [ordered]@{baselineHash=(Get-FileHash $oldMsi).Hash; candidateHash=(Get-FileHash $newMsi).Hash; phases=[ordered]@{}; problems=@()}
 $stateFile = Join-Path $results 'install-and-startup.json'
 function Save-State { $state | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 $stateFile }
-function MSI-Property($File, $Key) {
-    $installer = New-Object -ComObject WindowsInstaller.Installer
-    $db = $installer.GetType().InvokeMember('OpenDatabase','InvokeMethod',$null,$installer,@($File,0))
-    $query = 'SELECT `Value` FROM `Property` WHERE `Property` = ''' + $Key + ''''
-    $view = $db.GetType().InvokeMember('OpenView','InvokeMethod',$null,$db,@($query))
-    $null = $view.GetType().InvokeMember('Execute','InvokeMethod',$null,$view,$null)
-    $record = $view.GetType().InvokeMember('Fetch','InvokeMethod',$null,$view,$null)
-    return $record.GetType().InvokeMember('StringData','GetProperty',$null,$record,1)
+function MSI-Property([string]$File, [string]$Key) {
+    $value = python -W ignore "$gate/msi-property.py" $File $Key
+    if ($LASTEXITCODE -ne 0 -or -not $value) { throw "Could not read MSI property $Key" }
+    return [string]$value
 }
 function Run-MSI($Operation, $InputFile, $Phase) {
     $log = Join-Path $results "$Phase.msi.log"
@@ -79,8 +75,12 @@ try {
     $oldSettings = Join-Path $env:APPDATA 'HeOCR/settings.json'
     New-Item -ItemType Directory -Force (Split-Path $oldSettings) | Out-Null
     '{"language":"he"}' | Set-Content -Encoding utf8 -NoNewline $oldSettings
-    $state.phases['startup-041'] = Hidden-Launch $oldExe 'HEOCR_DESKTOP_WINDOW_CHECK' (Join-Path $results 'window-041.json') 180
-    if ($state.phases['startup-041'].exit -ne 0) { $state.problems += '0.4.1 hidden startup' }
+    $smokeDir = Join-Path $results 'baseline-smoke'
+    New-Item -ItemType Directory $smokeDir | Out-Null
+    Copy-Item "$env:GITHUB_WORKSPACE/desktop-source/tests/fixtures/garden-scan.pdf" $smokeDir
+    '{"garden-scan.pdf":{"kind":"ok","route":"ocr"}}' | Set-Content -Encoding utf8 (Join-Path $smokeDir 'expect.json')
+    $state.phases['packaged-smoke-041'] = Hidden-Launch $oldExe 'HEOCR_DESKTOP_SMOKE' $smokeDir 300
+    if ($state.phases['packaged-smoke-041'].exit -ne 0) { $state.problems += '0.4.1 headless packaged smoke' }
     python "$gate/probe.py" --app (Split-Path $oldExe) --baseline --output "$results/probe-041.json"
     if ($LASTEXITCODE -ne 0) { $state.problems += '0.4.1 app API benchmark' }
     if (-not (Run-MSI '/i' $newMsi 'upgrade-042')) {
