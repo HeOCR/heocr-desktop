@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.3
+
+Built on heocr 0.4.3.
+
+- A curled, folded or steeply photographed sheet is also read flattened, and the surer reading is kept. The small flattening network (UVDoc, MIT licence) comes inside heocr and runs offline.
+- Ruled tables on photos are read cell by cell, and ruled tables on scans keep their rows and cells in more cases. A page number far above or below one column of a digital two-column page no longer makes the app read across both columns.
+- Known limits: in a ruled table on a faint scan a plus sign can be read as a minus (for example +2.25 as -2.25 in an eye prescription), and a centred title over two columns can come after the first lines. See the [release notes](docs/release-notes/0.4.3.md).
+
 ## 0.4.2
 
 - Ordinary modern scans use the bundled line reader. Named old, literary and pointed print use a second bundled reader shared by those three modes.
