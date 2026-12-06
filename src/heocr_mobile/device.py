@@ -10,9 +10,12 @@
 
 from __future__ import annotations
 
+import io
+import os
+from base64 import b64encode
 from pathlib import Path
 
-from heocr_desktop import engine
+from heocr_desktop import engine, models
 from heocr_mobile import pdf_fonts
 
 RESOURCES = Path(__file__).resolve().parent / "resources"
@@ -33,7 +36,62 @@ def prepare() -> None:
     """Point the engine at the bundled Tesseract and stock models, and block the network."""
     engine.install_offline_guard()
     pdf_fonts.configure()
+    os.environ["HEOCR_MODELS"] = str(RESOURCES / "models")
     engine.configure(tesseract=native_library_dir() / EXECUTABLE, tessdata=RESOURCES / "tessdata")
+
+
+def private_storage() -> Path:
+    return Path(str(_android_context().getNoBackupFilesDir().getAbsolutePath()))
+
+
+def model_files():
+    from heocr.models import bundled_dir
+
+    rows = []
+    for choice, name in models.HEOCR_NAME.items():
+        for folder in (RESOURCES / "models", bundled_dir()):
+            path = folder / f"{name}.traineddata"
+            if path.is_file():
+                rows.append((choice, path.stat().st_size))
+                break
+    for choice in ("heb", "eng"):
+        path = RESOURCES / "tessdata" / f"{choice}.traineddata"
+        if path.is_file():
+            rows.append((choice, path.stat().st_size))
+    return rows
+
+
+def saved_photo_uri(path):
+    from PIL import Image, ImageOps
+
+    try:
+        with Image.open(path) as source:
+            oriented = ImageOps.exif_transpose(source)
+            try:
+                oriented.thumbnail((1200, 1200))
+                with oriented.convert("RGB") as rgb:
+                    output = io.BytesIO()
+                    rgb.save(output, format="JPEG", quality=86)
+            finally:
+                oriented.close()
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return None
+    return "data:image/jpeg;base64," + b64encode(output.getvalue()).decode("ascii")
+
+
+def app_locale_available() -> bool:
+    return int(_jclass("android.os.Build$VERSION").SDK_INT) >= 33
+
+
+def open_app_locale(activity):
+    Intent = _jclass("android.content.Intent")
+    settings = _jclass("android.provider.Settings")
+    intent = Intent(settings.ACTION_APP_LOCALE_SETTINGS)
+    intent.setData(_jclass("android.net.Uri").parse("package:" + str(activity.getPackageName())))
+    try:
+        activity.startActivity(intent)
+    except _jclass("android.content.ActivityNotFoundException"):
+        activity.startActivity(Intent(settings.ACTION_LOCALE_SETTINGS))
 
 
 def language() -> str:

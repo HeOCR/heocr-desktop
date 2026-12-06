@@ -260,6 +260,8 @@ def convert(
     report: Callable[[Progress], None] | None = None,
     cancel: threading.Event | None = None,
     model: str | None = None,
+    *,
+    ocr_lang: str = "heb",
 ) -> Result:
     """Read one file with heocr, as the app does: bundled OCR, no conversion, no downloads.
 
@@ -281,7 +283,7 @@ def convert(
         ocr_model = models.ocr_model(model) if model is not None else None
         options = dict(
             ocr=tess is not None, tesseract=str(tess) if tess else None,
-            convert=False, ocr_lang="heb", ocr_model=ocr_model,
+            convert=False, ocr_lang=ocr_lang, ocr_model=ocr_model,
         )
         notes: list[str] = []
         doc = heocr.extract(str(path), **options)

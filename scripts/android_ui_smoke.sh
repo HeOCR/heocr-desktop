@@ -316,14 +316,18 @@ alive || fail "Back closed the app with the sheet open"
 "$ADB" shell input keyevent 4
 logged "HeOCR screen home" || fail "Back on the result did not go Home"
 # About, and Copy technical details from it.
-tap_retry "^about$" || fail "no About button"
+tap_retry "^settings$" || fail "no Settings button"
+logged "HeOCR screen settings" || fail "Settings did not open"
+tap_retry "^about heocr" || fail "no About HeOCR row"
 logged "HeOCR screen about" || fail "About did not open"
 "$ADB" exec-out screencap -p > $OUT/9-about.png
 tap_retry "^copy technical details" || fail "no Copy technical details row"
 logged "HeOCR diagnostics copied" || fail "Copy technical details did nothing"
 "$ADB" logcat -c
 "$ADB" shell input keyevent 4
-logged "HeOCR screen home" || fail "Back on About did not go Home"
+logged "HeOCR screen settings" || fail "Back on About did not go to Settings"
+"$ADB" shell input keyevent 4
+logged "HeOCR screen home" || fail "Back on Settings did not go Home"
 alive || fail "the app stopped on Back"
 # Night and 200% text: the page follows the phone (SPEC 3.6, 3.7).
 "$ADB" shell cmd uimode night yes >/dev/null
@@ -341,8 +345,8 @@ for _ in $(seq 1 20); do
 done
 "$ADB" shell dumpsys activity activities | grep -q "ResumedActivity.*$PKG" || fail "HeOCR did not come to the front after the relaunch"
 sleep 3
-tap_retry "^about$" || fail "no About button at 200% text"
-logged "HeOCR screen about" || fail "About did not open at 200% text"
+tap_retry "^settings$" || fail "no Settings button at 200% text"
+logged "HeOCR screen settings" || fail "Settings did not open at 200% text"
 "$ADB" logcat -c
 "$ADB" shell input keyevent 4
 logged "HeOCR page home" || fail "Home did not load again at 200% text"

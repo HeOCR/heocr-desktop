@@ -46,6 +46,8 @@ ICONS = {
     "private": ('<rect x="5" y="10" width="14" height="10"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>', False),
     "image-file": ('<rect x="3.5" y="4.5" width="17" height="15"/><path d="M3.5 16l5-5 4 4 3-3 5 5"/><rect x="14" y="7.5" width="3" height="3"/>', False),
     "chevron": ('<path d="M9 5l7 7-7 7"/>', True),
+    "settings": ('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><rect x="13" y="4.5" width="4" height="5"/>'
+                 '<rect x="7" y="14.5" width="4" height="5"/>', False),
     "split": ('<rect x="3.5" y="3.5" width="17" height="17"/><path d="M3.5 12h17M7 7.5h4M7 16h10"/>', False),
     "next-page": ('<path d="M4 12h15M13 6l6 6-6 6"/>', True),
     "text-lines": ('<path d="M4 6h16M4 12h16M4 18h11"/>', False),
@@ -90,11 +92,13 @@ def html(lang: str, body: str, zoom: bool = False, body_class: str = "") -> str:
 # ------------------------------------------------------------------ pieces
 def appbar_home(t: dict) -> str:
     return (f'<header class="appbar"><a class="lockup" href="heocr:home" role="button" aria-label="HeOCR">{MARK}<span class="ltr">He<b>OCR</b></span></a>'
-            f'<span class="spacer"></span><a class="iconbtn" href="heocr:about" role="button" aria-label="{t["about"]}">{ico("info")}</a></header>')
+            f'<span class="spacer"></span><a class="iconbtn" href="heocr:settings" role="button" aria-label="{t["settings"]}">{ico("settings")}</a></header>')
 
 
-def appbar_back(t: dict, title: str, file: bool = False, about: bool = True, back: str = "home") -> str:
+def appbar_back(t: dict, title: str, file: bool = False, about: bool = True, back: str = "home", settings: bool = False) -> str:
     end = f'<a class="iconbtn" href="heocr:about" role="button" aria-label="{t["about"]}">{ico("info")}</a>' if about else ""
+    if settings:
+        end = f'<a class="iconbtn" href="heocr:settings" role="button" aria-label="{t["settings"]}">{ico("settings")}</a>'
     cls = "title fname" if file else "title"
     return (f'<header class="appbar"><a class="iconbtn" href="heocr:{back}" role="button" aria-label="{t["back"]}">{ico("back")}</a>'
             f'<span class="{cls}"><bdi>{title}</bdi></span>{end}</header>')
@@ -133,8 +137,18 @@ def elapsed_text(seconds: float) -> str:
 
 
 # ------------------------------------------------------------------ screens
-def home(t: dict, lang: str) -> str:
-    """Start screen with the camera and the two Android pickers."""
+def home(t: dict, lang: str, recent=()) -> str:
+    """Start screen with the camera, pickers and any locally saved readings."""
+    if recent:
+        rows = "".join(
+            f'<a class="row" href="heocr:view-saved?value={item.id}-{"text" if item.text else "photo"}" role="button">'
+            f'{ico("image-file" if item.photo else "text-file")}<div><strong dir="auto">{escape(item.name)}</strong></div>'
+            f'{ico("chevron")}</a>' for item in recent
+        )
+        history = (f'<section><h2 class="sectionhead">{t["recent"]}</h2><div class="rows">{rows}</div>'
+                   f'<a class="btn quiet" href="heocr:saved-readings" role="button">{t["s_saved_results"]}</a></section>')
+    else:
+        history = f'<p class="muted">{t["first_run"]}</p>'
     return html(lang, appbar_home(t) + f'''
 <main class="screen start">
 <div class="band"><h1><span class="bb">{t["tagline"]}</span></h1><p class="lede">{t["lede"]}</p></div>
@@ -148,6 +162,7 @@ def home(t: dict, lang: str) -> str:
 <div class="fact">{ico("text-file")}<p><strong>{t["reads_a"]}</strong><span>{t["reads_b"]}</span></p></div>
 </div>
 <a class="btn quiet sample" href="heocr:sample" role="button">{ico("sample")}{t["sample"]}</a>
+{history}
 </main>''')
 
 
@@ -252,7 +267,7 @@ def result(t, d, lang, doc, name, pages, ocr, formats, annotations, model=None, 
     chips_html = "".join(f'<span class="chip">{c}</span>' for c in chips)
     article = document(doc, d, None, annotations)
     note = f'<p class="unsure-note">{t["unsure_note"]}</p>' if annotations.marks else ""
-    return html(lang, appbar_back(t, escape(name), file=True) + f'''
+    return html(lang, appbar_back(t, escape(name), file=True, settings=True) + f'''
 <main class="screen result">
 <div class="chips">{chips_html}</div>
 {note}{article}
@@ -431,3 +446,82 @@ def licences(t: dict, lang: str, markdown: str) -> str:
             para.append(line.replace("|", " "))
     flush()
     return html(lang, appbar_back(t, t["lic_all"], about=False, back="about") + f'<main class="screen result"><article class="doc" dir="ltr">{"".join(out)}</article></main>', zoom=True)
+
+
+def settings(t, lang, choices, model_files, free, saved_size, can_set_locale):
+    from heocr_mobile.preferences import KINDS, LANGS
+
+    def radio(action, value, title, hint, checked, enabled=True):
+        element = "a" if enabled else "div"
+        attrs = f' href="heocr:{action}?value={value}"' if enabled else ' aria-disabled="true"'
+        return (f'<{element} class="choice"{attrs} role="radio" aria-checked="{str(checked).lower()}">'
+                f'<span class="radio" aria-hidden="true"></span><div><strong>{title}</strong>'
+                f'<span>{hint}</span></div></{element}>')
+
+    names = dict(zip(KINDS, (title for title, _ in t["kinds"])))
+    names.update({"heb": t["model_heb"], "eng": t["model_eng"]})
+    available = {key for key, _ in model_files}
+    bilingual = choices.language == "heb+eng"
+    kinds = "".join(
+        radio("set-kind", key, title, hint if key in available or key == "auto" else t["model_missing"],
+              choices.kind == key, not bilingual and (key in available or key == "auto"))
+        for key, (title, hint) in zip(KINDS, t["kinds"])
+    )
+    languages = "".join(
+        radio("set-reading-language", key, title, hint, choices.language == key)
+        for key, (title, hint) in zip(LANGS, t["langs"])
+    )
+    models = "".join(
+        f'<div class="model"><div><strong>{names[key]}</strong><span>Apache-2.0 · {t["model_bundled"]}</span>'
+        f'</div><bdi dir="ltr">{size_text(size)}</bdi></div>' for key, size in model_files
+    )
+    locale = (f'<a class="row" href="heocr:app-language" role="button"><div><strong>{t["app_lang"]}</strong>'
+              f'<span>{t["app_lang_sub"]}</span></div>{ico("chevron")}</a>') if can_set_locale else ""
+    summary = t["saved_results_summary"].format(size=f'<bdi dir="ltr">{size_text(saved_size) or "0 KB"}</bdi>')
+    mode = f'<p class="muted">{t["stock_mode"]}</p>' if bilingual else ""
+    return html(lang, appbar_back(t, t["settings"], about=False, back="back") + f'''
+<main class="screen settings">
+<section role="radiogroup" aria-labelledby="kind-label"><h2 class="sectionhead" id="kind-label">{t["s_kind"]}</h2>{kinds}{mode}</section>
+<section role="radiogroup" aria-labelledby="language-label"><h2 class="sectionhead" id="language-label">{t["s_lang"]}</h2>{languages}</section>
+<section><h2 class="sectionhead">{t["s_models"]}</h2>{models}
+<p class="storage">{t["storage"]}<bdi dir="ltr">{size_text(free) or "0 KB"}</bdi></p></section>
+<section><h2 class="sectionhead">{t["s_app"]}</h2><div class="rows">
+<a class="row" href="heocr:saved-readings" role="button"><div><strong>{t["s_saved_results"]}</strong><span>{summary}</span></div>{ico("chevron")}</a>
+{locale}<a class="row" href="heocr:about" role="button"><div><strong>{t["about_row"]}</strong>
+<span>{t["about_row_sub"]}</span></div>{ico("chevron")}</a></div></section>
+</main>''')
+
+
+def saved_readings(t, lang, readings, confirm=False):
+    cards = []
+    for item in readings:
+        actions = []
+        for part, exists in (("text", item.text), ("photo", item.photo)):
+            if exists:
+                actions.append(f'<a class="btn quiet" href="heocr:view-saved?value={item.id}-{part}" role="button">'
+                               f'{t["saved_" + part]}</a>')
+                actions.append(f'<a class="btn quiet" href="heocr:delete-saved?value={item.id}-{part}" role="button">'
+                               f'{t["delete_" + part]}</a>')
+        cards.append(f'<article class="saved-reading"><h2 dir="auto">{escape(item.name)}</h2>'
+                     f'<div class="stack">{"".join(actions)}</div></article>')
+    if confirm:
+        controls = (f'<p role="alert">{t["delete_confirm"]}</p><div class="stack">'
+                    f'<a class="btn" href="heocr:clear-saved" role="button">{t["delete_all"]}</a>'
+                    f'<a class="btn secondary" href="heocr:saved-readings" role="button">{t["cancel"]}</a></div>')
+    elif cards:
+        controls = f'<a class="btn secondary" href="heocr:confirm-clear-saved" role="button">{t["delete_all"]}</a>'
+    else:
+        controls = f'<p>{t["saved_empty"]}</p>'
+    return html(lang, appbar_back(t, t["s_saved_results"], about=False, back="back")
+                + f'<main class="screen settings">{controls}{"".join(cards) if not confirm else ""}</main>')
+
+
+def saved_reading(t, lang, name, *, text=None, photo=None):
+    if text is not None:
+        content = f'<p class="saved-text" dir="auto">{escape(text)}</p>'
+    elif photo:
+        content = f'<img class="saved-photo" alt="{t["saved_photo"]}" src="{photo}">'
+    else:
+        content = f'<p>{t["photo_unavailable"]}</p>'
+    return html(lang, appbar_back(t, escape(name), file=True, about=False, back="back")
+                + f'<main class="screen settings">{content}</main>')
