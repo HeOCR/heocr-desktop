@@ -481,8 +481,8 @@ class HeOCR(toga.App):
         self.reading = None
         self.last = (result, size, declared)
         # One line in the device log per reading (the file's name, never its text), for CI and bug reports.
-        models = sorted({str(m) for m in view.ocr_models(result.doc)}) if result.doc is not None else []
-        print(f"HeOCR read {name}: {result.kind} routes={result.routes} models={models} seconds={result.seconds:.1f}", flush=True)
+        used_models = sorted({str(m) for m in view.ocr_models(result.doc)}) if result.doc is not None else []
+        print(f"HeOCR read {name}: {result.kind} routes={result.routes} models={used_models} seconds={result.seconds:.1f}", flush=True)
         if result.kind != "ok":
             self.problem(result.kind)
             return
