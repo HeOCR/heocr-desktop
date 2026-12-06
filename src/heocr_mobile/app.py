@@ -16,6 +16,7 @@ import threading
 import json
 import time
 import traceback
+from functools import partial
 from html import escape
 from pathlib import Path
 
@@ -253,8 +254,8 @@ class HeOCR(toga.App):
 
     @guarded
     async def take_photo(self):
-        if not self.camera.has_permission:
-            await self.camera.request_permission()
+        if not self.camera.has_permission and not await self.camera.request_permission():
+            return
         photo = await self.camera.take_photo()
         if photo is None:
             return
@@ -357,7 +358,7 @@ class HeOCR(toga.App):
         self.show(screens.reading(self.t, self.d, self.lang, name, size, shared), "reading")
         ticker = loop.create_task(tick())
         try:
-            result = await loop.run_in_executor(None, engine.convert, path, report, stop)
+            result = await loop.run_in_executor(None, partial(engine.convert, path, report, stop, model="modern"))
         except engine.Cancelled:
             return  # the user is already at Home
         except Exception as exc:  # noqa: BLE001 - shown to the user; details stay on the phone

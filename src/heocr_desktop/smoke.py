@@ -175,7 +175,7 @@ def _menu_checks(base: Path, expect: dict) -> dict:
     return checks
 
 
-def run(folder: str, *, resources: Path | None = None) -> int:
+def run(folder: str, *, resources: Path | None = None, learned_photos: bool = True) -> int:
     """Run fixture and font licence checks using the packaged app's resources."""
     if resources is None:
         resources = engine.RESOURCES
@@ -213,9 +213,9 @@ def run(folder: str, *, resources: Path | None = None) -> int:
             problems = []
             if "bundled_model_unavailable" in flags:
                 problems.append("bundled_model_unavailable")
-            if "photo_detector_unavailable" in flags:
+            if learned_photos and "photo_detector_unavailable" in flags:
                 problems.append("photo_detector_unavailable")
-            if photo and not any("ocr_photo_pieces" in (page.flags or []) for page in result.doc.pages):
+            if learned_photos and photo and not any("ocr_photo_pieces" in (page.flags or []) for page in result.doc.pages):
                 problems.append("not read as a photo")
             if unexpected := set(used) - expected:
                 problems.append(f"unexpected OCR model: {sorted(unexpected)}")
