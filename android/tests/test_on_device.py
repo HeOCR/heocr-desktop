@@ -89,9 +89,8 @@ def test_picker_intent_carries_a_java_string_array():
 
 def _provider_uri(path):
     context = device._android_context()
-    pm = context.getPackageManager()
-    info = pm.getPackageInfo(context.getPackageName(), device._jclass("android.content.pm.PackageManager").GET_PROVIDERS)
-    authority = str(info.providers[0].authority)
+    # Toga's camera and the app's outgoing file shares both use the installed package ID.
+    authority = f"{context.getPackageName()}.fileprovider"
     FileProvider = device._jclass("androidx.core.content.FileProvider")
     return FileProvider.getUriForFile(context, authority, device._jclass("java.io.File")(str(path)))
 

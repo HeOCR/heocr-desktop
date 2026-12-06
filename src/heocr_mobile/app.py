@@ -254,8 +254,8 @@ class HeOCR(toga.App):
 
     @guarded
     async def take_photo(self):
-        if not self.camera.has_permission:
-            await self.camera.request_permission()
+        if not self.camera.has_permission and not await self.camera.request_permission():
+            return
         photo = await self.camera.take_photo()
         if photo is None:
             return
