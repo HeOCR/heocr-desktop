@@ -28,7 +28,8 @@ from heocr_mobile import __version__, back, device, screens, view
 
 # heocr:<action> -> the HeOCR method that runs it (design/android/SPEC.md, section 9).
 ACTIONS = {
-    "photo": "take_photo", "open": "open_file", "sample": "read_sample", "cancel": "cancel",
+    "photo": "take_photo", "gallery": "pick_picture", "open": "open_file",
+    "sample": "read_sample", "cancel": "cancel",
     "home": "go_home", "back": "on_back", "about": "show_about", "save-docx": "save_docx", "save-txt": "save_txt",
     "copy": "copy", "diagnostics": "copy_diagnostics", "licences": "show_licences",
     "more": "open_sheet", "dismiss": "close_sheet", "next": "next_step",
@@ -183,7 +184,7 @@ class HeOCR(toga.App):
     # -- screens -------------------------------------------------------------------------------
 
     def go_home_now(self):
-        self.show(screens.home(self.t, self.lang, "docx" in exports.formats()), "home")
+        self.show(screens.home(self.t, self.lang), "home")
 
     def go_home(self):
         self.reading = None
@@ -243,10 +244,14 @@ class HeOCR(toga.App):
         activity.setIntent(device._jclass("android.content.Intent")())
         asyncio.get_running_loop().create_task(self.read_uri(uri, shared=True))
 
+    def pick_picture(self):
+        return self.open_file(picture=True)
+
     @guarded
-    async def open_file(self):
+    async def open_file(self, *, picture=False):
+        intent = device.pick_picture_intent() if picture else device.open_document_intent()
         done = asyncio.get_running_loop().create_future()
-        self._impl.start_activity(device.open_document_intent(), on_complete=lambda code, data: done.set_result(data))
+        self._impl.start_activity(intent, on_complete=lambda code, data: done.set_result(data))
         data = await done
         uri = data.getData() if data is not None else None
         if uri is not None:

@@ -256,13 +256,17 @@ body.app {
 
 /* ---------- home ---------- */
 .app a.capture { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  min-height: clamp(176px, 27vh, 260px); padding: 22px 16px; color: var(--text); text-align: center; background: var(--bg); }
+  min-height: clamp(168px, 24vh, 240px); padding: 22px 16px; color: var(--text); text-align: center; background: var(--bg); }
 .app a.capture:active { background: var(--accent-soft); }
 .capture .ico { color: var(--accent); }
 .capture strong { font: 700 22px/1.2 var(--font-body); }
-.capture span { color: var(--muted); font-size: 14.5px; }
 .ways { display: flex; flex-wrap: wrap; gap: var(--gap); }
-.ways .btn { flex: 1 1 140px; padding-inline: 12px; }
+.ways .btn { flex: 1 1 auto; min-inline-size: 0; padding-inline: 12px; }
+.start-privacy { display: flex; align-items: flex-start; gap: 10px; color: var(--muted); font-size: 14.5px;
+  line-height: 1.5; }
+.start-privacy .ico { color: var(--accent); margin-top: 1px; }
+.start-privacy strong { color: var(--text); }
+.start .sample { align-self: start; }
 .facts { display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--line); }
 .fact { display: flex; gap: 12px; align-items: flex-start; padding: 14px 2px; border-bottom: 1px solid var(--line); font-size: 15px; }
 .fact .ico { color: var(--muted); margin-top: 1px; }

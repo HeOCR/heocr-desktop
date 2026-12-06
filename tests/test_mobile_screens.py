@@ -8,7 +8,7 @@ import pytest
 from heocr_desktop import i18n
 from heocr_mobile import screens, view
 
-ACTIONS = {"photo", "open", "sample", "cancel", "home", "back", "about", "save-docx", "save-txt", "copy",
+ACTIONS = {"photo", "gallery", "open", "sample", "cancel", "home", "back", "about", "save-docx", "save-txt", "copy",
            "diagnostics", "licences", "more", "dismiss", "next", "share", "open-saved", "retry"}
 
 
@@ -39,7 +39,7 @@ def doc(monkeypatch, text="גינה קהילתית"):
 def test_every_screen_is_self_contained(monkeypatch, lang):
     t, d = screens.strings(lang), i18n.STRINGS[lang]
     pages = {
-        "home": screens.home(t, lang, word=False),
+        "home": screens.home(t, lang),
         "reading": screens.reading(t, d, lang, "מכתב.pdf", 412_000, False, 1, 3, 24),
         "shared": screens.reading(t, d, lang, "letter.pdf", 2_000_000, True),
         "result": screens.result(t, d, lang, doc(monkeypatch), "מכתב.pdf", 3, 41.24, True, ["txt", "md", "json"]),
@@ -49,7 +49,9 @@ def test_every_screen_is_self_contained(monkeypatch, lang):
     }
     for name, page in pages.items():
         check_page(page, lang)
-    assert {"photo", "open", "sample", "about"} <= links(pages["home"])
+    assert {"photo", "gallery", "open", "sample", "about"} <= links(pages["home"])
+    for key in ("shoot", "gallery", "openfile", "private_a", "private_b"):
+        assert t[key] in pages["home"]
     assert links(pages["reading"]) >= {"cancel"} and 'id="elapsed"' in pages["reading"]
     assert {"copy", "more", "save-txt", "diagnostics", "dismiss"} <= links(pages["result"])
 
@@ -132,7 +134,7 @@ def test_ocr_models_come_from_the_record():
 
 def test_app_screens_never_zoom_and_the_reading_can(monkeypatch):
     t, d = screens.strings("en"), i18n.STRINGS["en"]
-    assert screens.VIEWPORT_FIXED in screens.home(t, "en", word=False)
+    assert screens.VIEWPORT_FIXED in screens.home(t, "en")
     assert screens.VIEWPORT_FIXED in screens.about(t, "en", {"app": "1", "heocr": "2", "tesseract": "3"})
     page = screens.result(t, d, "en", doc(monkeypatch), "a.pdf", 1, 1.0, False, ["txt"])
     assert screens.VIEWPORT_ZOOM in page and "maximum-scale=1" not in page

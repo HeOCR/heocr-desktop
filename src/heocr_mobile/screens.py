@@ -128,18 +128,21 @@ def elapsed_text(seconds: float) -> str:
 
 
 # ------------------------------------------------------------------ screens
-def home(t: dict, lang: str, word: bool) -> str:
-    """1 Home. The lede promises a Word file only when the app can write one."""
-    lede = t["home_lede"] if word else t["home_lede_now"]
+def home(t: dict, lang: str) -> str:
+    """Start screen with the camera and the two Android pickers."""
     return html(lang, appbar_home(t) + f'''
-<main class="screen">
-<div class="band"><h1><span class="bb">{t["tagline"]}</span></h1><p class="lede">{lede}</p></div>
-<a class="hero capture" href="heocr:photo" role="button">{ico("camera", "lg")}<strong>{t["capture"]}</strong><span>{t["capture_sub"]}</span></a>
-<div class="ways"><a class="btn secondary" href="heocr:open" role="button">{ico("open-file")}{t["open"]}</a><a class="btn secondary" href="heocr:sample" role="button">{ico("sample")}{t["sample"]}</a></div>
+<main class="screen start">
+<div class="band"><h1><span class="bb">{t["tagline"]}</span></h1><p class="lede">{t["lede"]}</p></div>
+<a class="hero capture" href="heocr:photo" role="button">{ico("camera", "lg")}<strong>{t["shoot"]}</strong></a>
+<div class="ways">
+<a class="btn secondary" href="heocr:gallery" role="button">{ico("image-file")}{t["gallery"]}</a>
+<a class="btn secondary" href="heocr:open" role="button">{ico("open-file")}{t["openfile"]}</a>
+</div>
+<p class="start-privacy">{ico("private")}<span><strong>{t["private_a"]}</strong> {t["private_b"]}</span></p>
 <div class="facts">
-<div class="fact">{ico("private")}<p><strong>{t["offline_a"]}</strong><span>{t["offline_b"]}</span></p></div>
 <div class="fact">{ico("text-file")}<p><strong>{t["reads_a"]}</strong><span>{t["reads_b"]}</span></p></div>
 </div>
+<a class="btn quiet sample" href="heocr:sample" role="button">{ico("sample")}{t["sample"]}</a>
 </main>''')
 
 
