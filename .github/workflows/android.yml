@@ -44,18 +44,25 @@ jobs:
         with:
           name: tesseract-android-arm64
           path: build/tess/android-arm64
-      - name: Cache the Android Python wheels
+      - name: Cache the Pillow wheel
         id: cache
         uses: actions/cache@v4
         with:
           path: build/android-wheels
-          key: pillow-android-${{ hashFiles('scripts/build_pillow_android.py', 'scripts/build_numpy_android.py', 'tesseract/**', 'scripts/build_tesseract.py') }}
+          key: pillow-android-${{ hashFiles('scripts/build_pillow_android.py', 'tesseract/**', 'scripts/build_tesseract.py') }}
       - name: Build Pillow 13.0.0 for Android
         if: steps.cache.outputs.cache-hit != 'true'
         run: python scripts/build_pillow_android.py --deps build/tess/android-arm64/deps --out build/android-wheels
+      - name: Cache the NumPy wheel
+        id: numpy-cache
+        uses: actions/cache@v4
+        with:
+          path: build/numpy-android-wheelhouse
+          key: numpy-android-${{ hashFiles('scripts/build_numpy_android.py', 'scripts/build_pillow_android.py') }}
       - name: Build NumPy 2.5.5 for Android without external BLAS
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: python scripts/build_numpy_android.py --out build/android-wheels
+        if: steps.numpy-cache.outputs.cache-hit != 'true'
+        run: python scripts/build_numpy_android.py --out build/numpy-android-wheelhouse
+      - run: cp build/numpy-android-wheelhouse/*.whl build/android-wheels/
       - run: cat build/android-wheels/BUILD_INFO-pillow.json
       - uses: actions/upload-artifact@v4
         with:
