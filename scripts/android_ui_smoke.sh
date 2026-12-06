@@ -146,6 +146,23 @@ echo "$LINE"
 case "$LINE" in *": ok "*) ;; *) fail "the sample did not read as ok";; esac
 alive || fail "the app stopped after reading the sample"
 
+# Run the Settings → About → diagnostics flow while the first result is still open.
+# On Android 15, UI Automator can lose the WebView's accessibility nodes after many page loads.
+logged "HeOCR page result" || fail "the sample result did not load"
+tap_retry "^settings$" || fail "no Settings button"
+logged "HeOCR screen settings" || fail "Settings did not open"
+tap_retry "^about heocr" || fail "no About HeOCR row"
+logged "HeOCR screen about" || fail "About did not open"
+"$ADB" exec-out screencap -p > $OUT/2b-about.png
+tap_retry "^copy technical details" || fail "no Copy technical details row"
+logged "HeOCR diagnostics copied" || fail "Copy technical details did nothing"
+"$ADB" logcat -c
+"$ADB" shell input keyevent 4
+logged "HeOCR screen settings" || fail "Back on About did not go to Settings"
+"$ADB" shell input keyevent 4
+logged "HeOCR page result" || fail "Back on Settings did not return to the sample result"
+alive || fail "the app stopped on Back"
+
 # Shares from "another app" while HeOCR is open: put a file where the app's own FileProvider serves
 # it (cache/shared/), then send it with ACTION_SEND to the running activity. File managers often send
 # */* rather than the real type, so the bill goes both ways.
@@ -259,6 +276,17 @@ if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
   "$ADB" exec-out screencap -p > "$OUT/6b-camera-result.png"
 fi
 # The design's screens (design/android/SPEC.md): every control is a link the app intercepts.
+# Share before Copy so Android's clipboard overlay cannot intercept a tap on the app's Share button.
+"$ADB" logcat -c
+tap_retry "^share$" || fail "no Share button"
+logged "HeOCR action share$" || fail "the app did not open its share format sheet"
+tap_retry "^text( |$)" || fail "no Text row in the share format sheet"
+logged "HeOCR share: chars=" || fail "Share did nothing"
+sleep 3
+"$ADB" exec-out screencap -p > $OUT/7b-share.png
+"$ADB" shell input keyevent 4
+sleep 2
+alive || fail "the app stopped after Share"
 # Check the rendered toast in the WebView. A UI Automator dump can outlast the four-second toast.
 "$ADB" logcat -c
 tap_retry "^copy all$" || fail "no Copy button on the result"
@@ -267,16 +295,7 @@ if [ "$("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')" -lt 33 ]; then
   logged "HeOCR toast shown" || fail "the copied toast did not render in the WebView"
 fi
 "$ADB" exec-out screencap -p > $OUT/7-copied.png
-# Share: the system share sheet with the text (it is its own confirmation); Back returns to the reading.
 sleep 4
-tap_retry "^share$" || fail "no Share button"
-tap_retry "^text( |$)" || fail "no Text row in the share format sheet"
-logged "HeOCR share: chars=" || fail "Share did nothing"
-sleep 3
-"$ADB" exec-out screencap -p > $OUT/7b-share.png
-"$ADB" shell input keyevent 4
-sleep 2
-alive || fail "the app stopped after Share"
 # Save as text: the system save screen (starting in Downloads), Save, then the saved toast, and Open
 # when the phone has an app for text files.
 "$ADB" logcat -c
@@ -315,20 +334,6 @@ alive || fail "Back closed the app with the sheet open"
 "$ADB" logcat -d | grep -q "HeOCR screen home" && fail "Back left the result instead of closing the sheet"
 "$ADB" shell input keyevent 4
 logged "HeOCR screen home" || fail "Back on the result did not go Home"
-# About, and Copy technical details from it.
-tap_retry "^settings$" || fail "no Settings button"
-logged "HeOCR screen settings" || fail "Settings did not open"
-tap_retry "^about heocr" || fail "no About HeOCR row"
-logged "HeOCR screen about" || fail "About did not open"
-"$ADB" exec-out screencap -p > $OUT/9-about.png
-tap_retry "^copy technical details" || fail "no Copy technical details row"
-logged "HeOCR diagnostics copied" || fail "Copy technical details did nothing"
-"$ADB" logcat -c
-"$ADB" shell input keyevent 4
-logged "HeOCR screen settings" || fail "Back on About did not go to Settings"
-"$ADB" shell input keyevent 4
-logged "HeOCR screen home" || fail "Back on Settings did not go Home"
-alive || fail "the app stopped on Back"
 # Night and 200% text: the page follows the phone (SPEC 3.6, 3.7).
 "$ADB" shell cmd uimode night yes >/dev/null
 "$ADB" shell settings put system font_scale 2.0
@@ -337,7 +342,7 @@ alive || fail "the app stopped on Back"
 "$ADB" shell am start -n "$PKG/org.beeware.android.MainActivity" >/dev/null
 logged "HeOCR screen: night=True text_zoom=200" || { sleep 20; logged "HeOCR screen: night=True text_zoom=200" || fail "the app did not follow night mode and the font scale"; }
 # Switching to night mode restarts the launcher, and the app can start behind it: wait until HeOCR is
-# the activity in front, then measure Home from a load made on screen (About, then Back).
+# the activity in front, then measure Home from a load made on screen (Settings, then Back).
 for _ in $(seq 1 20); do
   "$ADB" shell dumpsys activity activities | grep -q "ResumedActivity.*$PKG" && break
   "$ADB" shell am start -n "$PKG/org.beeware.android.MainActivity" >/dev/null 2>&1 || true
