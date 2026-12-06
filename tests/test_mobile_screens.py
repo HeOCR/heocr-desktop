@@ -6,10 +6,10 @@ from types import SimpleNamespace
 import pytest
 
 from heocr_desktop import i18n
-from heocr_mobile import screens, view
+from heocr_mobile import result_image, screens, unsure, view
 
 ACTIONS = {"photo", "gallery", "open", "sample", "cancel", "home", "back", "about", "save-docx", "save-txt", "copy",
-           "diagnostics", "licences", "more", "dismiss", "next", "share", "open-saved", "retry"}
+           "diagnostics", "licences", "more", "dismiss", "next", "share", "share-text", "share-txt", "share-docx", "share-json", "unsure", "side", "open-saved", "retry"}
 
 
 def links(page: str) -> set[str]:
@@ -31,7 +31,7 @@ def doc(monkeypatch, text="גינה קהילתית"):
         '<h2 class="section" data-i18n="section_footnote"></h2>'
         f'<p dir="rtl" class="block">{text}</p>'
     )
-    monkeypatch.setattr(screens.render, "document_html", lambda d: markup)
+    monkeypatch.setattr(screens.render, "document_html", lambda d, annotations=None: markup)
     return SimpleNamespace(text=text)
 
 
@@ -42,7 +42,7 @@ def test_every_screen_is_self_contained(monkeypatch, lang):
         "home": screens.home(t, lang),
         "reading": screens.reading(t, d, lang, "מכתב.pdf", 412_000, False, 1, 3, 24),
         "shared": screens.reading(t, d, lang, "letter.pdf", 2_000_000, True),
-        "result": screens.result(t, d, lang, doc(monkeypatch), "מכתב.pdf", 3, 41.24, True, ["txt", "md", "json"]),
+        "result": screens.result(t, d, lang, doc(monkeypatch), "מכתב.pdf", 3, True, ["txt", "md", "json"], unsure.Annotations()),
         "about": screens.about(t, lang, {"app": "0.1.0", "heocr": "0.2.0rc1", "tesseract": "5.5.3"}),
         "licences": screens.licences(t, lang, "# Licences\n\n- **heocr**: Apache-2.0\n\nSome text."),
         **{kind: screens.problem(t, d, lang, kind) for kind in ("unreadable", "unsupported", "needs_converter", "empty", "error")},
@@ -56,21 +56,23 @@ def test_every_screen_is_self_contained(monkeypatch, lang):
     assert {"copy", "more", "save-txt", "diagnostics", "dismiss"} <= links(pages["result"])
 
 
-def test_result_fills_labels_and_leads_with_word_only_when_it_can_save_one(monkeypatch):
+def test_result_keeps_copy_primary_and_offers_supported_formats(monkeypatch):
     t, d = screens.strings("he"), i18n.STRINGS["he"]
-    page = screens.result(t, d, "he", doc(monkeypatch), "מכתב.pdf", 3, 41.24, True, ["txt"])
+    page = screens.result(t, d, "he", doc(monkeypatch), "מכתב.pdf", 3, True, ["txt"], unsure.Annotations())
     assert 'data-n="2">עמוד 2</div>' in page
     assert 'data-i18n="section_footnote">הערות שוליים</h2>' in page
-    assert f'<p class="note" dir="auto">{t["ocr_note"]}</p>' in page
-    assert "<span class=\"chip\">3 עמודים</span>" in page and "<span class=\"chip\">OCR</span>" in page
-    assert "save-docx" not in links(page) and '<a class="btn" href="heocr:copy"' in page
-    word = screens.result(t, d, "he", doc(monkeypatch), "מכתב.pdf", 1, 2.0, False, ["docx", "txt"])
-    assert '<a class="btn" href="heocr:save-docx"' in word and "OCR</span>" not in word and "עמודים" not in word
+    assert f'<span class="chip">{t["pages_n"].format(n=3)}</span>' in page and '<span class="chip">OCR</span>' in page
+    assert {"copy", "share-text", "share-txt"} <= links(page)
+    assert "save-docx" not in links(page) and "share-docx" not in links(page)
+    word = screens.result(t, d, "he", doc(monkeypatch), "מכתב.pdf", 1, False, ["docx", "txt", "json"], unsure.Annotations())
+    assert {"copy", "save-docx", "share-docx", "share-json"} <= links(word)
+    assert t["pages_1"] in word and "<span class=\"chip\">OCR</span>" not in word
+    assert t["unsure_note"] not in word
 
 
 def test_file_names_and_document_text_are_escaped(monkeypatch):
     t, d = screens.strings("en"), i18n.STRINGS["en"]
-    page = screens.result(t, d, "en", doc(monkeypatch), "<b>x</b>.pdf", 1, 1.0, False, ["txt"])
+    page = screens.result(t, d, "en", doc(monkeypatch), "<b>x</b>.pdf", 1, False, ["txt"], unsure.Annotations())
     assert "<b>x</b>" not in page and "&lt;b&gt;x&lt;/b&gt;.pdf" in page
     reading = screens.reading(t, d, "en", '"><img>.png', None, False)
     assert '"><img>' not in reading
@@ -136,15 +138,55 @@ def test_app_screens_never_zoom_and_the_reading_can(monkeypatch):
     t, d = screens.strings("en"), i18n.STRINGS["en"]
     assert screens.VIEWPORT_FIXED in screens.home(t, "en")
     assert screens.VIEWPORT_FIXED in screens.about(t, "en", {"app": "1", "heocr": "2", "tesseract": "3"})
-    page = screens.result(t, d, "en", doc(monkeypatch), "a.pdf", 1, 1.0, False, ["txt"])
+    page = screens.result(t, d, "en", doc(monkeypatch), "a.pdf", 1, False, ["txt"], unsure.Annotations())
     assert screens.VIEWPORT_ZOOM in page and "maximum-scale=1" not in page
 
 
 def test_result_bar_shares_and_toasts_can_carry_an_action(monkeypatch):
     t, d = screens.strings("he"), i18n.STRINGS["he"]
-    page = screens.result(t, d, "he", doc(monkeypatch), "a.pdf", 1, 1.0, False, ["txt"])
-    assert f'href="heocr:share" role="button" aria-label="{t["share"]}"' in page
+    page = screens.result(t, d, "he", doc(monkeypatch), "a.pdf", 1, False, ["txt"], unsure.Annotations())
+    assert 'href="heocr:share" role="button"' in page
     assert ACTIONS >= links(page)
     saved = screens.toast(t["saved"], "<bdi>a.txt</bdi>", action=(t["open_it"], "open-saved"))
     assert 'href="heocr:open-saved"' in saved and t["open_it"] in saved and 'role="status"' in saved
     assert "<a " not in screens.toast(t["copied"])
+
+
+def test_unsure_marks_use_record_geometry_and_leave_original_text_alone():
+    from heocr.contract import Block, Cell, Document, Line, Page
+
+    line = Line("שער <חדש>", [8, 10, 48, 18], words=[
+        {"start": 4, "end": 9, "text": "<חדש>", "confidence": 51},
+    ])
+    original = Block("text", line.text, source="ocr", page=0, lines=[line])
+    cell = Cell("34", flags=["table_cell_figures_differ"], bbox=[10, 25, 20, 30])
+    table = Block("table", page=0, cells=[[cell]])
+    page = Page(0, 100, 200, "T5", "ocr")
+    document = Document("0" * 64, 12, "png", "invented", blocks=[original, table], pages=[page])
+    annotations = unsure.Annotations()
+    t, d = screens.strings("he"), i18n.STRINGS["he"]
+    html = screens.result(t, d, "he", document, "garden.png", 1, True, ["txt", "json"], annotations)
+    assert t["unsure_note"] in html and 'heocr:unsure?mark=0' in html and "&lt;חדש&gt;" in html
+    assert 'class="cell flagged"' in html and 'heocr:unsure?mark=1' in html
+    assert [(m.text, m.page, m.box) for m in annotations.marks] == [
+        ("<חדש>", 0, line.bbox), ("34", 0, cell.bbox)
+    ]
+    assert original.text == "שער <חדש>" and cell.text == "34"
+    assert [row.box for row in result_image.lines_on_page(document, page)] == [(8, 5, 40, 4), (10, 12.5, 10, 2.5)]
+
+
+def test_comparison_renders_the_invented_pdf_and_highlights_the_record_box():
+    from pathlib import Path
+    import heocr
+
+    path = Path(__file__).parent / "fixtures" / "garden.pdf"
+    doc = heocr.extract(path, ocr=False)
+    page, = result_image.pages_for(doc)
+    rows = list(result_image.lines_on_page(doc, page))
+    assert rows and all(row.box for row in rows)
+    with result_image.raster(path, page, doc.format) as image:
+        assert max(image.size) == result_image.MAX_EDGE
+        assert abs(image.width / image.height - page.width / page.height) < 0.01
+        html = screens.side(screens.strings("he"), "he", "<garden>", ["txt"], [page], page, image, rows, 0)
+    assert "data:image/jpeg;base64," in html and "img-src data:" in html
+    assert 'aria-pressed="true"' in html and "&lt;garden&gt;" in html and 'data-line="0"' in html

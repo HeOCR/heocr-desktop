@@ -281,25 +281,37 @@ def phone() -> dict:
 SHARE_TEXT_LIMIT = 100_000  # characters; longer text goes as a .txt file (an intent extra has a size limit)
 
 
+def api_level() -> int:
+    return int(_jclass("android.os.Build$VERSION").SDK_INT)
+
+
 def share_intent(text: str, name: str, cache: Path):
-    """The system share sheet with the reading's text: as text, or as a .txt file when it is long."""
+    """Share inline text, using a file if the text would exceed the intent budget."""
+    if len(text) > SHARE_TEXT_LIMIT:
+        return share_file_intent(text.encode("utf-8"), name, "txt", "text/plain", cache)
     Intent = _jclass("android.content.Intent")
-    String = _jclass("java.lang.String")
     send = Intent(Intent.ACTION_SEND)
     send.setType("text/plain")
-    if len(text) <= SHARE_TEXT_LIMIT:
-        send.putExtra(Intent.EXTRA_TEXT, String(text))
-    else:
-        # The "shared" folder in the app's cache is the one Briefcase's FileProvider serves (as for photos).
-        folder = cache / "shared"
-        folder.mkdir(parents=True, exist_ok=True)
-        path = folder / f"{name}.txt"
-        path.write_text(text, encoding="utf-8")
-        context = _android_context()
-        uri = _jclass("androidx.core.content.FileProvider").getUriForFile(
-            context, f"{context.getPackageName()}.fileprovider", _jclass("java.io.File")(str(path)))
-        send.putExtra(Intent.EXTRA_STREAM, uri)
-        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.putExtra(Intent.EXTRA_TEXT, _jclass("java.lang.String")(text))
+    return Intent.createChooser(send, None)
+
+
+def share_file_intent(data: bytes, name: str, suffix: str, mime: str, cache: Path):
+    from tempfile import mkdtemp
+
+    Intent = _jclass("android.content.Intent")
+    send = Intent(Intent.ACTION_SEND)
+    send.setType(mime)
+    # A later share of the same name must not replace a URI another app is still reading.
+    folder = cache / "shared"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = Path(mkdtemp(dir=folder)) / f"{name}.{suffix}"
+    path.write_bytes(data)
+    context = _android_context()
+    uri = _jclass("androidx.core.content.FileProvider").getUriForFile(
+        context, f"{context.getPackageName()}.fileprovider", _jclass("java.io.File")(str(path)))
+    send.putExtra(Intent.EXTRA_STREAM, uri)
+    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     return Intent.createChooser(send, None)
 
 

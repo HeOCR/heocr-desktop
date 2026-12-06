@@ -19,12 +19,13 @@ import traceback
 from functools import partial
 from html import escape
 from pathlib import Path
+from urllib.parse import parse_qs
 
 import toga
 from toga.style import Pack
 
-from heocr_desktop import diagnostics, engine, exports, i18n
-from heocr_mobile import __version__, back, device, screens, view
+from heocr_desktop import diagnostics, engine, exports, i18n, models
+from heocr_mobile import __version__, back, device, result_image, screens, unsure, view
 
 # heocr:<action> -> the HeOCR method that runs it (design/android/SPEC.md, section 9).
 ACTIONS = {
@@ -33,7 +34,9 @@ ACTIONS = {
     "home": "go_home", "back": "on_back", "about": "show_about", "save-docx": "save_docx", "save-txt": "save_txt",
     "copy": "copy", "diagnostics": "copy_diagnostics", "licences": "show_licences",
     "more": "open_sheet", "dismiss": "close_sheet", "next": "next_step",
-    "share": "share", "open-saved": "open_saved", "retry": "retry",
+    "share": "open_share_sheet", "share-text": "share", "share-txt": "share_txt",
+    "share-docx": "share_docx", "share-json": "share_json",
+    "side": "show_side", "unsure": "show_unsure", "open-saved": "open_saved", "retry": "retry",
 }
 TOAST_SECONDS = 4
 TOAST_ACTION_SECONDS = 8  # a toast with an action (Open) stays longer (SPEC 8.10)
@@ -72,7 +75,12 @@ class HeOCR(toga.App):
         self.last_error = None
         self.screen = "home"
         self.before_about = "home"
-        self.sheet = False
+        self.sheet = ""
+        self.document_io = asyncio.Lock()
+        self.annotations = unsure.Annotations()
+        self.side_position = 0
+        self.image_request = None
+        self.result_name = ""
         self.result_page = ""
         self.toast_id = 0
         self.saved = None  # (address, MIME type) of the last saved file, for Open
@@ -97,7 +105,8 @@ class HeOCR(toga.App):
 
     def show(self, page: str, screen: str):
         self.screen = screen
-        self.sheet = False
+        self.sheet = ""
+        self.image_request = None
         # The reading can be pinch-zoomed (a document to read closely); the app's screens cannot.
         device.allow_zoom(self.webview._impl.native, screen in ("result", "licences"))
         self.webview.set_content("about:blank", page)
@@ -113,6 +122,8 @@ class HeOCR(toga.App):
         try:
             if screen == "reading" and self.refresh_reading is not None:
                 self.refresh_reading()
+            if screen == "side":
+                self.js((screens.HERE / "side.js").read_text("utf-8"))
             self.webview.evaluate_javascript(
                 "'zoom=' + (window.visualViewport ? visualViewport.scale : 0) + ' width=' + innerWidth + ' dpr=' + devicePixelRatio",
                 on_result=report,
@@ -128,11 +139,15 @@ class HeOCR(toga.App):
         """Every tap on a link: run the app action, open a website in the browser, never navigate."""
         url = str(url)
         if url.startswith("heocr:"):
-            action = url[len("heocr:"):].split("?")[0]
+            action, _, query = url[len("heocr:"):].partition("?")
             name = ACTIONS.get(action)
             print(f"HeOCR action {action}", flush=True)
             if name is not None:
-                result = getattr(self, name)()
+                args = parse_qs(query, max_num_fields=2) if query and action in ("side", "unsure") else {}
+                result = getattr(self, name)(**{key: int(values[0]) for key, values in args.items()
+                                               if key in ("mark", "page") and values[0].isascii()
+                                               and values[0].isdigit() and len(values[0]) <= 8
+                                               and (action == "side" or key == "mark")})
                 if asyncio.iscoroutine(result):
                     asyncio.get_running_loop().create_task(result)
         elif url.startswith("https://"):
@@ -146,6 +161,8 @@ class HeOCR(toga.App):
             self.close_sheet()
         elif self.screen == "reading":
             self.cancel()
+        elif self.screen == "side":
+            self.show(self.result_page, "result")
         elif self.screen == "licences":
             self.show_about()
         elif self.screen == "about" and self.before_about == "result" and self.result_page:
@@ -200,14 +217,94 @@ class HeOCR(toga.App):
         text = (device.RESOURCES / "THIRD_PARTY_LICENSES.md").read_text("utf-8")
         self.show(screens.licences(self.t, self.lang, text), "licences")
 
-    def open_sheet(self):
-        self.sheet = True
-        self.js("document.getElementById('more').classList.add('open')")
+    def open_sheet(self, sheet="more"):
+        self.close_sheet()
+        self.sheet = sheet
+        self.js(f"document.getElementById('{sheet}').classList.add('open')")
+
+    def open_share_sheet(self):
+        self.open_sheet("share")
 
     def close_sheet(self):
+        self.image_request = None
         if self.sheet:
-            self.sheet = False
-            self.js("document.getElementById('more').classList.remove('open')")
+            self.sheet = ""
+            self.js("""document.querySelectorAll('.sheet.open, .unsure.active').forEach(el => el.classList.remove('open', 'active'));
+                       document.getElementById('dynamic-sheet')?.remove();""")
+
+    async def page_raster(self, page, doc):
+        # PDFium calls must not overlap a reading of a newly shared document.
+        path = self.source[0]
+        async with self.document_io:
+            try:
+                return await asyncio.to_thread(result_image.raster, path, page, doc.format)
+            except (OSError, ValueError, IndexError, RuntimeError):
+                return None
+
+    @guarded
+    async def show_unsure(self, mark=-1):
+        if self.screen != "result" or not 0 <= mark < len(self.annotations.marks):
+            return
+        annotation = self.annotations.marks[mark]
+        doc = self.doc
+        page = next((p for p in result_image.pages_for(doc) if p.index == annotation.page), None)
+        box = result_image.box_on_page(annotation.box, page)
+        self.close_sheet()
+        request = self.image_request = object()
+        preview = await self.page_raster(page, doc) if box else None
+        if self.image_request is not request:
+            if preview:
+                preview.close()
+            return
+        picture = None
+        if preview is not None:
+            with preview:
+                cropped, translated = result_image.crop(preview, box)
+                with cropped:
+                    picture = (result_image.image_uri(cropped), translated)
+        self.sheet = "explanation"
+        markup = json.dumps(screens.unsure_sheet(self.t, annotation, mark, picture, page is not None))
+        self.js(f"""document.getElementById('unsure-{mark}')?.classList.add('active');
+                    document.body.insertAdjacentHTML('beforeend', '<div id="dynamic-sheet"></div>');
+                    document.getElementById('dynamic-sheet').innerHTML = {markup};
+                    document.getElementById('explanation').querySelector('.why-actions a').focus();""")
+
+    @guarded
+    async def show_side(self, page=None, mark=None):
+        if self.screen not in ("result", "side"):
+            return
+        origin = self.screen
+        if origin == "side" and page is None and mark is None:
+            self.show(self.result_page, "result")
+            return
+        doc = self.doc
+        pages = result_image.pages_for(doc)
+        if not pages:
+            return
+        position = self.side_position if page is None else page
+        annotation = self.annotations.marks[mark] if mark is not None and 0 <= mark < len(self.annotations.marks) else None
+        if annotation:
+            position = next((i for i, p in enumerate(pages) if p.index == annotation.page), position)
+        if not 0 <= position < len(pages):
+            return
+        record_page = pages[position]
+        lines = list(result_image.lines_on_page(doc, record_page))
+        selected = result_image.nearest_line(lines, result_image.box_on_page(annotation.box, record_page)) if annotation else 0
+        self.close_sheet()
+        request = self.image_request = object()
+        image = await self.page_raster(record_page, doc)
+        if self.image_request is not request:
+            if image:
+                image.close()
+            return
+        try:
+            markup = screens.side(self.t, self.lang, self.result_name, exports.formats(),
+                                  pages, record_page, image, lines, selected)
+        finally:
+            if image:
+                image.close()
+        self.side_position = position
+        self.show(markup, "side")
 
     def problem(self, kind: str, body: str | None = None):
         self.reading = None
@@ -363,7 +460,10 @@ class HeOCR(toga.App):
         self.show(screens.reading(self.t, self.d, self.lang, name, size, shared), "reading")
         ticker = loop.create_task(tick())
         try:
-            result = await loop.run_in_executor(None, partial(engine.convert, path, report, stop, model="modern"))
+            async with self.document_io:
+                if self.reading is not token:
+                    return
+                result = await loop.run_in_executor(None, partial(engine.convert, path, report, stop, model="modern"))
         except engine.Cancelled:
             return  # the user is already at Home
         except Exception as exc:  # noqa: BLE001 - shown to the user; details stay on the phone
@@ -381,8 +481,8 @@ class HeOCR(toga.App):
         self.reading = None
         self.last = (result, size, declared)
         # One line in the device log per reading (the file's name, never its text), for CI and bug reports.
-        models = sorted({str(m) for m in view.ocr_models(result.doc)}) if result.doc is not None else []
-        print(f"HeOCR read {name}: {result.kind} routes={result.routes} models={models} seconds={result.seconds:.1f}", flush=True)
+        used_models = sorted({str(m) for m in view.ocr_models(result.doc)}) if result.doc is not None else []
+        print(f"HeOCR read {name}: {result.kind} routes={result.routes} models={used_models} seconds={result.seconds:.1f}", flush=True)
         if result.kind != "ok":
             self.problem(result.kind)
             return
@@ -390,7 +490,13 @@ class HeOCR(toga.App):
         self.name = Path(name).stem or "heocr"
         ocr = "ocr" in result.routes or "ocr" in result.sources
         page_count = sum(result.routes.values()) if result.routes else 0
-        self.result_page = screens.result(self.t, self.d, self.lang, result.doc, name, page_count, result.seconds, ocr, exports.formats())
+        self.annotations = unsure.Annotations()
+        self.result_name = name
+        self.side_position = 0
+        model = result.used.get("choice")
+        label = self.d.get(f"model_{model}") if ocr else None
+        self.result_page = screens.result(self.t, self.d, self.lang, result.doc, name, page_count, ocr,
+                                          exports.formats(), self.annotations, label, result.chose == models.AUTO)
         self.show(self.result_page, "result")
 
     # -- actions on a result ---------------------------------------------------------------
@@ -421,7 +527,7 @@ class HeOCR(toga.App):
         shown = file_name if shown == "document" else shown
         viewer = device.view_intent(uri, exports.MIME[kind]) is not None
         print(f"HeOCR saved {kind}: downloads={device.in_downloads(uri)} viewer={viewer}", flush=True)
-        if self.doc is not doc or self.screen != "result":
+        if self.doc is not doc or self.screen not in ("result", "side"):
             return
         self.saved = (uri, exports.MIME[kind])
         # "Saved to Downloads" only when it is there; the user may pick another folder.
@@ -437,12 +543,28 @@ class HeOCR(toga.App):
         if intent is not None:
             self._impl.native.startActivity(intent)
 
-    def share(self):
-        """The system share sheet with the reading's text (SPEC 9). It confirms itself: no toast."""
+    def share_txt(self):
+        return self.share("txt")
+
+    def share_docx(self):
+        return self.share("docx")
+
+    def share_json(self):
+        return self.share("json")
+
+    @guarded
+    async def share(self, kind=None):
+        """Send the chosen text or file to the Android share sheet."""
         if self.doc is None:
             return
         self.close_sheet()
-        intent = device.share_intent(self.doc.text, self.name, Path(self.paths.cache))
+        cache = Path(self.paths.cache)
+        if kind is None:
+            intent = device.share_intent(self.doc.text, self.name, cache)
+        elif kind in exports.formats():
+            intent = device.share_file_intent(exports.export(self.doc, kind), self.name, kind, exports.MIME[kind], cache)
+        else:
+            return
         print(f"HeOCR share: chars={len(self.doc.text)}", flush=True)
         self._impl.native.startActivity(intent)
 
@@ -450,7 +572,8 @@ class HeOCR(toga.App):
         if self.doc is not None:
             device.copy_text(self.doc.text)
             print("HeOCR copied", flush=True)
-            self.toast(self.t["copied"])
+            if device.api_level() < 33:
+                self.toast(self.t["copied"])
 
     def copy_diagnostics(self):
         """Copy how the last file was read (structure only, no text, no file name), for a bug report."""

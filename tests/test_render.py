@@ -60,9 +60,9 @@ def test_the_pane_keeps_lines_that_heocr_keeps():
 
 
 def test_an_english_line_in_a_hebrew_block_keeps_its_direction():
-    assert render._lines("שלום לכולם.\nSee you on Friday.\nA-104 שולחן") == (
+    assert render.line_breaks("שלום לכולם.\nSee you on Friday.\nA-104 שולחן") == (
         'שלום לכולם.<br><bdi dir="ltr">See you on Friday.</bdi><br>A-104 שולחן')
-    assert render._lines("See you on Friday.") == "See you on Friday."  # the block's own direction rules
+    assert render.line_breaks("See you on Friday.") == "See you on Friday."  # the block's own direction rules
 
 
 def test_only_cells_with_a_warning_are_shaded():

@@ -18,11 +18,12 @@ from html import escape
 from pathlib import Path
 
 from heocr_desktop import i18n, render
+from heocr_mobile import result_image
 
 HERE = Path(__file__).resolve().parent
 # design/android/css/app-standalone.css: tokens, the embedded fonts, the result view and every screen.
 CSS = (HERE / "app.css").read_text("utf-8")
-CSP = "default-src 'none'; style-src 'unsafe-inline'; font-src data:"
+CSP = "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"
 UI = json.loads((HERE / "ui_strings.json").read_text("utf-8"))
 
 # ------------------------------------------------------------------ icons (design/android/icons/in-app)
@@ -45,6 +46,10 @@ ICONS = {
     "private": ('<rect x="5" y="10" width="14" height="10"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>', False),
     "image-file": ('<rect x="3.5" y="4.5" width="17" height="15"/><path d="M3.5 16l5-5 4 4 3-3 5 5"/><rect x="14" y="7.5" width="3" height="3"/>', False),
     "chevron": ('<path d="M9 5l7 7-7 7"/>', True),
+    "split": ('<rect x="3.5" y="3.5" width="17" height="17"/><path d="M3.5 12h17M7 7.5h4M7 16h10"/>', False),
+    "next-page": ('<path d="M4 12h15M13 6l6 6-6 6"/>', True),
+    "text-lines": ('<path d="M4 6h16M4 12h16M4 18h11"/>', False),
+    "json": ('<path d="M9 4H7v6l-2 2 2 2v6h2m6-16h2v6l2 2-2 2v6h-2"/>', False),
     "retry": ('<path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4v5h-5"/>', False),
 }
 
@@ -72,13 +77,13 @@ VIEWPORT_FIXED = "width=device-width, initial-scale=1, minimum-scale=1, maximum-
 VIEWPORT_ZOOM = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5"
 
 
-def html(lang: str, body: str, zoom: bool = False) -> str:
+def html(lang: str, body: str, zoom: bool = False, body_class: str = "") -> str:
     direction = "rtl" if lang == "he" else "ltr"
     return (
         f'<!doctype html><html lang="{lang}" dir="{direction}"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="{VIEWPORT_ZOOM if zoom else VIEWPORT_FIXED}">'
         f'<meta http-equiv="Content-Security-Policy" content="{CSP}">'
-        f'<style>{CSS}</style></head><body class="app">{body}</body></html>'
+        f'<style>{CSS}</style></head><body class="app {body_class}">{body}</body></html>'
     )
 
 
@@ -180,9 +185,9 @@ def reading(t: dict, d: dict, lang: str, name: str, size: int | None, shared: bo
 _PLACEHOLDER = re.compile(r'(<(\w+)[^>]*?data-i18n="(\w+)"(?: data-n="(\d+)")?[^>]*>)(</\2>)')
 
 
-def document(doc, d: dict, ocr_note: str | None) -> str:
+def document(doc, d: dict, ocr_note: str | None, annotations=None) -> str:
     """The rendered document, with the desktop's ``data-i18n`` labels filled in."""
-    body = render.document_html(doc)
+    body = render.document_html(doc, annotations)
 
     def fill(match: re.Match) -> str:
         text = d.get(match.group(3), "")
@@ -199,7 +204,9 @@ def more_sheet(t: dict, formats: list[str]) -> str:
     def row(icon, a, b, href):
         return f'<a class="row" href="heocr:{href}" role="button">{ico(icon)}<div><strong>{a}</strong><span>{b}</span></div></a>'
 
-    rows = row("text-file", t["save_txt"], t["save_txt_sub"], "save-txt") if "txt" in formats else ""
+    rows = row("word-doc", t["save_word"], t["sh_docx_sub"], "save-docx") if "docx" in formats else ""
+    if "txt" in formats:
+        rows += row("text-file", t["save_txt"], t["save_txt_sub"], "save-txt")
     return (f'<section class="sheet" id="more" role="dialog" aria-label="{t["sheet_title"]}">'
             f'<div class="grip"></div><h2>{t["sheet_title"]}</h2>'
             + rows
@@ -208,30 +215,96 @@ def more_sheet(t: dict, formats: list[str]) -> str:
             f'<a class="scrim" href="heocr:dismiss" role="button" aria-label="{t["close"]}"></a>')
 
 
-def result(t: dict, d: dict, lang: str, doc, name: str, pages: int, seconds: float, ocr: bool, formats: list[str]) -> str:
-    """4 Result: chips, the document, the action bar and the (hidden) More sheet.
+def share_sheet(t, formats):
+    rows = [("share-text", "text-lines", "sh_text", "")]
+    for kind, icon in (("txt", "text-file"), ("docx", "word-doc"), ("json", "json")):
+        if kind in formats:
+            rows.append((f"share-{kind}", icon, f"sh_{kind}", f'<span class="format">.{kind}</span>'))
+    content = "".join(
+        f'<a class="row" href="heocr:{action}" role="button">{ico(icon)}'
+        f'<div><strong>{t[key]}</strong><span>{t[key + "_sub"]}</span></div>{tag}</a>'
+        for action, icon, key, tag in rows
+    )
+    return (f'<section class="sheet" id="share" role="dialog" aria-label="{t["share_t"]}">'
+            f'<div class="grip"></div><h2>{t["share_t"]}</h2>{content}'
+            f'<p class="share-note">{t["sh_note"]}</p></section>'
+            f'<a class="scrim" href="heocr:dismiss" role="button" aria-label="{t["close"]}"></a>')
 
-    Save as Word leads when heocr can write Word files; until then Copy is the primary button
-    (the design's interim bar, 04b). Share arrives with its own change (design step 3)."""
+
+def result_actions(t, with_image=False, side=False):
+    compare = (f'<a class="iconlabel" href="heocr:side" role="button" aria-pressed="{str(side).lower()}">'
+               f'{ico("split")}{t["side"]}</a>') if with_image else ""
+    return (f'<footer class="actionbar result-actions"><a class="btn" href="heocr:copy" role="button">'
+            f'{ico("copy")}{t["copy_all"]}</a><div class="result-tools">'
+            f'<a class="iconlabel" href="heocr:share" role="button">{ico("share")}{t["share"]}</a>{compare}'
+            f'<a class="iconbtn framed" href="heocr:more" role="button" aria-label="{t["more"]}">{ico("more")}</a>'
+            '</div></footer>')
+
+
+def result(t, d, lang, doc, name, pages, ocr, formats, annotations, model=None, automatic=False):
     chips = []
-    if pages > 1:
-        chips.append(escape(d["pages"].format(n=pages)))
-    chips.append(f'<span class="num">{escape(d["seconds"].format(s=round(seconds, 1)))}</span>')
+    if pages:
+        chips.append(t["pages_1"] if pages == 1 else t["pages_n"].format(n=pages))
+    if model:
+        chips.append(escape(model) + (f' · {t["automatic_used"]}' if automatic else ""))
     if ocr:
         chips.append("OCR")
     chips_html = "".join(f'<span class="chip">{c}</span>' for c in chips)
-    if "docx" in formats:
-        lead = f'<a class="btn" href="heocr:save-docx" role="button">{ico("word-doc")}{t["save_word"]}</a><a class="iconbtn framed" href="heocr:copy" role="button" aria-label="{t["copy"]}">{ico("copy")}</a>'
-    else:
-        lead = f'<a class="btn" href="heocr:copy" role="button">{ico("copy")}{t["copy"]}</a>'
-    share = f'<a class="iconbtn framed" href="heocr:share" role="button" aria-label="{t["share"]}">{ico("share")}</a>'
-    bar = f'<footer class="actionbar">{lead}{share}<a class="iconbtn framed" href="heocr:more" role="button" aria-label="{t["more"]}">{ico("more")}</a></footer>'
+    article = document(doc, d, None, annotations)
+    note = f'<p class="unsure-note">{t["unsure_note"]}</p>' if annotations.marks else ""
     return html(lang, appbar_back(t, escape(name), file=True) + f'''
 <main class="screen result">
 <div class="chips">{chips_html}</div>
-{document(doc, d, t["ocr_note"] if ocr else None)}
+{note}{article}
 </main>
-{bar}{more_sheet(t, formats)}''', zoom=True)
+{result_actions(t, bool(result_image.pages_for(doc)))}{share_sheet(t, formats)}{more_sheet(t, formats)}''', zoom=True)
+
+
+def box_style(box):
+    x, y, width, height = box
+    return f"left:{x:.4f}%;top:{y:.4f}%;width:{width:.4f}%;height:{height:.4f}%"
+
+
+def unsure_sheet(t, mark, index, picture, can_compare):
+    crop = (f'<figure class="unsure-crop"><img alt="{t["side_source"]}" src="{picture[0]}">'
+            f'<span class="line-box active" style="{box_style(picture[1])}"></span></figure>') if picture else ""
+    link = (f'<a class="btn" href="heocr:side?mark={index}" role="button">{t["show_in_img"]}</a>'
+            if can_compare else "")
+    return (f'<section class="sheet open" id="explanation" role="dialog" aria-label="{t["why_t"]}">'
+            f'<div class="grip"></div><h2>{t["why_t"]}</h2><div class="why">{crop}'
+            f'<p>{t["read_as"]} <strong><bdi>{escape(mark.text)}</bdi></strong></p>'
+            f'<p>{t[mark.reason]} {t["why_check"] if picture else ""}</p><div class="why-actions">{link}'
+            f'<a class="btn secondary" href="heocr:dismiss" role="button">{t["got_it"]}</a></div></div></section>'
+            f'<a class="scrim" href="heocr:dismiss" role="button" aria-label="{t["close"]}"></a>')
+
+
+def side(t, lang, name, formats, pages, page, image, lines, selected):
+    position = pages.index(page) if page in pages else 0
+    pager = []
+    for delta, label, icon in ((-1, "side_prev", "back"), (1, "side_next", "next-page")):
+        if 0 <= position + delta < len(pages):
+            pager.append(f'<a class="iconbtn" href="heocr:side?page={position + delta}" role="button" '
+                         f'aria-label="{t[label]}">{ico(icon)}</a>')
+        else:
+            pager.append("")
+    count = t["side_page"].format(page=page.index + 1, total=max(p.index for p in pages) + 1)
+    header = (f'<header class="appbar"><a class="iconbtn" href="heocr:back" role="button" '
+              f'aria-label="{t["back"]}">{ico("back")}</a><span class="title fname"><bdi>{escape(name)}</bdi></span>'
+              f'<div class="pager">{pager[0]}<bdi>{count}</bdi>{pager[1]}</div></header>')
+    boxes = "".join(f'<span class="line-box" data-line="{index}" style="{box_style(line.box)}"></span>'
+                    for index, line in enumerate(lines) if line.box)
+    rows = "".join(f'<p dir="auto" class="side-line" data-line="{index}">{escape(line.text)}</p>'
+                   for index, line in enumerate(lines))
+    source = (f'<div id="page-image" style="aspect-ratio:{image.width}/{image.height}">'
+              f'<img alt="{t["side_source"]}" src="{result_image.image_uri(image)}">{boxes}</div>'
+              if image else f'<p class="side-unavailable">{t["side_unavailable"]}</p>')
+    return html(lang, header + f'''
+<main class="side-view" data-selected="{selected}">
+<section id="image-pane" aria-label="{t["side_source"]}">{source}</section>
+<div id="split-control" role="separator" tabindex="0" aria-label="{t["side_split"]}"
+     aria-valuemin="20" aria-valuemax="75" aria-valuenow="44"></div>
+<section id="text-pane" tabindex="0" aria-label="{t["side_text"]}">{rows}</section>
+</main>{result_actions(t, True, side=True)}{share_sheet(t, formats)}{more_sheet(t, formats)}''', body_class="side-screen")
 
 
 def toast(text: str, sub: str = "", low: bool = False, action: tuple[str, str] | None = None) -> str:
