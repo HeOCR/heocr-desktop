@@ -14,9 +14,11 @@ import asyncio
 import functools
 import threading
 import json
+import shutil
 import time
 import traceback
 from functools import partial
+from dataclasses import replace
 from html import escape
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -25,7 +27,7 @@ import toga
 from toga.style import Pack
 
 from heocr_desktop import diagnostics, engine, exports, i18n, models
-from heocr_mobile import __version__, back, device, result_image, screens, unsure, view
+from heocr_mobile import __version__, back, device, preferences, result_image, screens, unsure, view
 
 # heocr:<action> -> the HeOCR method that runs it (design/android/SPEC.md, section 9).
 ACTIONS = {
@@ -37,6 +39,9 @@ ACTIONS = {
     "share": "open_share_sheet", "share-text": "share", "share-txt": "share_txt",
     "share-docx": "share_docx", "share-json": "share_json",
     "side": "show_side", "unsure": "show_unsure", "open-saved": "open_saved", "retry": "retry",
+    "settings": "show_settings", "set-kind": "set_kind", "set-reading-language": "set_reading_language",
+    "app-language": "open_app_language", "saved-readings": "show_saved_readings", "view-saved": "view_saved_reading",
+    "delete-saved": "delete_saved_part", "confirm-clear-saved": "confirm_clear_saved", "clear-saved": "clear_saved",
 }
 TOAST_SECONDS = 4
 TOAST_ACTION_SECONDS = 8  # a toast with an action (Open) stays longer (SPEC 8.10)
@@ -62,6 +67,14 @@ def guarded(handler):
 class HeOCR(toga.App):
     def startup(self):
         device.prepare()
+        self.private_storage = device.private_storage()
+        self.choices = preferences.read_choices(self.private_storage)
+        self.saved_readings = preferences.SavedReadings(self.private_storage)
+        self.active_saved_id = None
+        self.before_settings = "home"
+        self.before_saved = "settings"
+        self.before_saved_item = "saved"
+
         self.lang = device.language()
         self.t = screens.strings(self.lang)  # the design's approved strings
         self.d = i18n.STRINGS[self.lang]  # the desktop's: counts, times, document labels
@@ -143,11 +156,16 @@ class HeOCR(toga.App):
             name = ACTIONS.get(action)
             print(f"HeOCR action {action}", flush=True)
             if name is not None:
-                args = parse_qs(query, max_num_fields=2) if query and action in ("side", "unsure") else {}
-                result = getattr(self, name)(**{key: int(values[0]) for key, values in args.items()
-                                               if key in ("mark", "page") and values[0].isascii()
-                                               and values[0].isdigit() and len(values[0]) <= 8
-                                               and (action == "side" or key == "mark")})
+                args = parse_qs(query, max_num_fields=2) if query else {}
+                if action in ("side", "unsure"):
+                    result = getattr(self, name)(**{key: int(values[0]) for key, values in args.items()
+                                                   if key in ("mark", "page") and values[0].isascii()
+                                                   and values[0].isdigit() and len(values[0]) <= 8
+                                                   and (action == "side" or key == "mark")})
+                elif action in ("set-kind", "set-reading-language", "view-saved", "delete-saved"):
+                    result = getattr(self, name)(args.get("value", [""])[0])
+                else:
+                    result = getattr(self, name)()
                 if asyncio.iscoroutine(result):
                     asyncio.get_running_loop().create_task(result)
         elif url.startswith("https://"):
@@ -165,6 +183,19 @@ class HeOCR(toga.App):
             self.show(self.result_page, "result")
         elif self.screen == "licences":
             self.show_about()
+        elif self.screen == "about" and self.before_about == "settings":
+            self.show_settings()
+        elif self.screen == "settings" and self.before_settings == "result" and self.result_page:
+            self.show(self.result_page, "result")
+        elif self.screen == "saved":
+            if self.before_saved == "home":
+                self.go_home()
+            else:
+                self.show_settings()
+        elif self.screen == "saved-item" and self.before_saved_item == "home":
+            self.go_home()
+        elif self.screen in ("saved-item", "confirm-saved"):
+            self.show_saved_readings()
         elif self.screen == "about" and self.before_about == "result" and self.result_page:
             self.show(self.result_page, "result")
         elif self.screen != "home":
@@ -201,16 +232,99 @@ class HeOCR(toga.App):
     # -- screens -------------------------------------------------------------------------------
 
     def go_home_now(self):
-        self.show(screens.home(self.t, self.lang), "home")
+        self.show(screens.home(self.t, self.lang, self.saved_readings.entries()[:5]), "home")
 
     def go_home(self):
         self.reading = None
         self.go_home_now()
 
-    def show_about(self):
+    def show_settings(self):
         if self.screen in ("home", "result"):
+            self.before_settings = self.screen
+        self.show(screens.settings(
+            self.t, self.lang, self.choices, device.model_files(), shutil.disk_usage(self.private_storage).free,
+            self.saved_readings.size(), device.app_locale_available(),
+        ), "settings")
+
+    def set_kind(self, value=""):
+        installed = {key for key, _ in device.model_files()}
+        if self.screen == "settings" and self.choices.language == "heb" and value in preferences.KINDS:
+            if value == "auto" or value in installed:
+                self.choices = replace(self.choices, kind=value)
+                preferences.save_choices(self.private_storage, self.choices)
+                self.show_settings()
+
+    def set_reading_language(self, value=""):
+        if self.screen == "settings" and value in preferences.LANGS:
+            self.choices = replace(self.choices, language=value)
+            preferences.save_choices(self.private_storage, self.choices)
+            self.show_settings()
+
+    def open_app_language(self):
+        if self.screen == "settings" and device.app_locale_available():
+            device.open_app_locale(self._impl.native)
+
+    def show_saved_readings(self):
+        if self.screen in ("home", "settings"):
+            self.before_saved = self.screen
+        self.show(screens.saved_readings(self.t, self.lang, self.saved_readings.entries()), "saved")
+
+    def confirm_clear_saved(self):
+        if self.screen == "saved":
+            self.show(screens.saved_readings(self.t, self.lang, self.saved_readings.entries(), confirm=True),
+                      "confirm-saved")
+
+    def forget_current_reading(self):
+        if self.active_saved_id is None:
+            return
+        self.active_saved_id = self.doc = self.last = None
+        self.result_page = ""
+        self.before_settings = "home"
+        if self.source is not None:
+            path = self.source[0]
+            cache = Path(self.paths.cache)
+            if path in (cache / "photo.jpg", cache / "incoming" / "incoming"):
+                path.unlink(missing_ok=True)
+        self.source = None
+
+    def clear_saved(self):
+        if self.screen == "confirm-saved":
+            self.saved_readings.clear()
+            self.forget_current_reading()
+            self.show_saved_readings()
+
+    def delete_saved_part(self, value=""):
+        key, _, part = value.partition("-")
+        if self.screen == "saved" and preferences.RESULT_ID.fullmatch(key) and part in ("text", "photo"):
+            self.saved_readings.delete(key, part)
+            if key == self.active_saved_id:
+                self.forget_current_reading()
+            self.show_saved_readings()
+
+    @guarded
+    async def view_saved_reading(self, value=""):
+        key, _, part = value.partition("-")
+        origin = self.screen
+        if origin not in ("home", "saved") or not preferences.RESULT_ID.fullmatch(key) or part not in ("text", "photo"):
+            return
+        item = self.saved_readings.get(key)
+        if item is None or not getattr(item, part):
+            return
+        folder = self.saved_readings.folder(key)
+        if part == "text":
+            page = screens.saved_reading(self.t, self.lang, item.name, text=(folder / "text.txt").read_text("utf-8"))
+        else:
+            photo = await asyncio.to_thread(device.saved_photo_uri, folder / "photo")
+            if self.screen != origin or self.saved_readings.get(key) != item:
+                return
+            page = screens.saved_reading(self.t, self.lang, item.name, photo=photo)
+        self.before_saved_item = origin
+        self.show(page, "saved-item")
+
+    def show_about(self):
+        if self.screen in ("home", "result", "settings"):
             self.before_about = self.screen
-        back_to = "back" if self.before_about == "result" else "home"
+        back_to = "back" if self.before_about in ("result", "settings") else "home"
         self.show(screens.about(self.t, self.lang, self.versions(), back=back_to), "about")
 
     def show_licences(self):
@@ -372,6 +486,8 @@ class HeOCR(toga.App):
 
     @guarded
     async def read_uri(self, uri, shared: bool = False):
+        if self.reading is not None:
+            return
         try:
             name = device.display_name(uri)
             declared = device.declared_size(uri)
@@ -412,6 +528,7 @@ class HeOCR(toga.App):
             return
         token = self.reading = object()
         stop = self.stop = threading.Event()
+        self.active_saved_id = None
         self.source = (path, name, photo)
         self.last_error = None
         loop = asyncio.get_running_loop()
@@ -463,7 +580,7 @@ class HeOCR(toga.App):
             async with self.document_io:
                 if self.reading is not token:
                     return
-                result = await loop.run_in_executor(None, partial(engine.convert, path, report, stop, model="modern"))
+                result = await loop.run_in_executor(None, partial(engine.convert, path, report, stop, **self.choices.engine_options()))
         except engine.Cancelled:
             return  # the user is already at Home
         except Exception as exc:  # noqa: BLE001 - shown to the user; details stay on the phone
@@ -486,6 +603,16 @@ class HeOCR(toga.App):
         if result.kind != "ok":
             self.problem(result.kind)
             return
+        if path != device.RESOURCES / "sample" / "sample.png":
+            from heocr.api import IMAGE_FORMATS
+
+            image_path = path if result.format in IMAGE_FORMATS else None
+            try:
+                text = result.doc.text
+                title = text.strip().splitlines()[0][:120] if photo else name
+                self.active_saved_id = self.saved_readings.save(title, text, image_path)
+            except OSError as exc:
+                print(f"HeOCR saving local result: {type(exc).__name__}", flush=True)
         self.doc = result.doc
         self.name = Path(name).stem or "heocr"
         ocr = "ocr" in result.routes or "ocr" in result.sources

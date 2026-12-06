@@ -1,0 +1,120 @@
+"""Settings and saved readings held in Android's private, non-backed-up storage."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from time import time_ns
+from uuid import uuid4
+
+from heocr_desktop import models
+
+KINDS = ("modern", "auto", "oldprint", "literature", "pointed")
+LANGS = ("heb", "heb+eng")
+RESULT_ID = re.compile(r"^[0-9a-f]{32}$")
+
+
+@dataclass(frozen=True)
+class Choices:
+    kind: str = models.DEFAULT
+    language: str = "heb"
+
+    def engine_options(self):
+        return {"model": self.kind if self.language == "heb" else None, "ocr_lang": self.language}
+
+
+@dataclass(frozen=True)
+class Saved:
+    id: str
+    name: str
+    created: int
+    text: bool
+    photo: bool
+
+
+def write_json(path, value):
+    with NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as target:
+        temporary = Path(target.name)
+        try:
+            json.dump(value, target, ensure_ascii=False)
+            target.flush()
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def read_choices(root):
+    try:
+        state = json.loads((root / "reading.json").read_text("utf-8"))
+        kind = state.get("kind")
+        language = state.get("language")
+    except (OSError, ValueError, AttributeError):
+        return Choices()
+    return Choices(kind if kind in KINDS else models.DEFAULT, language if language in LANGS else "heb")
+
+
+def save_choices(root, choices):
+    root.mkdir(parents=True, exist_ok=True)
+    write_json(root / "reading.json", {"kind": choices.kind, "language": choices.language})
+
+
+class SavedReadings:
+    def __init__(self, root):
+        self.root = root / "saved-readings"
+
+    def save(self, name, text, photo=None):
+        self.root.mkdir(parents=True, exist_ok=True)
+        key = uuid4().hex
+        with TemporaryDirectory(dir=self.root, prefix=".pending-") as work:
+            stage = Path(work) / key
+            stage.mkdir()
+            (stage / "text.txt").write_text(text, "utf-8")
+            if photo is not None:
+                shutil.copyfile(photo, stage / "photo")
+            write_json(stage / "details.json", {"name": name, "created": time_ns()})
+            stage.rename(self.root / key)
+        return key
+
+    def folder(self, key):
+        if not RESULT_ID.fullmatch(key):
+            raise ValueError("invalid saved reading id")
+        return self.root / key
+
+    def get(self, key):
+        folder = self.folder(key)
+        try:
+            details = json.loads((folder / "details.json").read_text("utf-8"))
+            text, photo = (folder / "text.txt").is_file(), (folder / "photo").is_file()
+            return Saved(key, str(details["name"]), int(details["created"]), text, photo) if text or photo else None
+        except (OSError, ValueError, TypeError, KeyError):
+            return None
+
+    def entries(self):
+        if not self.root.is_dir():
+            return []
+        items = [reading for child in self.root.iterdir()
+                 if RESULT_ID.fullmatch(child.name) and (reading := self.get(child.name))]
+        return sorted(items, key=lambda item: item.created, reverse=True)
+
+    def size(self):
+        if not self.root.is_dir():
+            return 0
+        return sum(path.stat().st_size for folder in self.root.iterdir() if RESULT_ID.fullmatch(folder.name)
+                   for path in folder.iterdir() if path.name in ("text.txt", "photo", "details.json"))
+
+    def delete(self, key, part):
+        folder = self.folder(key)
+        (folder / {"text": "text.txt", "photo": "photo"}[part]).unlink(missing_ok=True)
+        if self.get(key) is None and folder.is_dir():
+            shutil.rmtree(folder)
+
+    def clear(self):
+        if not self.root.is_dir():
+            return
+        for folder in self.root.iterdir():
+            if RESULT_ID.fullmatch(folder.name) and folder.is_dir():
+                shutil.rmtree(folder)

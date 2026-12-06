@@ -6,10 +6,12 @@ from types import SimpleNamespace
 import pytest
 
 from heocr_desktop import i18n
-from heocr_mobile import result_image, screens, unsure, view
+from heocr_mobile import preferences, result_image, screens, unsure, view
 
 ACTIONS = {"photo", "gallery", "open", "sample", "cancel", "home", "back", "about", "save-docx", "save-txt", "copy",
-           "diagnostics", "licences", "more", "dismiss", "next", "share", "share-text", "share-txt", "share-docx", "share-json", "unsure", "side", "open-saved", "retry"}
+           "diagnostics", "licences", "more", "dismiss", "next", "share", "share-text", "share-txt", "share-docx", "share-json", "unsure", "side", "open-saved", "retry",
+           "settings", "set-kind", "set-reading-language", "app-language", "saved-readings", "view-saved",
+           "delete-saved", "clear-saved", "confirm-clear-saved"}
 
 
 def links(page: str) -> set[str]:
@@ -49,7 +51,7 @@ def test_every_screen_is_self_contained(monkeypatch, lang):
     }
     for name, page in pages.items():
         check_page(page, lang)
-    assert {"photo", "gallery", "open", "sample", "about"} <= links(pages["home"])
+    assert {"photo", "gallery", "open", "sample", "settings"} <= links(pages["home"])
     for key in ("shoot", "gallery", "openfile", "private_a", "private_b"):
         assert t[key] in pages["home"]
     assert links(pages["reading"]) >= {"cancel"} and 'id="elapsed"' in pages["reading"]
@@ -190,3 +192,47 @@ def test_comparison_renders_the_invented_pdf_and_highlights_the_record_box():
         html = screens.side(screens.strings("he"), "he", "<garden>", ["txt"], [page], page, image, rows, 0)
     assert "data:image/jpeg;base64," in html and "img-src data:" in html
     assert 'aria-pressed="true"' in html and "&lt;garden&gt;" in html and 'data-line="0"' in html
+def test_settings_lists_installed_models_and_changes_the_language_path():
+    t = screens.strings("he")
+    modern = preferences.Choices()
+    installed = [("modern", 5_678_607), ("eng", 4_113_088)]
+    page = screens.settings(t, "he", modern, installed, 10_000_000, 0, True)
+    check_page(page, "he")
+    assert 'heocr:set-kind?value=modern" role="radio" aria-checked="true"' in page
+    assert "Apache-2.0" in page and "5.4 MB" in page and t["model_eng"] in page
+    assert "heocr:set-kind?value=oldprint" not in page
+    assert modern.engine_options() == {"model": "modern", "ocr_lang": "heb"}
+    mixed = preferences.Choices("modern", "heb+eng")
+    page = screens.settings(t, "he", mixed, installed, 10_000_000, 0, False)
+    assert t["stock_mode"] in page and "heocr:set-kind" not in page and "heocr:app-language" not in page
+    assert mixed.engine_options() == {"model": None, "ocr_lang": "heb+eng"}
+
+
+def test_saved_readings_delete_text_and_photo_independently(tmp_path):
+    photo = tmp_path / "garden.png"
+    photo.write_bytes(b"invented photo bytes")
+    readings = preferences.SavedReadings(tmp_path)
+    key = readings.save("garden", "גן קהילתי", photo)
+    initial = readings.size()
+    assert initial > photo.stat().st_size
+    stored, = readings.entries()
+    assert stored.id == key and stored.text and stored.photo
+    readings.delete(key, "text")
+    stored, = readings.entries()
+    assert not stored.text and stored.photo
+    assert readings.size() < initial
+    assert photo.read_bytes() == b"invented photo bytes"
+    readings.delete(key, "photo")
+    assert readings.entries() == [] and readings.size() == 0
+    readings.save("another garden", "דוגמה")
+    readings.clear()
+    assert readings.entries() == [] and readings.size() == 0
+
+
+def test_reading_choices_round_trip_and_recover_from_invalid_settings(tmp_path):
+    assert preferences.read_choices(tmp_path) == preferences.Choices()
+    chosen = preferences.Choices("oldprint", "heb+eng")
+    preferences.save_choices(tmp_path, chosen)
+    assert preferences.read_choices(tmp_path) == chosen
+    (tmp_path / "reading.json").write_text("invalid", "utf-8")
+    assert preferences.read_choices(tmp_path) == preferences.Choices()

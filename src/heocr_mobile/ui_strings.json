@@ -150,7 +150,66 @@
     "side_source": "תמונת הדף",
     "side_text": "טקסט הדף",
     "side_unavailable": "לא ניתן להציג את תמונת הדף.",
-    "automatic_used": "אוטומטי"
+    "automatic_used": "אוטומטי",
+    "settings": "הגדרות",
+    "s_kind": "סוג המסמך",
+    "kinds": [
+      [
+        "דפוס מודרני",
+        "מכתבים, טפסים ומסמכים מודפסים"
+      ],
+      [
+        "אוטומטי (ניסיוני)",
+        "HeOCR מנסה לבחור לפי הדף. עדיין בניסוי."
+      ],
+      [
+        "דפוס ישן",
+        "ספרים ועיתונים ישנים"
+      ],
+      [
+        "ספרות",
+        "ספרים וכתבי עת"
+      ],
+      [
+        "טקסט מנוקד",
+        "שירה, ספרי ילדים, סידורים"
+      ]
+    ],
+    "s_lang": "שפת הטקסט",
+    "langs": [
+      [
+        "עברית",
+        "רוב המסמכים"
+      ],
+      [
+        "עברית ואנגלית",
+        "למסמכים שיש בהם גם מילים באנגלית"
+      ]
+    ],
+    "s_models": "מודלים בטלפון",
+    "storage": "פנוי בטלפון",
+    "s_saved_results": "תוצאות שמורות",
+    "saved_results_summary": "{size} בטלפון · מחיקת הכול",
+    "s_app": "האפליקציה",
+    "app_lang": "שפת האפליקציה",
+    "app_lang_sub": "לפי הטלפון. משנים בהגדרות של Android.",
+    "about_row": "אודות HeOCR",
+    "about_row_sub": "גרסה, רישיונות ותוצאות המדידה",
+    "first_run": "כאן יופיעו המסמכים שקראתם, עם הצילומים שלהם. הם נשמרים רק בטלפון, ואפשר למחוק אותם בכל רגע.",
+    "stock_mode": "במצב עברית ואנגלית הקריאה נעשית עם דגמי Tesseract הרגילים.",
+    "model_missing": "הדגם אינו כלול בגרסה הזאת",
+    "model_bundled": "בא עם האפליקציה",
+    "model_heb": "Tesseract: עברית",
+    "model_eng": "Tesseract: אנגלית",
+    "saved_empty": "אין תוצאות שמורות.",
+    "saved_text": "הצגת טקסט",
+    "saved_photo": "הצגת צילום",
+    "delete_text": "מחיקת טקסט",
+    "delete_photo": "מחיקת צילום",
+    "delete_all": "מחיקת הכול",
+    "delete_confirm": "למחוק את כל התוצאות השמורות מהטלפון?",
+    "photo_unavailable": "לא ניתן להציג את הצילום.",
+    "recent": "תוצאות אחרונות"
   },
   "en": {
     "tagline": "Hebrew text out of any document",
@@ -288,6 +347,65 @@
     "side_source": "Page image",
     "side_text": "Page text",
     "side_unavailable": "The page image couldn’t be displayed.",
-    "automatic_used": "automatic"
+    "automatic_used": "automatic",
+    "settings": "Settings",
+    "s_kind": "Document kind",
+    "kinds": [
+      [
+        "Modern print",
+        "Letters, forms and printed documents"
+      ],
+      [
+        "Automatic (experimental)",
+        "HeOCR tries to choose based on the page. This is still experimental."
+      ],
+      [
+        "Old print",
+        "Old books and newspapers"
+      ],
+      [
+        "Literature",
+        "Books and journals"
+      ],
+      [
+        "Pointed text",
+        "Poetry, children's books, prayer books"
+      ]
+    ],
+    "s_lang": "Text language",
+    "langs": [
+      [
+        "Hebrew",
+        "Most documents"
+      ],
+      [
+        "Hebrew and English",
+        "For documents with English words in them too"
+      ]
+    ],
+    "s_models": "Models on this phone",
+    "storage": "Free on this phone",
+    "s_saved_results": "Saved results",
+    "saved_results_summary": "{size} on this phone · Delete all",
+    "s_app": "App",
+    "app_lang": "App language",
+    "app_lang_sub": "Follows the phone. Change it in Android's settings.",
+    "about_row": "About HeOCR",
+    "about_row_sub": "Version, licences and the measured results",
+    "first_run": "The documents you read will appear here, with their photos. They’re saved only on your phone, and you can delete them at any time.",
+    "stock_mode": "Hebrew and English uses the stock Tesseract models.",
+    "model_missing": "This model isn’t bundled in this build",
+    "model_bundled": "Comes with the app",
+    "model_heb": "Tesseract: Hebrew",
+    "model_eng": "Tesseract: English",
+    "saved_empty": "No saved results.",
+    "saved_text": "View text",
+    "saved_photo": "View photo",
+    "delete_text": "Delete text",
+    "delete_photo": "Delete photo",
+    "delete_all": "Delete all",
+    "delete_confirm": "Delete all saved results from this phone?",
+    "photo_unavailable": "The photo couldn’t be displayed.",
+    "recent": "Recent results"
   }
 }

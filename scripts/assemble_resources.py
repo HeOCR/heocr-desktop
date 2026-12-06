@@ -135,7 +135,7 @@ def line_readers(folder: Path, licences: Path, wheel: Path, table: dict) -> None
             print(f"Line reader {name}: {released.size} bytes, SHA-256 verified")
 
 
-def heocr_models(resources: Path) -> None:
+def heocr_models(resources: Path, *, include_line_readers: bool = True) -> None:
     """The four HeOCR models with their NOTICE and LICENSE, into ``resources/models`` and ``licenses``.
 
     Each file is saved under heocr's model name, so heocr finds it when the app sets ``HEOCR_MODELS``
@@ -152,7 +152,8 @@ def heocr_models(resources: Path) -> None:
             text = model(f"{key}-{part.upper()}", pin[part])
             shutil.copy2(text, resources / "licenses" / f"heocr-model-{key}-{part.upper()}.txt")
     (folder / "models.json").write_text(json.dumps(PINS["heocr_models"], indent=2) + "\n", "utf-8")
-    line_readers(folder, resources / "licenses", wheel, table)
+    if include_line_readers:
+        line_readers(folder, resources / "licenses", wheel, table)
 
 
 def android_pdf_font(resources: Path) -> None:
@@ -219,7 +220,7 @@ def main(dirs: list[str]) -> None:
     info = [json.loads((b / "BUILD_INFO.json").read_text("utf-8")) for b in builds]
     (resources / "BUILD_INFO.json").write_text(json.dumps({"tesseract_builds": info, "tessdata": PINS["tessdata"]}, indent=2) + "\n", "utf-8")
     if with_models:
-        heocr_models(resources)
+        heocr_models(resources, include_line_readers=not android)
     shutil.copy2(ROOT / "THIRD_PARTY_LICENSES.md", resources / "THIRD_PARTY_LICENSES.md")
     if android:
         android_pdf_font(resources)

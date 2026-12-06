@@ -143,7 +143,7 @@ jobs:
           path: build/android-wheels
       - name: Bundle Tesseract, its models and the test fixtures
         run: |
-          python scripts/assemble_resources.py --android build/tess/android-arm64
+          python scripts/assemble_resources.py --android --models build/tess/android-arm64
           python scripts/prepare_android_heocr.py
           cp -R tests/fixtures android/tests/fixtures
       - name: Generate the invented iText-style bill and its source text
