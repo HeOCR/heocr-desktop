@@ -117,6 +117,7 @@ The preview also bundles these Android components:
 | CPython | 3.13 | PSF-2.0 | Chaquopy's Android interpreter and standard library |
 | NumPy | 2.5.5 | BSD-3-Clause | Built from the pinned NumPy source with its internal C BLAS/LAPACK fallback. Includes the vendored source notices from NumPy. |
 | NDK LLVM libc++ | 18.0.3 | Apache-2.0 with LLVM exceptions | Bundled by the NumPy Android wheel; the build copies the NDK notices into the app. |
+| Arimo Regular | 1.31 | Apache-2.0 | Unmodified ChromeOS Croscore font. Android PDFium uses it as a Helvetica substitute so it can read unembedded Hebrew and Latin glyphs. The font and its notices are bundled. |
 | Toga (toga-core, toga-android) | 0.5.7 | BSD-3-Clause | The native shell |
 | cpu_features (ndk_compat) | 0.11.0 | Apache-2.0 | Static, inside the Android Tesseract (its CPU detection) |
 

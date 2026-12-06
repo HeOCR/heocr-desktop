@@ -119,6 +119,7 @@ def test_an_itext_style_bill_reads_from_its_text_layer_as_on_the_host():
     print(json.dumps(got, indent=1))
     assert [p["route"] for p in got] == ["text_layer", "text_layer"], got
     assert got == expected["pages"], (got, expected["pages"])
+    assert "Garden office" in result.doc.text
     assert [(p.done, p.total) for p in updates if p.stage == "pages"] == [(0, 2), (1, 2)]
     assert updates[-1] == engine.Progress(done=2, total=2, stage="finishing")
 

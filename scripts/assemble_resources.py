@@ -28,6 +28,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tarfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -38,6 +39,12 @@ MOBILE_RESOURCES = ROOT / "src" / "heocr_mobile" / "resources"
 JNILIBS = ROOT / "build" / "android" / "jniLibs"
 PINS = json.loads((ROOT / "tesseract" / "pins.json").read_text("utf-8"))
 CACHE = ROOT / "build" / "tessdata-cache"
+
+CROSCORE = {
+    "url": "https://commondatastorage.googleapis.com/chromeos-localmirror/distfiles/croscorefonts-1.31.0.tar.bz2",
+    "sha256": "672c3487883ec1ef83d9254240d4327b014212abc823d06d15816095867315e1",
+}
+ARIMO_SHA256 = "a5cb71302ce735698dfc756943c5bbcfbcc734e117ad452ccb3cb036e07dbd36"
 
 
 def sha256(path: Path) -> str:
@@ -148,6 +155,24 @@ def heocr_models(resources: Path) -> None:
     line_readers(folder, resources / "licenses", wheel, table)
 
 
+def android_pdf_font(resources: Path) -> None:
+    archive = model("croscorefonts-1.31.0.tar.bz2", CROSCORE)
+    with tarfile.open(archive) as package:
+        with package.extractfile("croscorefonts-1.31.0/Arimo-Regular.ttf") as font:
+            data = font.read()
+    if hashlib.sha256(data).hexdigest() != ARIMO_SHA256:
+        sys.exit("Arimo font differs from the pinned ChromeOS font")
+    folder = resources / "pdf-fonts"
+    folder.mkdir()
+    (folder / "Arimo-Regular.ttf").write_bytes(data)
+    shutil.copy2(ROOT / "LICENSE", resources / "licenses" / "Arimo-LICENSE.txt")
+    (resources / "licenses" / "Arimo-NOTICE.txt").write_text(
+        "Arimo Regular, version 1.31. Copyright 2010-2014 Google Inc.\n"
+        "Original unmodified font from ChromeOS Croscore Fonts. Apache License 2.0.\n"
+        f"{CROSCORE['url']}\n", encoding="utf-8",
+    )
+
+
 def main(dirs: list[str]) -> None:
     android = "--android" in dirs
     with_models = "--models" in dirs
@@ -197,6 +222,7 @@ def main(dirs: list[str]) -> None:
         heocr_models(resources)
     shutil.copy2(ROOT / "THIRD_PARTY_LICENSES.md", resources / "THIRD_PARTY_LICENSES.md")
     if android:
+        android_pdf_font(resources)
         # An invented sample page for the app's "Try a sample" button (the CI fixture, invented text).
         (resources / "sample").mkdir()
         shutil.copy2(ROOT / "tests" / "fixtures" / "garden-scan.png", resources / "sample" / "sample.png")
