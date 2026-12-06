@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.5
+
+Built on heocr 0.4.5.
+
+- On scans and photos, a small network in heocr now puts the lines of a page in order; where it is unsure, heocr's rules still do. On forms with fields side by side, each field comes on its own line with its value, one column of fields after the other. PDFs with a text layer keep the order they had.
+- Known limits are those of 0.4.4: a figure misread in a ruled table is shaded, not corrected. See the [release notes](docs/release-notes/0.4.5.md).
+
 ## 0.4.4
 
 Built on heocr 0.4.4.
