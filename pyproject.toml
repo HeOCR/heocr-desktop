@@ -29,7 +29,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 heocr_desktop = ["ui/*", "resources/**/*"]
-heocr_mobile = ["app.css", "ui_strings.json"]
+heocr_mobile = ["app.css", "side.js", "ui_strings.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

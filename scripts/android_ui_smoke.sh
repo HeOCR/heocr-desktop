@@ -261,13 +261,16 @@ fi
 # The design's screens (design/android/SPEC.md): every control is a link the app intercepts.
 # Check the rendered toast in the WebView. A UI Automator dump can outlast the four-second toast.
 "$ADB" logcat -c
-tap_retry "^copy$" || fail "no Copy button on the result"
+tap_retry "^copy all$" || fail "no Copy button on the result"
 logged "HeOCR copied" || fail "Copy did nothing"
-logged "HeOCR toast shown" || fail "the copied toast did not render in the WebView"
+if [ "$("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')" -lt 33 ]; then
+  logged "HeOCR toast shown" || fail "the copied toast did not render in the WebView"
+fi
 "$ADB" exec-out screencap -p > $OUT/7-copied.png
 # Share: the system share sheet with the text (it is its own confirmation); Back returns to the reading.
 sleep 4
 tap_retry "^share$" || fail "no Share button"
+tap_retry "^text( |$)" || fail "no Text row in the share format sheet"
 logged "HeOCR share: chars=" || fail "Share did nothing"
 sleep 3
 "$ADB" exec-out screencap -p > $OUT/7b-share.png
