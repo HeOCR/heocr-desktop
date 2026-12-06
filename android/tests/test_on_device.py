@@ -109,16 +109,22 @@ def test_a_shared_document_is_copied_byte_for_byte(tmp_path):
     assert size == source.stat().st_size and copied.read_bytes() == source.read_bytes()
 
 
-def test_an_itext_style_bill_reads_from_its_text_layer_as_on_the_host():
-    # Two pages of CID fonts with Identity-H and ToUnicode, one font not embedded, a JPEG logo, an
-    # incremental update: heocr must read both pages from the text layer, exactly as on the CI host.
+def test_an_itext_style_bill_recovers_both_pages_from_the_text_layer():
+    # The Linux PDFium substitute can drop unembedded Hebrew. Use the fixture's
+    # source text so the reference also catches that loss on Android.
     expected = json.loads((FIXTURES / "itext-style.expected.json").read_text("utf-8"))
     updates = []
     result = engine.convert(ITEXT, report=updates.append)
+    assert result.kind == "ok"
     got = diagnostics.page_structure(result.doc)
-    print(json.dumps(got, indent=1))
     assert [p["route"] for p in got] == ["text_layer", "text_layer"], got
-    assert got == expected["pages"], (got, expected["pages"])
+    assert [p["images"] for p in got] == [1, 0]
+    for page, source in enumerate(expected):
+        text = " ".join(b.text or "" for b in result.doc.blocks if b.page == page)
+        assert Counter(c for c in text if not c.isspace()) == Counter(
+            c for c in source if not c.isspace()
+        )
+    assert "הסברים לחשבון" in result.doc.text
     assert "Garden office" in result.doc.text
     assert [(p.done, p.total) for p in updates if p.stage == "pages"] == [(0, 2), (1, 2)]
     assert updates[-1] == engine.Progress(done=2, total=2, stage="finishing")
