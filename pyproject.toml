@@ -124,10 +124,7 @@ icon = "icons/heocr"
 requires = [
   # Staged by prepare_android_heocr.py from the same hash-pinned 0.4.5 release as the desktop.
   "./build/android-wheels/heocr-0.4.5-py3-none-any.whl",
-  "numpy==1.26.2",  # Chaquopy provides this for Android arm64 and Python 3.13.
-  "chaquopy-openblas==0.2.20",
-  "chaquopy-libcxx==180000",
-  "chaquopy-libgfortran==4.9",
+  "./build/android-wheels/numpy-2.5.5-cp313-cp313-android_24_arm64_v8a.whl",
   "pypdfium2==5.15.2",
   "Pillow==13.0.0",  # built for Android by scripts/build_pillow_android.py (Pillow has no Android wheels)
   "defusedxml==0.7.1",

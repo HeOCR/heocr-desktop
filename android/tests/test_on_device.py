@@ -46,6 +46,7 @@ def test_preview_engine_and_modern_hebrew_model():
     from heocr.models import bundled_dir
 
     assert version("heocr") == "0.4.5"
+    assert version("numpy") == "2.5.5"
     weights = bundled_dir() / "heocr_modern_measured.traineddata"
     assert hashlib.sha256(weights.read_bytes()).hexdigest() == (
         "17b957f3998d334efda3208bdd49e334e7c4d4da760291e73fec7b013d5ca680"

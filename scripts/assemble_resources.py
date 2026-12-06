@@ -185,9 +185,9 @@ def main(dirs: list[str]) -> None:
         shutil.copy2(model(name, pin), resources / "tessdata" / name)
     shutil.copytree(builds[0] / "licenses", resources / "licenses")
     # Licence texts the bundled wheels do not carry themselves (third_party/<name>/). WebView2 is
-    # Windows-only, so the Android app leaves it out.
+    # Windows-only, and the NDK notice belongs only to Android.
     for folder in sorted((ROOT / "third_party").iterdir()):
-        if android and folder.name == "webview2":
+        if folder.name == ("webview2" if android else "android"):
             continue
         for text in sorted(folder.glob("*.txt")):
             shutil.copy2(text, resources / "licenses" / f"{folder.name}-{text.name}")

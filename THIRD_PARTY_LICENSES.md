@@ -115,10 +115,8 @@ The preview also bundles these Android components:
 |---|---|---|---|
 | Chaquopy runtime | 17.2.0 | MIT | Python on Android, from Maven Central (Briefcase's Android template) |
 | CPython | 3.13 | PSF-2.0 | Chaquopy's Android interpreter and standard library |
-| NumPy | 1.26.2 | BSD-3-Clause | Chaquopy's Android arm64 wheel |
-| OpenBLAS | 0.2.20 | BSD-3-Clause | Chaquopy wheel, required by NumPy |
-| LLVM libc++ | 18.0.0 | Apache-2.0 with LLVM exceptions | Chaquopy wheel, required by NumPy |
-| GCC Fortran runtime | 4.9 | GPL with GCC Runtime Library Exception 3.1 | Chaquopy wheel, required by OpenBLAS. The runtime exception permits linking with applications under other licences |
+| NumPy | 2.5.5 | BSD-3-Clause | Built from the pinned NumPy source with its internal C BLAS/LAPACK fallback. Includes the vendored source notices from NumPy. |
+| NDK LLVM libc++ | 18.0.3 | Apache-2.0 with LLVM exceptions | Bundled by the NumPy Android wheel; the build copies the NDK notices into the app. |
 | Toga (toga-core, toga-android) | 0.5.7 | BSD-3-Clause | The native shell |
 | cpu_features (ndk_compat) | 0.11.0 | Apache-2.0 | Static, inside the Android Tesseract (its CPU detection) |
 
