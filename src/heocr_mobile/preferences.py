@@ -37,14 +37,14 @@ class Saved:
 
 
 def write_json(path, value):
-    with NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as target:
-        temporary = Path(target.name)
-        try:
+    target = NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False)
+    temporary = Path(target.name)
+    try:
+        with target:
             json.dump(value, target, ensure_ascii=False)
-            target.flush()
-            temporary.replace(path)
-        finally:
-            temporary.unlink(missing_ok=True)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def read_choices(root):
@@ -116,5 +116,5 @@ class SavedReadings:
         if not self.root.is_dir():
             return
         for folder in self.root.iterdir():
-            if RESULT_ID.fullmatch(folder.name) and folder.is_dir():
+            if folder.is_dir() and (RESULT_ID.fullmatch(folder.name) or folder.name.startswith(".pending-")):
                 shutil.rmtree(folder)
