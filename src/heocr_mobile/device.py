@@ -13,6 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from heocr_desktop import engine
+from heocr_mobile import pdf_fonts
 
 RESOURCES = Path(__file__).resolve().parent / "resources"
 EXECUTABLE = "libtesseract_exec.so"
@@ -31,6 +32,7 @@ def native_library_dir() -> Path:
 def prepare() -> None:
     """Point the engine at the bundled Tesseract and stock models, and block the network."""
     engine.install_offline_guard()
+    pdf_fonts.configure()
     engine.configure(tesseract=native_library_dir() / EXECUTABLE, tessdata=RESOURCES / "tessdata")
 
 

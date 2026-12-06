@@ -10,7 +10,7 @@ HeOCR gets the Hebrew text out of a photo, a PDF, a Word document (DOCX) or an i
 </ul>
 
 <b>What reads it</b>
-HeOCR runs heocr, the open pipeline of the HeOCR project for Hebrew documents, on the phone itself. PDFs with a text layer are read from it; scans and photos are read by Tesseract OCR with HeOCR's own Hebrew model, the same reading the HeOCR desktop app gives.
+HeOCR runs heocr, the open pipeline of the HeOCR project for Hebrew documents, on the phone itself. PDFs with a text layer are read from it; scans and photos are read by Tesseract OCR with HeOCR's own Hebrew model.
 
 OCR text is a reading, not a verified transcript: check names and numbers.
 

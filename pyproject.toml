@@ -115,14 +115,16 @@ requires = []
 # ---------------------------------------------------------------------------------------------
 [tool.briefcase.app.heocr_mobile]
 formal_name = "HeOCR"
-version = "0.4.1"
+version = "0.4.5"
 description = "Hebrew text out of photos and documents, fully offline"
 long_description = """HeOCR reads Hebrew text out of photos, PDFs, Word files and images, on the \
 phone itself. It has no internet permission: nothing you read ever leaves the phone."""
 sources = ["src/heocr_mobile", "src/heocr_desktop"]
 icon = "icons/heocr"
 requires = [
-  "heocr==0.3.0",  # later versions need onnxruntime, which has no Android wheel
+  # Staged by prepare_android_heocr.py from the same hash-pinned 0.4.5 release as the desktop.
+  "./build/android-wheels/heocr-0.4.5-py3-none-any.whl",
+  "./build/android-wheels/numpy-2.5.5-cp313-cp313-android_24_arm64_v8a.whl",
   "pypdfium2==5.15.2",
   "Pillow==13.0.0",  # built for Android by scripts/build_pillow_android.py (Pillow has no Android wheels)
   "defusedxml==0.7.1",

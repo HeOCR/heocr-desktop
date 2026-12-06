@@ -10,6 +10,13 @@ PKG=io.github.heocr.heocr_mobile
 mkdir -p "dist/ui-smoke${AVD_SUFFIX:-}"
 AVD="${AVD:-heocrPhone}"
 OUT="dist/ui-smoke${AVD_SUFFIX:-}"
+FIXTURES="${FIXTURES:-tests/fixtures}"
+camera_args=()
+if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
+  frame="$(cd "$FIXTURES" && pwd -P)/garden-scan.png"
+  [ -f "$frame" ] || { echo "Missing invented camera frame: $frame"; exit 1; }
+  camera_args=(-camera-back "imagefile:$frame" -camera-front "imagefile:$frame")
+fi
 # One emulator at a time: the previous step's emulator may still be shutting down, and adb would then
 # see two devices. Stop it and wait until adb lists none.
 for _ in $(seq 1 30); do
@@ -18,7 +25,7 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 "$ADB" devices | grep -q "^emulator-" && { echo "an earlier emulator is still running"; "$ADB" devices; exit 1; }
-"$SDK/emulator/emulator" -avd "$AVD" -no-window -no-snapshot -no-audio -no-boot-anim > "dist/ui-smoke-emulator-$AVD.log" 2>&1 &
+"$SDK/emulator/emulator" -avd "$AVD" -no-window -no-snapshot -no-audio -no-boot-anim ${camera_args[@]+"${camera_args[@]}"} > "dist/ui-smoke-emulator-$AVD.log" 2>&1 &
 trap '"$ADB" emu kill >/dev/null 2>&1 || true' EXIT  # one emulator at a time
 # A deadline on each wait: an emulator that never starts fails the step instead of the job's timeout.
 timeout 300 "$ADB" wait-for-device || { echo "emulator $AVD did not start"; tail -20 "dist/ui-smoke-emulator-$AVD.log"; exit 1; }
@@ -46,9 +53,12 @@ xml, want = open(sys.argv[1], encoding="utf-8").read(), sys.argv[2]
 for node in re.finditer(r"<node [^>]*>", xml):
   n = node.group(0)
   label = " ".join(x for x in re.findall(r'(?:text|content-desc)="([^"]*)"', n) if x).strip()
+  if want.startswith("id:"):
+      resource = re.search(r'resource-id="([^"]*)"', n)
+      label = resource[1] if resource else ""
   m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
   # A node off screen (a link below the fold) has empty bounds: not tappable until scrolled to.
-  if m and re.search(want, label, re.I) and int(m[3]) > int(m[1]) and int(m[4]) > int(m[2]):
+  if m and re.search(want.removeprefix('id:'), label, re.I) and int(m[3]) > int(m[1]) and int(m[4]) > int(m[2]):
       print(f"{(int(m[1]) + int(m[3])) // 2} {(int(m[2]) + int(m[4])) // 2}")
       break
 PY
@@ -78,10 +88,13 @@ xml, width = open(sys.argv[1], encoding="utf-8").read(), int(sys.argv[2].split("
 found = {}
 for n in re.findall(r"<node [^>]*>", xml):
     label = " ".join(x for x in re.findall(r'(?:text|content-desc)="([^"]*)"', n) if x).strip().lower()
+    if label.startswith("take a photo "):
+        label = "take a photo"
     m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if m and label in ("open a file", "try a sample"):
+    if m and label in ("open a file", "try a sample", "take a photo"):
         found[label] = tuple(map(int, m.groups()))
-ok = len(found) == 2 and all(b[2] > b[0] and b[3] > b[1] and b[2] <= width for b in found.values())
+picker_and_sample = [found.get(label, (0, 0, 0, 0)) for label in ("open a file", "try a sample")]
+ok = all(b[2] > b[0] and b[3] > b[1] and b[2] <= width for b in picker_and_sample)
 print("home buttons:", found, "screen width", width, "fit" if ok else "DO NOT FIT")
 if ok:  # where Home's buttons are, for a tap when the accessibility tree comes back empty later
     with open(sys.argv[1].replace("ui-home.xml", "home-buttons.txt"), "w") as out:
@@ -93,9 +106,9 @@ PY
 # A Home button by label, or, when the WebView's accessibility tree is empty (seen on Android 15 after
 # several page loads), at the place home_fits measured for it on this run.
 tap_home() {  # tap_home <label in lower case>
-  tap_retry "^$1$" && return 0
+  tap_retry "^$1( |$)" && return 0
   local pos
-  pos=$(grep -P "^$1\t" $OUT/home-buttons.txt 2>/dev/null | cut -f2)
+  pos=$(grep -E "$(printf '^%s	' "$1")" $OUT/home-buttons.txt 2>/dev/null | cut -f2)
   [ -n "$pos" ] || return 1
   echo "the accessibility tree is empty: tapping '$1' where Home showed it ($pos)"
   # tap_retry scrolled while it searched: back to the top, where home_fits measured the button.
@@ -175,7 +188,6 @@ share() {  # share <local file> <name on the device> <mime> <expected route text
   [ -n "$LINE" ] || fail "$2 shared as $3 was not read within 120 seconds"
   case "$LINE" in *": ok "*"$4"*) ;; *) fail "$2 shared as $3 did not read as ok with $4";; esac
 }
-FIXTURES="${FIXTURES:-tests/fixtures}"
 share "$FIXTURES/garden.pdf" garden.pdf application/pdf "'text_layer': 1"
 "$ADB" exec-out screencap -p > $OUT/3-shared.png
 if [ -f "$FIXTURES/itext-style.pdf" ]; then
@@ -216,6 +228,37 @@ if [ -f "$FIXTURES/itext-style.pdf" ]; then
   [ -n "$LINE" ] || { "$ADB" logcat -d | grep -E "HeOCR|python.std" | tail -20; fail "the picked file was not read"; }
   case "$LINE" in *": ok "*"'text_layer': 2"*) ;; *) fail "the picked file did not read as ok from its text layer";; esac
   "$ADB" exec-out screencap -p > $OUT/6-picked.png
+fi
+# Use the emulator's image-backed camera, so the real capture activity returns invented text.
+if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
+  "$ADB" shell input keyevent 4
+  sleep 2
+  "$ADB" logcat -c
+  tap_home "take a photo" || fail "no Take a photo button"
+  sleep 3
+  tap_text '^while using the app$|^only this time$|^allow$' || true
+  sleep 4
+  "$ADB" exec-out screencap -p > "$OUT/6a-camera.png"
+  # The shutter may expose its resource ID or an accessible label, depending on the camera app.
+  tap_text 'take photo|take picture|shutter|capture photo' ||
+    tap_text 'id:/(shutter_button|shutterbutton|capture_button)$' ||
+    fail "the camera shutter was not found"
+  sleep 3
+  tap_text '^ok$|^done$|^use photo$|^accept$|^confirm$' || tap_text 'id:/(done_button|donebutton|btn_done)$' || true
+  for _ in $(seq 1 30); do
+    sleep 5
+    alive || fail "the app stopped after the capture"
+    if "$ADB" logcat -d | grep -q "HeOCR read photo.jpg"; then break; fi
+  done
+  "$ADB" logcat -d >> "$OUT/logcat.txt"
+  LINE=$("$ADB" logcat -d | grep -o "HeOCR read photo.jpg: .*" | tail -1 || true)
+  echo "$LINE"
+  case "$LINE" in
+    *": ok "*"heocr_modern_measured"*) ;;
+    *) fail "camera capture did not read with HeOCR's modern model" ;;
+  esac
+  seen "הדקלים" || fail "invented Hebrew text did not reach the camera result"
+  "$ADB" exec-out screencap -p > "$OUT/6b-camera-result.png"
 fi
 # The design's screens (design/android/SPEC.md): every control is a link the app intercepts.
 # Check the rendered toast in the WebView. A UI Automator dump can outlast the four-second toast.

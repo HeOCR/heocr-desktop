@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""After ``briefcase create android``: two overrides in Briefcase's MainActivity.
+"""After ``briefcase create android``: adapt Briefcase's generated Android project.
 
 - **A document shared while HeOCR is open reaches Python.** The activity runs as ``singleTask``
   (pyproject.toml), so Android hands a new share or "Open with" to the running activity through
@@ -9,6 +9,10 @@
 - **System Back reaches Python** (design/android/SPEC.md, section 3.5). Toga has no Back hook on
   Android; ``onBackPressed`` asks ``heocr_mobile.back.pressed()`` first, and does Android's own Back
   (leave the app) only when the app did not handle it.
+
+- **Camera and file share use the installed package's FileProvider**. Briefcase uses the
+  distribution's hyphenated ID in the provider authority, while Toga's camera and Android's
+  package manager use the installed ID with underscores.
 
     python scripts/android_patch_activity.py
 
@@ -22,6 +26,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ACTIVITY = ROOT / "build" / "heocr_mobile" / "android" / "gradle" / "app" / "src" / "main" / "java" / "org" / "beeware" / "android" / "MainActivity.java"
+MANIFEST = ACTIVITY.parents[4] / "AndroidManifest.xml"
+TEMPLATE_PROVIDER = 'android:authorities="io.github.heocr.heocr-mobile.fileprovider"'
+PACKAGE_PROVIDER = 'android:authorities="${applicationId}.fileprovider"'
 MARK = "// HeOCR: keep the newest intent"
 BACK_MARK = "// HeOCR: System Back goes to Python first"
 OVERRIDE = f"""
@@ -49,6 +56,12 @@ OVERRIDE = f"""
 
 
 def main() -> None:
+    manifest = MANIFEST.read_text("utf-8")
+    if manifest.count(TEMPLATE_PROVIDER) == 1 and PACKAGE_PROVIDER not in manifest:
+        MANIFEST.write_text(manifest.replace(TEMPLATE_PROVIDER, PACKAGE_PROVIDER), "utf-8")
+        print("patched:", MANIFEST.relative_to(ROOT))
+    elif manifest.count(PACKAGE_PROVIDER) != 1:
+        sys.exit("Review the template's FileProvider authority before patching")
     source = ACTIVITY.read_text("utf-8")
     if MARK in source:
         print("already patched:", ACTIVITY.relative_to(ROOT))

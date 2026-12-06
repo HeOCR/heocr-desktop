@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import json
 import re
 import zlib
 from pathlib import Path
@@ -42,8 +43,9 @@ PAGE2 = [
     ("אפשר לשלם עד 15/11/2026 בכל אחד מאמצעי התשלום.", 11),
     ("לשאלות: מוקד שירות לדוגמה, 03-0000000.", 11),
     ("תודה שבחרתם בשירות לדוגמה.", 11),
+    ("Garden office", 11),
 ]
-LTR = re.compile(r"[0-9.,/₪\-]+(?: [0-9.,/₪\-]+)*")
+LTR = re.compile(r"[A-Za-z0-9.,/₪\-]+(?: [A-Za-z0-9.,/₪\-]+)*")
 
 
 class Font:
@@ -216,9 +218,13 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--font", required=True, type=Path, help="a TrueType font with Hebrew glyphs, embedded on page 1")
     ap.add_argument("out", type=Path)
+    ap.add_argument("--expected-text", type=Path, help="write the invented source text, one entry per page")
     a = ap.parse_args()
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_bytes(build(a.font))
+    if a.expected_text is not None:
+        pages = ["\n".join(line for line, _ in page) for page in (PAGE1, PAGE2)]
+        a.expected_text.write_text(json.dumps(pages, ensure_ascii=False) + "\n", encoding="utf-8")
     print("wrote", a.out, a.out.stat().st_size, "bytes")
 
 
