@@ -77,7 +77,7 @@ tap_retry() {  # About's last rows sit well below the fold: up to eight scrolls
 }
 seen() { "$ADB" shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1 || true; "$ADB" pull /data/local/tmp/ui.xml $OUT/ui.xml >/dev/null 2>&1 || return 1; grep -qiE "$1" $OUT/ui.xml; }
 logged() { for _ in $(seq 1 10); do "$ADB" logcat -d | grep -q "$1" && return 0; sleep 1; done; return 1; }
-# Home at phone scale (design SPEC 6): both buttons on screen and inside its width, before any scroll.
+# Start at phone scale: the camera and both pickers fit horizontally before any scroll.
 # A page loaded before the WebView had its size draws zoomed, and they fall off the right edge.
 home_fits() {
   "$ADB" shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1 || true
@@ -88,13 +88,11 @@ xml, width = open(sys.argv[1], encoding="utf-8").read(), int(sys.argv[2].split("
 found = {}
 for n in re.findall(r"<node [^>]*>", xml):
     label = " ".join(x for x in re.findall(r'(?:text|content-desc)="([^"]*)"', n) if x).strip().lower()
-    if label.startswith("take a photo "):
-        label = "take a photo"
     m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if m and label in ("open a file", "try a sample", "take a photo"):
+    if m and label in ("open a file", "pick a picture", "photograph a page"):
         found[label] = tuple(map(int, m.groups()))
-picker_and_sample = [found.get(label, (0, 0, 0, 0)) for label in ("open a file", "try a sample")]
-ok = all(b[2] > b[0] and b[3] > b[1] and b[2] <= width for b in picker_and_sample)
+actions = [found.get(label, (0, 0, 0, 0)) for label in ("open a file", "pick a picture", "photograph a page")]
+ok = all(b[2] > b[0] and b[3] > b[1] and b[2] <= width for b in actions)
 print("home buttons:", found, "screen width", width, "fit" if ok else "DO NOT FIT")
 if ok:  # where Home's buttons are, for a tap when the accessibility tree comes back empty later
     with open(sys.argv[1].replace("ui-home.xml", "home-buttons.txt"), "w") as out:
@@ -234,7 +232,7 @@ if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
   "$ADB" shell input keyevent 4
   sleep 2
   "$ADB" logcat -c
-  tap_home "take a photo" || fail "no Take a photo button"
+  tap_home "photograph a page" || fail "no Photograph a page button"
   sleep 3
   tap_text '^while using the app$|^only this time$|^allow$' || true
   sleep 4

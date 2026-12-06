@@ -1,6 +1,6 @@
 {
   "_note": "Strings used in the mockups. Keys listed in _already_reviewed reuse wording that is already in heocr_mobile/app.py or heocr_desktop/i18n.py; every other Hebrew string is new and needs the maintainer's review. Values may contain inline markup (strong, span.num, bdi).",
-  "_reviewed": "2026-11-19: every Hebrew string here reviewed and approved as written by the maintainer (through the lead). 2026-11-20: \"niqqud\" (the line under Accuracy) reviewed and chosen by the maintainer.",
+  "_reviewed": "2026-11-19: every Hebrew string here reviewed and approved as written by the maintainer (through the lead). 2026-11-20: \"niqqud\" (the line under Accuracy) reviewed and chosen by the maintainer. 2026-12-06: the Start and privacy wording from the second design round was reviewed by the lead.",
   "_already_reviewed": [
     "tagline",
     "capture",
@@ -83,7 +83,7 @@
     "about_title": "אודות <bdi dir=\"ltr\" class=\"wm\">HeOCR</bdi>",
     "about_body": "HeOCR קורא טקסט עברי מצילומים, מקובצי PDF, מקובצי וורד ומתמונות, בטלפון עצמו. חינמי וקוד פתוח, ברישיון Apache 2.0.",
     "privacy_h": "פרטיות",
-    "privacy": "לאפליקציה אין הרשאת אינטרנט, ו־Android עצמה אוכפת את זה. שום דבר שנקרא לא יוצא מהטלפון, והאפליקציה לא אוספת שום מידע.",
+    "privacy": "הקריאה נעשית בטלפון. מסמכים, צילומים וטקסט לא נשלחים לשום מקום, והאפליקציה לא אוספת שום מידע. לאפליקציה אין הרשאת אינטרנט, ו־Android עצמה אוכפת את זה.",
     "accuracy_h": "דיוק",
     "accuracy": "טקסט מזיהוי תווים (OCR) עלול לכלול טעויות. הדיוק של האפליקציה עדיין לא נמדד על קבוצת מבחן נפרדת.",
     "version_h": "גרסה",
@@ -112,7 +112,13 @@
       "headers": "כותרות עליונות",
       "footers": "כותרות תחתונות"
     },
-    "niqqud": "המודלים של HeOCR לא כותבים ניקוד: בינתיים טקסט מנוקד יוצא בלי ניקוד."
+    "niqqud": "המודלים של HeOCR לא כותבים ניקוד: בינתיים טקסט מנוקד יוצא בלי ניקוד.",
+    "lede": "מצלמים דף, בוחרים תמונה או פותחים קובץ, ומקבלים את הטקסט שבו.",
+    "shoot": "צלמו דף",
+    "gallery": "בחרו תמונה",
+    "openfile": "פתחו קובץ",
+    "private_a": "הכול נשאר בטלפון.",
+    "private_b": "הקריאה נעשית כאן, ושום מסמך לא נשלח לשום מקום."
   },
   "en": {
     "tagline": "Hebrew text out of any document",
@@ -183,7 +189,7 @@
     "about_title": "About <bdi dir=\"ltr\" class=\"wm\">HeOCR</bdi>",
     "about_body": "HeOCR reads Hebrew text out of photos, PDFs, Word files and images, on the phone itself. Free and open source under the Apache License 2.0.",
     "privacy_h": "Privacy",
-    "privacy": "The app has no internet permission, and Android itself enforces that. Nothing you read leaves this phone, and the app collects nothing.",
+    "privacy": "The reading happens on the phone. Documents, photos and text are never sent anywhere, and the app collects nothing. The app has no internet permission, and Android itself enforces that.",
     "accuracy_h": "Accuracy",
     "accuracy": "Text read by OCR may have mistakes. The app's accuracy has not been measured on a held-out set yet.",
     "version_h": "Version",
@@ -212,6 +218,12 @@
       "headers": "Headers",
       "footers": "Footers"
     },
-    "niqqud": "HeOCR's own models write no niqqud: pointed text comes out unpointed, for now."
+    "niqqud": "HeOCR's own models write no niqqud: pointed text comes out unpointed, for now.",
+    "lede": "Photograph a page, pick a picture or open a file, and get its text.",
+    "shoot": "Photograph a page",
+    "gallery": "Pick a picture",
+    "openfile": "Open a file",
+    "private_a": "Everything stays on this phone.",
+    "private_b": "The reading happens here, and no document is sent anywhere."
   }
 }

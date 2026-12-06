@@ -89,6 +89,15 @@ def open_document_intent():
     return intent
 
 
+def pick_picture_intent():
+    """Let Android select a single image and grant access to its URI."""
+    Intent = _jclass("android.content.Intent")
+    intent = Intent(Intent.ACTION_GET_CONTENT)
+    intent.addCategory(Intent.CATEGORY_OPENABLE)
+    intent.setType("image/*")
+    return intent
+
+
 def incoming_uri(intent):
     """The document a SEND (share sheet) or VIEW (open with) intent carries, or None."""
     if intent is None:
