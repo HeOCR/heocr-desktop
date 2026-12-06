@@ -276,6 +276,17 @@ if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
   "$ADB" exec-out screencap -p > "$OUT/6b-camera-result.png"
 fi
 # The design's screens (design/android/SPEC.md): every control is a link the app intercepts.
+# Share before Copy so Android's clipboard overlay cannot intercept a tap on the app's Share button.
+"$ADB" logcat -c
+tap_retry "^share$" || fail "no Share button"
+logged "HeOCR action share$" || fail "the app did not open its share format sheet"
+tap_retry "^text( |$)" || fail "no Text row in the share format sheet"
+logged "HeOCR share: chars=" || fail "Share did nothing"
+sleep 3
+"$ADB" exec-out screencap -p > $OUT/7b-share.png
+"$ADB" shell input keyevent 4
+sleep 2
+alive || fail "the app stopped after Share"
 # Check the rendered toast in the WebView. A UI Automator dump can outlast the four-second toast.
 "$ADB" logcat -c
 tap_retry "^copy all$" || fail "no Copy button on the result"
@@ -284,16 +295,7 @@ if [ "$("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')" -lt 33 ]; then
   logged "HeOCR toast shown" || fail "the copied toast did not render in the WebView"
 fi
 "$ADB" exec-out screencap -p > $OUT/7-copied.png
-# Share: the system share sheet with the text (it is its own confirmation); Back returns to the reading.
 sleep 4
-tap_retry "^share$" || fail "no Share button"
-tap_retry "^text( |$)" || fail "no Text row in the share format sheet"
-logged "HeOCR share: chars=" || fail "Share did nothing"
-sleep 3
-"$ADB" exec-out screencap -p > $OUT/7b-share.png
-"$ADB" shell input keyevent 4
-sleep 2
-alive || fail "the app stopped after Share"
 # Save as text: the system save screen (starting in Downloads), Save, then the saved toast, and Open
 # when the phone has an app for text files.
 "$ADB" logcat -c
