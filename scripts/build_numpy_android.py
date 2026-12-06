@@ -40,6 +40,17 @@ def main() -> None:
     if sha256(sdist) != SDIST_SHA256:
         sys.exit("NumPy sdist hash differs from the published pin")
 
+    # Android extensions must link libpython explicitly. Meson otherwise may find
+    # the non-embedding pkg-config entry, which omits the library on Linux builders.
+    shutil.unpack_archive(sdist, work, filter="data")
+    source = work / f"numpy-{VERSION}"
+    meson = source / "meson.build"
+    config = meson.read_text(encoding="utf-8")
+    original = "py_dep = py.dependency()"
+    if config.count(original) != 1:
+        sys.exit("Review the Android NumPy libpython link patch")
+    meson.write_text(config.replace(original, "py_dep = py.dependency(embed: true)"), encoding="utf-8")
+
     # Android arm64 long doubles are little-endian IEEE binary128. Meson cannot run the
     # probe on the cross-build host. NumPy supplies its own C BLAS/LAPACK fallback.
     cross = work / "arm64-meson.ini"
@@ -58,7 +69,7 @@ def main() -> None:
     )
     # Keep NumPy's output separate from the staged Pillow wheel.
     subprocess.run(
-        [sys.executable, "-m", "cibuildwheel", "--platform", "android", "--output-dir", work, sdist],
+        [sys.executable, "-m", "cibuildwheel", "--platform", "android", "--output-dir", work, source],
         env=env, check=True,
     )
     args.out.mkdir(parents=True, exist_ok=True)

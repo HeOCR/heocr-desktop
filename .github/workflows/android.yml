@@ -55,9 +55,7 @@ jobs:
         run: python scripts/build_pillow_android.py --deps build/tess/android-arm64/deps --out build/android-wheels
       - name: Build NumPy 2.5.5 for Android without external BLAS
         if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018"
-          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" python scripts/build_numpy_android.py --out build/android-wheels
+        run: python scripts/build_numpy_android.py --out build/android-wheels
       - run: cat build/android-wheels/BUILD_INFO-pillow.json
       - uses: actions/upload-artifact@v4
         with:
