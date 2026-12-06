@@ -40,8 +40,8 @@ def main() -> None:
     if sha256(sdist) != SDIST_SHA256:
         sys.exit("NumPy sdist hash differs from the published pin")
 
-    # Link libpython through cibuildwheel's target library search path. Meson's
-    # embed option can choose the build host's libpython during a cross-build.
+    # All Android extensions (including NumPy's test modules) must link the target
+    # libpython explicitly. cibuildwheel supplies the target library search path.
     shutil.unpack_archive(sdist, work, filter="data")
     source = work / f"numpy-{VERSION}"
     meson = source / "meson.build"
@@ -49,7 +49,7 @@ def main() -> None:
     original = "py_dep = py.dependency()"
     if config.count(original) != 1:
         sys.exit("Review the Android NumPy libpython link patch")
-    patched = "py_dep = declare_dependency(dependencies: py.dependency(), link_args: ['-lpython3.13'])"
+    patched = original + "\nadd_project_link_arguments('-lpython3.13', language: ['c', 'cpp'])"
     meson.write_text(config.replace(original, patched), encoding="utf-8")
 
     # Android arm64 long doubles are little-endian IEEE binary128. Meson cannot run the
