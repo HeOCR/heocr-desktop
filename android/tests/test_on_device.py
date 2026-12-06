@@ -4,10 +4,12 @@ Android itself, and every fixture reads as on the desktop (``heocr_desktop.smoke
 The fixtures (invented text only) are copied here from ``tests/fixtures`` by the CI job.
 """
 
+import hashlib
 import json
 import socket
 import subprocess
 from collections import Counter
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -35,11 +37,24 @@ def test_bundled_tesseract_runs():
 def test_models_are_the_pinned_files():
     folder = engine.tessdata_path()
     info = json.loads((device.RESOURCES / "BUILD_INFO.json").read_text("utf-8"))
-    import hashlib
-
     for name, pin in info["tessdata"]["files"].items():
         assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == pin["sha256"], name
 
+
+
+def test_preview_engine_and_modern_hebrew_model():
+    from heocr.models import bundled_dir
+
+    assert version("heocr") == "0.4.5"
+    weights = bundled_dir() / "heocr_modern_measured.traineddata"
+    assert hashlib.sha256(weights.read_bytes()).hexdigest() == (
+        "17b957f3998d334efda3208bdd49e334e7c4d4da760291e73fec7b013d5ca680"
+    )
+    assert not list(weights.parent.glob("*.onnx"))
+    result = engine.convert(FIXTURES / "garden-scan.jpg", model="modern")
+    assert result.kind == "ok"
+    assert "heocr_modern_measured" in view.ocr_models(result.doc)
+    assert "הדקלים" in result.doc.text
 
 def test_android_refuses_the_network():
     # No INTERNET permission in the manifest: the kernel refuses to create an internet socket.
@@ -48,7 +63,7 @@ def test_android_refuses_the_network():
 
 
 def test_fixtures_read_as_on_the_desktop():
-    code = smoke.run(str(FIXTURES), resources=device.RESOURCES)
+    code = smoke.run(str(FIXTURES), resources=device.RESOURCES, learned_photos=False)
     report = json.loads((FIXTURES / "smoke-report.json").read_text("utf-8"))
     print(json.dumps(report, ensure_ascii=False, indent=2))
     assert code == 0 and report["ok"], report

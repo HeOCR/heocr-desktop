@@ -9,7 +9,7 @@ HeOCR desktop is Apache-2.0. This is every component its macOS app and Windows i
 
 | Component | Version | Licence | Notes |
 |---|---|---|---|
-| heocr | [0.4.5](https://pypi.org/project/heocr/0.4.5/) from PyPI (the Android app: 0.3.0) | Apache-2.0 | Its NOTICE ships in its `dist-info`. heocr's own audit of its dependencies: [THIRD_PARTY_LICENSES.md](https://github.com/HeOCR/heocr/blob/main/THIRD_PARTY_LICENSES.md) |
+| heocr | [0.4.5](https://pypi.org/project/heocr/0.4.5/) from PyPI | Apache-2.0 | Its NOTICE ships in its `dist-info`. heocr's own audit of its dependencies: [THIRD_PARTY_LICENSES.md](https://github.com/HeOCR/heocr/blob/main/THIRD_PARTY_LICENSES.md) |
 | pypdfium2 | 5.15.2 | Apache-2.0 or BSD-3-Clause | Bundles PDFium (BSD-3-Clause) with Abseil, Highway, AGG, Dragonbox, fast_float, FreeType (FTL), HarfBuzz (MIT), ICU (Unicode-3.0), Little CMS (MIT), libjpeg-turbo, OpenJPEG, libpng, libtiff, simdutf, zlib, Brotli, libyuv and LLVM libc pieces, all permissive; listed in heocr's audit |
 | Pillow | 13.0.0 | MIT-CMU (HPND) | Bundles libjpeg-turbo, libtiff, libwebp, OpenJPEG, libpng, zlib-ng, FreeType (FTL), HarfBuzz, Little CMS, libavif, Brotli, liblzma (0BSD), libxcb/libXau (MIT); listed in heocr's audit |
 | defusedxml | 0.7.1 | PSF-2.0 | |
@@ -107,11 +107,18 @@ ship the corresponding SIL Open Font License 1.1 texts in their resources.
 
 ## Android app
 
-The Android app (`heocr_mobile`) bundles the same pipeline and OCR components (with Pillow built for Android by `scripts/build_pillow_android.py`), plus:
+The Android preview packages the Python code from the same hash-pinned heocr 0.4.5 wheel. Its build omits the ONNX Runtime dependency and ONNX weights. It reads scans and photos with Tesseract and the bundled HeOCR modern Hebrew model. Its other traineddata are the pinned stock Hebrew and English files. It builds Pillow for Android with `scripts/build_pillow_android.py`.
+
+The preview also bundles these Android components:
 
 | Component | Version | Licence | Notes |
 |---|---|---|---|
 | Chaquopy runtime | 17.2.0 | MIT | Python on Android, from Maven Central (Briefcase's Android template) |
+| CPython | 3.13 | PSF-2.0 | Chaquopy's Android interpreter and standard library |
+| NumPy | 1.26.2 | BSD-3-Clause | Chaquopy's Android arm64 wheel |
+| OpenBLAS | 0.2.20 | BSD-3-Clause | Chaquopy wheel, required by NumPy |
+| LLVM libc++ | 18.0.0 | Apache-2.0 with LLVM exceptions | Chaquopy wheel, required by NumPy |
+| GCC Fortran runtime | 4.9 | GPL with GCC Runtime Library Exception 3.1 | Chaquopy wheel, required by OpenBLAS. The runtime exception permits linking with applications under other licences |
 | Toga (toga-core, toga-android) | 0.5.7 | BSD-3-Clause | The native shell |
 | cpu_features (ndk_compat) | 0.11.0 | Apache-2.0 | Static, inside the Android Tesseract (its CPU detection) |
 

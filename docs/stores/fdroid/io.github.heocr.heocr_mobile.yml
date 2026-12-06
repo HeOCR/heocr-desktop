@@ -36,10 +36,11 @@ Builds:
       - export ANDROID_NDK_HOME=$$NDK$$
       - python scripts/build_tesseract.py --target android-arm64 --out build/tess/android-arm64
       - python scripts/build_pillow_android.py --deps build/tess/android-arm64/deps --out build/android-wheels
-      # Stage the five runtime wheels and the heocr build backend beside the Pillow wheel.
+      # Stage the pinned runtime wheels beside the Pillow wheel.
       - >-
         python -m pip download --no-index --no-cache-dir --no-deps --require-hashes
-        --platform android_23_arm64_v8a --python-version 3.13
+        --platform android_24_arm64_v8a --platform android_23_arm64_v8a
+        --platform android_21_arm64_v8a --python-version 3.13
         --dest build/android-wheels -r docs/stores/fdroid/android-pypi-wheels.txt
       - cat docs/stores/fdroid/android-pypi-wheels.txt build/android-wheels/BUILD_INFO-pillow.json
       - sha256sum build/android-wheels/*.whl
@@ -52,6 +53,7 @@ Builds:
         new = old.replace("[", "[\"--index-url\", \"https://pypi.org/simple\", \"--no-index\", ", 1);
         p.write_text(s.replace(old, new))'
       - python scripts/assemble_resources.py --android build/tess/android-arm64
+      - python scripts/prepare_android_heocr.py
       - briefcase create android -a heocr_mobile --no-input
       - python scripts/android_patch_activity.py
       - python scripts/android_design_res.py

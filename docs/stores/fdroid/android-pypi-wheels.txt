@@ -1,5 +1,10 @@
 # PyPI release wheel URLs and SHA-256 hashes for Android arm64, CPython 3.13.
 # Pillow is compiled separately from its pinned PyPI sdist.
+# NumPy and its runtime libraries are from the Chaquopy Android wheel index.
+https://chaquo.com/pypi-13.1/chaquopy-openblas/chaquopy_openblas-0.2.20-5-py3-none-android_21_arm64_v8a.whl --hash=sha256:1e8e67a4f9e2fcde384890678bafbf7ffefe7b2cb4887e5c2996ba7607f4324c
+https://chaquo.com/pypi-13.1/chaquopy-libcxx/chaquopy_libcxx-180000-0-py3-none-android_24_arm64_v8a.whl --hash=sha256:811547210b01eefb0fb850fd35bd27b53a00a76b9466b8c03e049b7e8175004b
+https://chaquo.com/pypi-13.1/chaquopy-libgfortran/chaquopy_libgfortran-4.9-0-py3-none-android_21_arm64_v8a.whl --hash=sha256:0b4caed1147f2a19707d4ba730afea57f7b8f2d8c046d8a48cf49377741c4604
+https://chaquo.com/pypi-13.1/numpy/numpy-1.26.2-0-cp313-cp313-android_24_arm64_v8a.whl --hash=sha256:05db9adc14aa49f075a5ea5c59559c361e54efd926f321eddd3b37e2fd05b721
 https://files.pythonhosted.org/packages/73/cf/a4adc114427c7e72716aaa487ddff7d085791dbe5ac830f2345f61814f3c/pypdfium2-5.15.2-py3-none-android_23_arm64_v8a.whl --hash=sha256:fe64472c32d0717669c99758ce234066500b0234730dad0327248f09399e9736
 https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/defusedxml-0.7.1-py2.py3-none-any.whl --hash=sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61
 https://files.pythonhosted.org/packages/30/13/69c037b0df220bb6f584d75888d51c1aab372fe2b749ce3a540bb10426ca/toga_android-0.5.7-py3-none-any.whl --hash=sha256:c2df9c36b2ccef310d8b200f585ce89769831a2152e5a0a771d8f693406af065
