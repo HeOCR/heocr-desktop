@@ -23,6 +23,10 @@ except ImportError:  # heocr before 0.4.0 (the Android app): its views did not j
 MAX_SPAN = 1000
 _INLINE_ROLES = ("body", "textbox")
 SECTIONS = ("footnote", "endnote", "comment", "header", "footer", "notes", "navigation")
+# A table cell is shaded only when heocr warns about its reading. Other cell flags only say how the cell
+# was read (``crnn_cell_read``, ``table_cell_sign_checked``) and are on most cells of a scanned table.
+CELL_WARNINGS = frozenset({"table_cell_garbled", "table_cell_not_a_number", "table_cell_unconfirmed",
+                           "table_cell_sign_unconfirmed", "table_cell_figures_differ"})
 
 
 def _dir(block) -> str:
@@ -63,7 +67,7 @@ def _table(block) -> str:
                 attrs += f' colspan="{colspan}"'
             if rowspan > 1:
                 attrs += f' rowspan="{rowspan}"'
-            flagged = " flagged" if getattr(cell, "flags", None) else ""
+            flagged = " flagged" if CELL_WARNINGS.intersection(getattr(cell, "flags", None) or ()) else ""
             cells.append(f'<td dir="auto" class="cell{flagged}"{attrs}>{_lines(cell.text or "")}</td>')
         rows.append("<tr>" + "".join(cells) + "</tr>")
     if not rows:

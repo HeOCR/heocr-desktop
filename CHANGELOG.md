@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.4
+
+Built on heocr 0.4.4.
+
+- In a ruled table on a faint scan, a plus is no longer read as a minus without a word: when a cell's readings disagree on the sign, the mark on the page is checked, and a cell it doesn't settle is shaded.
+- Only table cells whose reading heocr warns about are shaded (`table_cell_garbled`, `table_cell_not_a_number`, `table_cell_unconfirmed`, `table_cell_sign_unconfirmed`, `table_cell_figures_differ`). Flags that only say how a cell was read no longer shade it.
+- A centred title over two columns comes before the columns again, and lines in faint or thin print are no longer lost on photos and old books given as JPEG files without a resolution.
+- Known limits: a figure misread in a ruled table is shaded, not corrected (for example +1.75 as 1.157). See the [release notes](docs/release-notes/0.4.4.md).
+
 ## 0.4.3
 
 Built on heocr 0.4.3.
