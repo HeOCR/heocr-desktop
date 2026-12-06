@@ -87,10 +87,9 @@ import re, sys
 xml, width = open(sys.argv[1], encoding="utf-8").read(), int(sys.argv[2].split("x")[0])
 found = {}
 for n in re.findall(r"<node [^>]*>", xml):
-    label = " ".join(x for x in re.findall(r'(?:text|content-desc)="([^"]*)"', n) if x).strip()
-  if want.startswith("id:"):
-      resource = re.search(r'resource-id="([^"]*)"', n)
-      label = resource[1] if resource else "".lower()
+    label = " ".join(x for x in re.findall(r'(?:text|content-desc)="([^"]*)"', n) if x).strip().lower()
+    if label.startswith("take a photo "):
+        label = "take a photo"
     m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
     if m and label in ("open a file", "try a sample", "take a photo"):
         found[label] = tuple(map(int, m.groups()))
@@ -107,7 +106,7 @@ PY
 # A Home button by label, or, when the WebView's accessibility tree is empty (seen on Android 15 after
 # several page loads), at the place home_fits measured for it on this run.
 tap_home() {  # tap_home <label in lower case>
-  tap_retry "^$1$" && return 0
+  tap_retry "^$1( |$)" && return 0
   local pos
   pos=$(grep -E "$(printf '^%s	' "$1")" $OUT/home-buttons.txt 2>/dev/null | cut -f2)
   [ -n "$pos" ] || return 1
