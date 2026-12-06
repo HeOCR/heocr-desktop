@@ -52,6 +52,9 @@ ICONS = {
     "next-page": ('<path d="M4 12h15M13 6l6 6-6 6"/>', True),
     "text-lines": ('<path d="M4 6h16M4 12h16M4 18h11"/>', False),
     "json": ('<path d="M9 4H7v6l-2 2 2 2v6h2m6-16h2v6l2 2-2 2v6h-2"/>', False),
+    "sun-low": ('<path d="M3 18h18M6 15a6 6 0 0 1 12 0M12 3v3m-7 2 2 2m10 0 2-2"/>', False),
+    "blur": ('<path d="M5 4h14v16H5zM9 9h6m-7 3h8m-7 3h6"/>', False),
+    "lightbulb": ('<path d="M9 17h6m-5 4h4M9 15a5 5 0 1 1 6 0v2H9z"/>', False),
     "retry": ('<path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4v5h-5"/>', False),
 }
 
@@ -339,38 +342,46 @@ def desktop_copy(d: dict, lang: str, key: str) -> str:
 
 
 # Problem states (8.11): engine kind -> (strings, icon, primary, secondary).
-def problem(t: dict, d: dict, lang: str, kind: str, photo: bool = False, body: str | None = None) -> str:
+def problem(t, d, lang, kind, photo=False, body=None, *, file=None, picture=None, image=False):
+    home_action = ("home", "back", t["home_btn"])
+    pick_file = ("open", "open-file", t["uf_a"])
+    pick_picture = ("gallery", "image-file", t["nt_s"])
+    retake = ("photo", "camera", t["retake_one"]) if photo else pick_picture
     if kind == "needs_converter":
-        n, icon, primary = 2, "word-doc", ("open", "open-file", t["p2_a"])
-        secondary = (t["home_btn"], "home", None)
+        title, text, icon = t["p2_t"], t["p2_b"], "word-doc"
+        hint, primary, secondary = t["p2_h"], pick_file, home_action
     elif kind == "empty":
-        n, icon = 3, "camera" if photo else "text-file"
-        primary = ("photo", "camera", t["p3_a"]) if photo else ("open", "open-file", t["p1_a"])
-        secondary = (t["open"], "open", "open-file") if photo else (t["home_btn"], "home", None)
-    else:  # unreadable, an incomplete copy, or an error while reading
-        n, icon, primary = 1, "warning", ("open", "open-file", t["p1_a"])
-        secondary = (t["home_btn"], "home", None)
-    title = t[f"p{n}_t"]
-    text = t[f"p{n}_b"] if photo or n != 3 else escape(d["empty"])
-    if kind == "unsupported":
-        title = desktop_copy(d, lang, "unsupported_title")
-        text = desktop_copy(d, lang, "unsupported")
-    elif kind in ("unreadable", "error"):
-        text = desktop_copy(d, lang, kind)
-    if body is not None:
-        text = body
-    hint = t[f"p{n}_h"] if photo or n != 3 else ""
-    sec = f'<a class="btn secondary block" href="heocr:{secondary[1]}" role="button">{ico(secondary[2]) if secondary[2] else ""}{secondary[0]}</a>'
+        title, icon = t["nt_t"], "camera" if image or photo else "text-file"
+        text = t["nt_b"] if image or photo else desktop_copy(d, lang, "empty")
+        hint = t["nt_h"] if image or photo else ""
+        primary = ("photo", "camera", t["nt_a"]) if image or photo else pick_file
+        secondary = pick_picture if image or photo else home_action
+    elif kind in ("dark", "blurred"):
+        if kind == "dark":
+            title, text, hint, icon = t["dk_t"], t["dk_body"], t["dk_tip"], "sun-low"
+        else:
+            title, text, hint, icon = t["bl_t"], t["bl_body"], t["bl_hint"], "blur"
+        primary, secondary = retake, ("read-anyway", "text-file", t["dk_s"])
+    else:
+        title, text, icon = t["uf_t"], (body if body else t["uf_b"]), "warning"
+        hint, primary, secondary = t["uf_h"], pick_file, home_action
+
+    def button(entry, secondary=False):
+        action, name, label = entry
+        css = "btn secondary block" if secondary else "btn block"
+        return f'<a class="{css}" href="heocr:{action}" role="button">{ico(name)}{label}</a>'
+
+    shot = (f'<img class="problem-photo" src="{picture}" alt="{t["photo_hint"]}">' if picture
+            else f'<div class="mark">{ico(icon)}</div>')
+    card = file_card(*file) if file and kind in ("unreadable", "unsupported", "error", "needs_converter") else ""
+    tip = (f'<aside class="photo-tip">{ico("lightbulb")}<div><strong>{t["dk_tip_t"]}</strong><p>{hint}</p></div></aside>'
+           if hint and kind in ("dark", "blurred") else f'<p class="hint">{hint}</p>' if hint else "")
     return html(lang, appbar_home(t) + f'''
-<main class="screen">
-<div class="problem">
-<div class="mark">{ico(icon)}</div>
-<h2 role="alert">{title}</h2>
-<p>{text}</p>
-{f'<p class="hint">{hint}</p>' if hint else ""}
-<div class="stack"><a class="btn block" href="heocr:{primary[0]}" role="button">{ico(primary[1])}{primary[2]}</a>{sec}</div>
-</div>
+<main class="screen problem">
+{shot}<h2 role="alert">{title}</h2><p>{text}</p>{card}{tip}
+<div class="stack">{button(primary)}{button(secondary, secondary=True)}</div>
 </main>''')
+
 
 
 MODEL_DOIS = ("10.5281/zenodo.24372349", "10.5281/zenodo.24372352")

@@ -11,7 +11,7 @@ from heocr_mobile import preferences, result_image, screens, unsure, view
 ACTIONS = {"photo", "gallery", "open", "sample", "cancel", "home", "back", "about", "save-docx", "save-txt", "copy",
            "diagnostics", "licences", "more", "dismiss", "next", "share", "share-text", "share-txt", "share-docx", "share-json", "unsure", "side", "open-saved", "retry",
            "settings", "set-kind", "set-reading-language", "app-language", "saved-readings", "view-saved",
-           "delete-saved", "clear-saved", "confirm-clear-saved"}
+           "delete-saved", "clear-saved", "confirm-clear-saved", "read-anyway"}
 
 
 def links(page: str) -> set[str]:
@@ -95,21 +95,55 @@ def test_reading_counts_pages_from_the_start_side():
 def test_problem_states_offer_one_next_step():
     t, d = screens.strings("en"), i18n.STRINGS["en"]
     photo = screens.problem(t, d, "en", "empty", photo=True)
-    assert t["p3_a"] in photo and {"photo", "open"} <= links(photo)
+    assert t["nt_a"] in photo and {"photo", "gallery"} <= links(photo)
     converter = screens.problem(t, d, "en", "needs_converter")
     assert t["p2_t"] in converter and "open" in links(converter)
     file_empty = screens.problem(t, d, "en", "empty")
-    assert d["empty"] in file_empty and t["p3_h"] not in file_empty
+    assert d["empty"] in file_empty and t["nt_h"] not in file_empty
 
 
-def test_android_errors_use_the_shared_hebrew_copy():
+def test_android_file_errors_use_the_approved_copy_and_escape_the_file():
     t, d = screens.strings("he"), i18n.STRINGS["he"]
-    unsupported = screens.problem(t, d, "he", "unsupported")
-    damaged = screens.problem(t, d, "he", "unreadable")
-    assert f'<h2 role="alert">{d["unsupported_title"]}</h2>' in unsupported
-    assert f'<p>{d["unsupported"]}</p>' in unsupported and "open" in links(unsupported)
-    assert f'<p>{d["unreadable"]}</p>' in damaged
-    assert d["unsupported_title"] not in damaged
+    for kind in ("unsupported", "unreadable", "error"):
+        page = screens.problem(t, d, "he", kind, file=("<צילום>.pages", 24_000))
+        assert f'<h2 role="alert">{t["uf_t"]}</h2>' in page
+        assert f'<p>{t["uf_b"]}</p>' in page and "open" in links(page)
+        assert "&lt;צילום&gt;.pages" in page and "23 KB" in page
+
+
+def test_photo_warning_uses_original_source_actions_and_can_be_bypassed():
+    t, d = screens.strings("en"), i18n.STRINGS["en"]
+    for kind, title in (("dark", "dk_t"), ("blurred", "bl_t")):
+        page = screens.problem(t, d, "en", kind, photo=True, picture="data:image/jpeg;base64,AAA")
+        assert t[title] in page and t["dk_s"] in page and 'class="problem-photo"' in page
+        assert {"photo", "read-anyway"} <= links(page)
+        imported = screens.problem(t, d, "en", kind)
+        assert {"gallery", "read-anyway"} <= links(imported) and "photo" not in links(imported)
+
+
+def test_quality_gate_distinguishes_invented_dark_blurred_and_sharp_scans(tmp_path):
+    from pathlib import Path
+    from PIL import Image, ImageEnhance, ImageFilter
+    from heocr_mobile import photo_quality
+
+    fixture = Path(__file__).parent / "fixtures" / "garden-scan.png"
+    assert photo_quality.assess(fixture) is None
+    with Image.open(fixture) as image:
+        for kind, changed in (
+            ("dark", ImageEnhance.Brightness(image).enhance(.22)),
+            ("blurred", image.filter(ImageFilter.GaussianBlur(9))),
+        ):
+            path = tmp_path / f"{kind}.png"
+            with changed:
+                changed.save(path)
+            warning = photo_quality.assess(path)
+            assert warning is not None and warning.kind == kind
+            assert warning.thumbnail.startswith("data:image/jpeg;base64,")
+        blank = tmp_path / "blank.png"
+        with Image.new("L", image.size, 255) as white:
+            white.save(blank)
+    assert photo_quality.assess(blank) is None
+    assert photo_quality.assess(fixture.with_name("garden.pdf")) is None
 
 
 def test_about_carries_this_builds_versions_and_the_model_dois():

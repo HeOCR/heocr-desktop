@@ -27,7 +27,7 @@ import toga
 from toga.style import Pack
 
 from heocr_desktop import diagnostics, engine, exports, i18n, models
-from heocr_mobile import __version__, back, device, preferences, result_image, screens, unsure, view
+from heocr_mobile import __version__, back, device, photo_quality, preferences, result_image, screens, unsure, view
 
 # heocr:<action> -> the HeOCR method that runs it (design/android/SPEC.md, section 9).
 ACTIONS = {
@@ -42,6 +42,7 @@ ACTIONS = {
     "settings": "show_settings", "set-kind": "set_kind", "set-reading-language": "set_reading_language",
     "app-language": "open_app_language", "saved-readings": "show_saved_readings", "view-saved": "view_saved_reading",
     "delete-saved": "delete_saved_part", "confirm-clear-saved": "confirm_clear_saved", "clear-saved": "clear_saved",
+    "read-anyway": "read_anyway",
 }
 TOAST_SECONDS = 4
 TOAST_ACTION_SECONDS = 8  # a toast with an action (Open) stays longer (SPEC 8.10)
@@ -82,6 +83,7 @@ class HeOCR(toga.App):
         self.name = "heocr"
         self.source = None  # (path, name, photo) of the last reading, for "next" on a problem screen
         self.problem_kind = ""
+        self.problem_file = None
         self.reading = None  # a token for the reading in progress; Cancel drops it
         self.refresh_reading = None
         self.last = None  # (engine result, input bytes, declared bytes) of the last reading, for diagnostics
@@ -420,11 +422,18 @@ class HeOCR(toga.App):
         self.side_position = position
         self.show(markup, "side")
 
-    def problem(self, kind: str, body: str | None = None):
+    def problem(self, kind: str, body: str | None = None, *, picture=None, image=False):
         self.reading = None
         self.problem_kind = kind
         photo = bool(self.source and self.source[2])
-        self.show(screens.problem(self.t, self.d, self.lang, kind, photo=photo, body=body), "problem")
+        self.show(screens.problem(self.t, self.d, self.lang, kind, photo=photo, body=body,
+                                  file=self.problem_file, picture=picture, image=image), "problem")
+
+    @guarded
+    async def read_anyway(self):
+        if self.screen == "problem" and self.problem_kind in ("dark", "blurred") and self.source:
+            path, name, photo = self.source
+            await self.read(path, name, photo=photo, check_quality=False)
 
     def next_step(self):
         """The primary button of a problem screen: take the photo again, or choose another file."""
@@ -488,9 +497,12 @@ class HeOCR(toga.App):
     async def read_uri(self, uri, shared: bool = False):
         if self.reading is not None:
             return
+        self.problem_file = None
         try:
             name = device.display_name(uri)
+            self.problem_file = (name, None)
             declared = device.declared_size(uri)
+            self.problem_file = (name, declared)
             path, copied = device.copy_to(uri, Path(self.paths.cache) / "incoming")
         except Exception as exc:  # noqa: BLE001 - shown to the user; details stay on the phone
             self.last_error = f"incoming:{type(exc).__name__}"
@@ -523,7 +535,7 @@ class HeOCR(toga.App):
         return self.read(path, name, photo=photo)
 
     async def read(self, path: Path, name: str, copied: int | None = None, declared: int | None = None,
-                   shared: bool = False, photo: bool = False):
+                   shared: bool = False, photo: bool = False, *, check_quality=True):
         if self.reading is not None:
             return
         token = self.reading = object()
@@ -533,6 +545,14 @@ class HeOCR(toga.App):
         self.last_error = None
         loop = asyncio.get_running_loop()
         size = copied if copied is not None else path.stat().st_size
+        self.problem_file = (name, size)
+        if check_quality and path != device.RESOURCES / "sample" / "sample.png":
+            warning = await asyncio.to_thread(photo_quality.assess, path)
+            if self.reading is not token:
+                return
+            if warning:
+                self.problem(warning.kind, picture=warning.thumbnail, image=True)
+                return
         started = time.monotonic()
         current = engine.Progress()
 
@@ -595,18 +615,21 @@ class HeOCR(toga.App):
                 self.refresh_reading = None
         if self.reading is not token:
             return  # cancelled: the user is already elsewhere
-        self.reading = None
         self.last = (result, size, declared)
         # One line in the device log per reading (the file's name, never its text), for CI and bug reports.
         used_models = sorted({str(m) for m in view.ocr_models(result.doc)}) if result.doc is not None else []
         print(f"HeOCR read {name}: {result.kind} routes={result.routes} models={used_models} seconds={result.seconds:.1f}", flush=True)
-        if result.kind != "ok":
-            self.problem(result.kind)
-            return
-        if path != device.RESOURCES / "sample" / "sample.png":
-            from heocr.api import IMAGE_FORMATS
+        from heocr.api import IMAGE_FORMATS
 
-            image_path = path if result.format in IMAGE_FORMATS else None
+        image = result.format in IMAGE_FORMATS
+        if result.kind != "ok":
+            picture = await asyncio.to_thread(photo_quality.preview, path) if image and result.kind == "empty" else None
+            if self.reading is token:
+                self.problem(result.kind, picture=picture, image=image)
+            return
+        self.reading = None
+        if path != device.RESOURCES / "sample" / "sample.png":
+            image_path = path if image else None
             try:
                 text = result.doc.text
                 title = text.strip().splitlines()[0][:120] if photo else name
