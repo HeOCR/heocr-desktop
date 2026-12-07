@@ -13,8 +13,21 @@ OUT="dist/ui-smoke${AVD_SUFFIX:-}"
 FIXTURES="${FIXTURES:-tests/fixtures}"
 camera_args=()
 if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
-  frame="$(cd "$FIXTURES" && pwd -P)/garden-scan.png"
-  [ -f "$frame" ] || { echo "Missing invented camera frame: $frame"; exit 1; }
+  frame="$(cd "$OUT" && pwd -P)/camera-scene.png"
+  # The image-backed camera crops the scene to fit the portrait finder. Leave a dark
+  # margin around the invented sheet, including inside that camera crop.
+  python3 - "$FIXTURES/garden-scan.png" "$frame" <<'PY'
+import sys
+from PIL import Image, ImageOps
+
+with Image.open(sys.argv[1]) as fixture:
+    page = fixture.convert("RGB")
+    page.thumbnail((451, 700))
+    page = ImageOps.expand(page, border=14, fill="white")
+    scene = Image.new("RGB", (1080, 1440), (33, 37, 41))
+    scene.paste(page, (69, (scene.height - page.height) // 2))
+    scene.save(sys.argv[2])
+PY
   camera_args=(-camera-back "imagefile:$frame" -camera-front "imagefile:$frame")
 fi
 # One emulator at a time: the previous step's emulator may still be shutting down, and adb would then
@@ -244,7 +257,7 @@ if [ -f "$FIXTURES/itext-style.pdf" ]; then
   case "$LINE" in *": ok "*"'text_layer': 2"*) ;; *) fail "the picked file did not read as ok from its text layer";; esac
   "$ADB" exec-out screencap -p > $OUT/6-picked.png
 fi
-# Use the emulator's image-backed camera, so the real capture activity returns invented text.
+# Use the emulator's image-backed camera for the private scanner and the system fallback.
 if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
   "$ADB" shell input keyevent 4
   sleep 2
@@ -252,7 +265,40 @@ if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
   tap_home "photograph a page" || fail "no Photograph a page button"
   sleep 3
   tap_text '^while using the app$|^only this time$|^allow$' || true
-  sleep 4
+  logged 'HeOCRCamera.*saved page 1 (auto)' || fail "a steady page did not trigger auto-capture"
+  sleep 3
+  [ "$("$ADB" logcat -d -s HeOCRCamera:I | grep -c ' (auto)')" -eq 1 ] || fail "a steady page was captured more than once"
+  "$ADB" exec-out screencap -p > "$OUT/6a-scan-found.png"
+  tap_retry 'review pages \(1\)' || fail "the scanner did not open the page pile"
+  "$ADB" exec-out screencap -p > "$OUT/6a-scan-review.png"
+  tap_retry '^add a page$' || fail "the scanner did not return to capture"
+  tap_retry 'take the photo now' || fail "the scanner shutter was not found"
+  logged 'HeOCRCamera.*saved page 2 (manual)' || fail "the second page was not captured"
+  tap_retry 'review pages \(2\)' || fail "the scanner did not review the second page"
+  tap_retry '^done, read 2 pages$' || fail "the scanner could not send two pages to OCR"
+  for _ in $(seq 1 30); do
+    sleep 5
+    alive || fail "the app stopped after the scanner capture"
+    if "$ADB" logcat -d -s python.stdout:I | grep -Fq "HeOCR read camera-pages.tiff: ok routes={'ocr': 2}"; then break; fi
+  done
+  LINE=$("$ADB" logcat -d -s python.stdout:I | grep -F "HeOCR read camera-pages.tiff: ok routes={'ocr': 2}" | tail -1 || true)
+  echo "$LINE"
+  case "$LINE" in
+    *"heocr_modern_measured"*) ;;
+    *) fail "the scanner did not read both pages with HeOCR's modern model" ;;
+  esac
+  "$ADB" exec-out screencap -p > "$OUT/6a-scan-result.png"
+  "$ADB" logcat -d >> "$OUT/logcat.txt"
+  "$ADB" shell input keyevent 4
+  sleep 2
+  tap_home "photograph a page" || fail "no Photograph a page button after the scanner"
+  tap_retry '^use system camera$' || fail "the system camera fallback was not found"
+  sleep 2
+  # The virtual scene may have triggered auto-capture before the switch.
+  if seen 'Discard the pages from this session'; then
+    tap_text '^use system camera$' || fail "the camera switch confirmation was not found"
+    sleep 2
+  fi
   "$ADB" exec-out screencap -p > "$OUT/6a-camera.png"
   # The shutter may expose its resource ID or an accessible label, depending on the camera app.
   tap_text 'take photo|take picture|shutter|capture photo' ||

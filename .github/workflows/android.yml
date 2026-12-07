@@ -225,6 +225,11 @@ jobs:
         run: |
           briefcase build android -a heocr_mobile -u -r --no-input
           apk=$(ls build/heocr_mobile/android/gradle/app/build/outputs/apk/debug/*.apk | head -1)
+          permissions=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest permissions "$apk")
+          if grep -qE 'android.permission.(INTERNET|ACCESS_NETWORK_STATE)' <<< "$permissions"; then
+            echo "network permission in the packaged APK"
+            exit 1
+          fi
           mkdir -p dist && cp "$apk" dist/HeOCR-android-arm64-debug.apk
           ls -l dist/HeOCR-android-arm64-debug.apk
           sha256sum dist/HeOCR-android-arm64-debug.apk

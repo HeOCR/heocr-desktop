@@ -16,6 +16,8 @@
 
     python scripts/android_patch_activity.py
 
+Register the app's private CameraX activity in the generated manifest.
+
 Safe to run twice: it changes nothing once the override is there.
 """
 
@@ -29,6 +31,13 @@ ACTIVITY = ROOT / "build" / "heocr_mobile" / "android" / "gradle" / "app" / "src
 MANIFEST = ACTIVITY.parents[4] / "AndroidManifest.xml"
 TEMPLATE_PROVIDER = 'android:authorities="io.github.heocr.heocr-mobile.fileprovider"'
 PACKAGE_PROVIDER = 'android:authorities="${applicationId}.fileprovider"'
+CAMERA_NAME = "io.github.heocr.camera.ScanActivity"
+CAMERA = f'''        <activity
+            android:name="{CAMERA_NAME}"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.AppCompat.NoActionBar" />
+'''
 MARK = "// HeOCR: keep the newest intent"
 BACK_MARK = "// HeOCR: System Back goes to Python first"
 OVERRIDE = f"""
@@ -56,12 +65,19 @@ OVERRIDE = f"""
 
 
 def main() -> None:
-    manifest = MANIFEST.read_text("utf-8")
+    original_manifest = MANIFEST.read_text("utf-8")
+    manifest = original_manifest
     if manifest.count(TEMPLATE_PROVIDER) == 1 and PACKAGE_PROVIDER not in manifest:
-        MANIFEST.write_text(manifest.replace(TEMPLATE_PROVIDER, PACKAGE_PROVIDER), "utf-8")
-        print("patched:", MANIFEST.relative_to(ROOT))
+        manifest = manifest.replace(TEMPLATE_PROVIDER, PACKAGE_PROVIDER)
     elif manifest.count(PACKAGE_PROVIDER) != 1:
         sys.exit("Review the template's FileProvider authority before patching")
+    if CAMERA_NAME not in manifest:
+        if manifest.count("    </application>") != 1:
+            sys.exit("Review the template's application element before adding the camera")
+        manifest = manifest.replace("    </application>", CAMERA + "    </application>")
+    if manifest != original_manifest:
+        MANIFEST.write_text(manifest, "utf-8")
+        print("patched:", MANIFEST.relative_to(ROOT))
     source = ACTIVITY.read_text("utf-8")
     if MARK in source:
         print("already patched:", ACTIVITY.relative_to(ROOT))
