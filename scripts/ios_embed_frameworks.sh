@@ -1,0 +1,16 @@
+#!/bin/sh
+# Invoked by the Briefcase Xcode target after assembling its Python packages.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+target="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
+mkdir -p "$target"
+for framework in Tesseract pdfium; do
+    source="$root/build/ios-frameworks/$PLATFORM_NAME/$framework.framework"
+    destination="$target/$framework.framework"
+    test -f "$source/$framework"
+    ditto "$source" "$destination"
+    if [ "${CODE_SIGNING_ALLOWED:-NO}" = YES ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
+        codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none "$destination"
+    fi
+done

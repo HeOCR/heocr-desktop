@@ -123,3 +123,19 @@ The Android build bundles these components:
 | Toga (toga-core, toga-android) | 0.5.7 | BSD-3-Clause | The native shell |
 | cpu_features (ndk_compat) | 0.11.0 | Apache-2.0 | Static, inside the Android Tesseract (its CPU detection) |
 
+
+## iOS app
+
+The iPhone build uses the Tesseract-only HeOCR 0.4.5 wheel and the same pinned
+traineddata as Android. It includes the typefaces listed above. It links
+Tesseract in-process and bundles the following iOS components.
+
+| Component | Version | Licence | Origin |
+|---|---|---|---|
+| Tesseract and Leptonica | 5.5.3 and 1.87.0 | Apache-2.0 and BSD-style | Compiled from the pinned source archives by `scripts/build_ios_tesseract.py`, with image codecs, archives and curl disabled. Both notices ship in the app. |
+| pypdfium2 and PDFium | 5.15.2 and 159.0.8152.0 | Apache-2.0 OR BSD-3-Clause for pypdfium2; BSD-3-Clause and bundled notices for PDFium | Released Python bindings and the hash-pinned device and simulator frameworks from [PDFium binaries](https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8152). The framework archive’s third-party licences ship in the app. |
+| CPython | 3.13 | PSF-2.0 | Briefcase's BeeWare iOS support package, including its dependency notices. |
+| Toga and Rubicon-ObjC | 0.5.7 | BSD-3-Clause | The native shell and Objective-C bridge. |
+| Pillow | 13.0.0 | HPND/MIT-CMU | Platform wheels from PyPI, with included image library notices. |
+| NumPy | 2.5.2.post1 | BSD-3-Clause | Hash-pinned BeeWare device and simulator wheels, including their bundled library notices. |
+| FontTools | 4.69.1 | MIT | Toga’s font metadata support. |
