@@ -227,7 +227,7 @@ def main(dirs: list[str]) -> None:
     info = [json.loads((b / "BUILD_INFO.json").read_text("utf-8")) for b in builds]
     (resources / "BUILD_INFO.json").write_text(json.dumps({"tesseract_builds": info, "tessdata": PINS["tessdata"]}, indent=2) + "\n", "utf-8")
     if with_models:
-        heocr_models(resources, include_line_readers=not android, mobile=android)
+        heocr_models(resources, include_line_readers=not android)
     shutil.copy2(ROOT / "THIRD_PARTY_LICENSES.md", resources / "THIRD_PARTY_LICENSES.md")
     if android:
         android_pdf_font(resources)
