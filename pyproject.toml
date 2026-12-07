@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "heocr-desktop"
-version = "0.4.6"
+version = "0.4.7"
 description = "HeOCR desktop app: drop in a PDF, Word file or image and get its Hebrew text out. Fully offline."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -18,7 +18,7 @@ dependencies = []
 [project.optional-dependencies]
 test = ["pytest>=8"]
 # The desktop app from a checkout (python -m heocr_desktop) and its unit tests.
-desktop = ["heocr==0.4.6", "numpy==2.5.5", "onnxruntime==1.23.2", "pywebview==6.2.1"]
+desktop = ["heocr==0.4.7", "numpy==2.5.5", "onnxruntime==1.23.2", "pywebview==6.2.1"]
 
 [project.urls]
 Homepage = "https://heocr.github.io"
@@ -40,7 +40,7 @@ testpaths = ["tests"]
 [tool.briefcase]
 project_name = "HeOCR"
 bundle = "io.github.heocr"
-version = "0.4.6"
+version = "0.4.7"
 url = "https://heocr.github.io"
 license = "Apache-2.0"
 author = "HeOCR maintainers"
@@ -54,7 +54,7 @@ Markdown or JSON. It runs entirely on your computer: no network, no telemetry.""
 sources = ["src/heocr_desktop"]
 icon = "icons/heocr"
 requires = [
-  "heocr==0.4.6",
+  "heocr==0.4.7",
   # heocr reads photos with these. 1.23.2 is the last onnxruntime with wheels for Intel Macs and for macOS 13.
   "numpy==2.5.5",
   "onnxruntime==1.23.2",

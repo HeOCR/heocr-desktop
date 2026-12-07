@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.7
+
+Built on heocr 0.4.7.
+
+- Native Word reading keeps footnote links in table cells and records explicit text direction.
+- Records distinguish blank answers from unread ink in tables recovered below a PDF’s OCR layer. See the [release notes](docs/release-notes/0.4.7.md).
+
 ## 0.4.6
 
 Built on heocr 0.4.6.
