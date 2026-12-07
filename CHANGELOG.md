@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.6
+
+Built on heocr 0.4.6.
+
+- Automatic OCR can use the line reader for the selected model. The record identifies the requested and effective OCR models when they differ.
+- OCR keeps signs before numbers in logical order and preserves a sign already seen when a later read omits it.
+- Searchable PDFs can include text read from embedded images. Unread areas are reported with their locations.
+- Faint rulings and ruled tables under an OCR text layer can be recovered. See the [release notes](docs/release-notes/0.4.6.md).
+
 ## 0.4.5
 
 Built on heocr 0.4.5.

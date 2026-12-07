@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "heocr-desktop"
-version = "0.4.5"
+version = "0.4.6"
 description = "HeOCR desktop app: drop in a PDF, Word file or image and get its Hebrew text out. Fully offline."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -18,7 +18,7 @@ dependencies = []
 [project.optional-dependencies]
 test = ["pytest>=8"]
 # The desktop app from a checkout (python -m heocr_desktop) and its unit tests.
-desktop = ["heocr==0.4.5", "numpy==2.5.5", "onnxruntime==1.23.2", "pywebview==6.2.1"]
+desktop = ["heocr==0.4.6", "numpy==2.5.5", "onnxruntime==1.23.2", "pywebview==6.2.1"]
 
 [project.urls]
 Homepage = "https://heocr.github.io"
@@ -40,7 +40,7 @@ testpaths = ["tests"]
 [tool.briefcase]
 project_name = "HeOCR"
 bundle = "io.github.heocr"
-version = "0.4.5"
+version = "0.4.6"
 url = "https://heocr.github.io"
 license = "Apache-2.0"
 author = "HeOCR maintainers"
@@ -54,7 +54,7 @@ Markdown or JSON. It runs entirely on your computer: no network, no telemetry.""
 sources = ["src/heocr_desktop"]
 icon = "icons/heocr"
 requires = [
-  "heocr==0.4.5",
+  "heocr==0.4.6",
   # heocr reads photos with these. 1.23.2 is the last onnxruntime with wheels for Intel Macs and for macOS 13.
   "numpy==2.5.5",
   "onnxruntime==1.23.2",
@@ -111,7 +111,7 @@ requires = []
 
 # ---------------------------------------------------------------------------------------------
 # Briefcase: the Android app (docs/mobile-design.md). M0: built and tested in CI only.
-# Same engine, renderer and strings as the desktop app (src/heocr_desktop), same heocr and pins.
+# Shares the renderer and strings with the desktop app (src/heocr_desktop).
 # ---------------------------------------------------------------------------------------------
 [tool.briefcase.app.heocr_mobile]
 formal_name = "HeOCR"
@@ -122,7 +122,7 @@ phone itself. It has no internet permission: nothing you read ever leaves the ph
 sources = ["src/heocr_mobile", "src/heocr_desktop"]
 icon = "icons/heocr"
 requires = [
-  # Staged by prepare_android_heocr.py from the same hash-pinned 0.4.5 release as the desktop.
+  # Staged by prepare_android_heocr.py from the hash-pinned mobile engine release.
   "./build/android-wheels/heocr-0.4.5-py3-none-any.whl",
   "./build/android-wheels/numpy-2.5.5-cp313-cp313-android_24_arm64_v8a.whl",
   "pypdfium2==5.15.2",
@@ -222,6 +222,7 @@ android {
 # The same mobile reader and UI, with iOS-specific framework and wheel packaging.
 [tool.briefcase.app.mobile]
 formal_name = "HeOCR"
+version = "0.4.5"
 description = "Hebrew text out of photos and documents, fully offline"
 supported = false
 

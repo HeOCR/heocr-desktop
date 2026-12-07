@@ -11,12 +11,12 @@ from assemble_resources import PINS, ROOT, heocr_wheel, sha256
 
 
 def stage(output=ROOT / "build" / "android-wheels") -> None:
-    source = heocr_wheel()
+    source = heocr_wheel(mobile=True)
     destination = output / source.name
     destination.parent.mkdir(parents=True, exist_ok=True)
     pin = PINS["heocr_models"]["files"]["modern"]
     model_path = f"heocr/models_data/{pin['heocr_name']}.traineddata"
-    dist_info = f"heocr-{PINS['heocr_wheel']['version']}.dist-info"
+    dist_info = f"heocr-{PINS['heocr_mobile_wheel']['version']}.dist-info"
     metadata_path = f"{dist_info}/METADATA"
     record_path = f"{dist_info}/RECORD"
 

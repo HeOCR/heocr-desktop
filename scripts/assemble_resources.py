@@ -63,16 +63,18 @@ def model(name: str, pin: dict) -> Path:
     return cached
 
 
-def heocr_wheel() -> Path:
+def heocr_wheel(*, mobile: bool = False) -> Path:
     """Resolve the hash-pinned release wheel or the source-pinned rehearsal build."""
     import re
 
-    pin = PINS["heocr_wheel"]
-    project = (ROOT / "pyproject.toml").read_text("utf-8").split("[tool.briefcase.app.heocr_mobile]")[0]
-    required = set(re.findall(r'"heocr==([^"]+)"', project))
-    if required != {pin["version"]}:
-        sys.exit(f"pyproject.toml requires heocr {sorted(required)}; pins.json heocr_wheel is {pin['version']}")
+    key = "heocr_mobile_wheel" if mobile else "heocr_wheel"
+    pin = PINS[key]
     name = f"heocr-{pin['version']}-py3-none-any.whl"
+    if not mobile:
+        project = (ROOT / "pyproject.toml").read_text("utf-8").split("[tool.briefcase.app.heocr_mobile]")[0]
+        required = set(re.findall(r'"heocr==([^"]+)"', project))
+        if required != {pin["version"]}:
+            sys.exit(f"pyproject.toml requires heocr {sorted(required)}; pins.json {key} is {pin['version']}")
     wheel = ROOT / "build" / "wheels" / name if "commit" in pin else model(name, pin)
     if not wheel.is_file():
         sys.exit(f"{wheel} is missing: run scripts/prebuild_wheels.py first")
@@ -94,10 +96,10 @@ def heocr_model_table(wheel: Path) -> dict:
     return {**module.MODELS, **module.other_files()}
 
 
-def check_heocr_pins(wheel: Path) -> dict:
+def check_heocr_pins(wheel: Path, files: dict) -> dict:
     """The app's model pins must be heocr's own: heocr checks each file's sha256 when it loads it."""
     MODELS = heocr_model_table(wheel)
-    for key, pin in PINS["heocr_models"]["files"].items():
+    for key, pin in files.items():
         released = MODELS.get(pin["heocr_name"])
         if released is None or released.sha256 != pin["sha256"] or released.hf_revision != pin["revision"]:
             sys.exit(f"pins.json heocr_models.{key} differs from heocr's {pin['heocr_name']}")
@@ -135,23 +137,28 @@ def line_readers(folder: Path, licences: Path, wheel: Path, table: dict) -> None
             print(f"Line reader {name}: {released.size} bytes, SHA-256 verified")
 
 
-def heocr_models(resources: Path, *, include_line_readers: bool = True) -> None:
+def heocr_models(resources: Path, *, include_line_readers: bool = True, mobile: bool = False) -> None:
     """The four HeOCR models with their NOTICE and LICENSE, into ``resources/models`` and ``licenses``.
 
     Each file is saved under heocr's model name, so heocr finds it when the app sets ``HEOCR_MODELS``
     to that folder (``heocr_desktop.models``). A model heocr's own wheel holds (``bundled``) is not copied
     a second time: heocr looks in its package after that folder."""
-    wheel = heocr_wheel()
-    table = check_heocr_pins(wheel)
+    wheel = heocr_wheel(mobile=mobile)
+    model_pins = PINS["heocr_models"]
+    if not mobile:
+        refs = PINS["desktop_heocr_model_refs"]
+        files = {key: {**pin, **refs[key]} for key, pin in model_pins["files"].items()}
+        model_pins = {**model_pins, "files": files}
+    table = check_heocr_pins(wheel, model_pins["files"])
     folder = resources / "models"
     folder.mkdir()
-    for key, pin in PINS["heocr_models"]["files"].items():
+    for key, pin in model_pins["files"].items():
         if not table[pin["heocr_name"]].bundled:
             shutil.copy2(model(pin["file"], pin), folder / f"{pin['heocr_name']}.traineddata")
         for part in ("notice", "license"):
             text = model(f"{key}-{part.upper()}", pin[part])
             shutil.copy2(text, resources / "licenses" / f"heocr-model-{key}-{part.upper()}.txt")
-    (folder / "models.json").write_text(json.dumps(PINS["heocr_models"], indent=2) + "\n", "utf-8")
+    (folder / "models.json").write_text(json.dumps(model_pins, indent=2) + "\n", "utf-8")
     if include_line_readers:
         line_readers(folder, resources / "licenses", wheel, table)
 
@@ -220,7 +227,7 @@ def main(dirs: list[str]) -> None:
     info = [json.loads((b / "BUILD_INFO.json").read_text("utf-8")) for b in builds]
     (resources / "BUILD_INFO.json").write_text(json.dumps({"tesseract_builds": info, "tessdata": PINS["tessdata"]}, indent=2) + "\n", "utf-8")
     if with_models:
-        heocr_models(resources, include_line_readers=not android)
+        heocr_models(resources, include_line_readers=not android, mobile=android)
     shutil.copy2(ROOT / "THIRD_PARTY_LICENSES.md", resources / "THIRD_PARTY_LICENSES.md")
     if android:
         android_pdf_font(resources)
