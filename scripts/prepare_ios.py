@@ -121,7 +121,7 @@ def stage_resources(resources, *, bundled_models):
     shutil.copyfile(source, configs / "tsv")
     if bundled_models:
         # The smoke only needs the pinned modern model from the official wheel.
-        with ZipFile(heocr_wheel()) as wheel:
+        with ZipFile(heocr_wheel(mobile=True)) as wheel:
             for part in ("notice", "license"):
                 name = f"{part.upper()}.heocr_modern_measured"
                 (licenses / f"heocr-model-modern-{part.upper()}.txt").write_bytes(
@@ -139,7 +139,7 @@ def stage_resources(resources, *, bundled_models):
                 source = cached_model(f"{mode}-{part.upper()}", pin[part], MOBILE_RESOURCES / "licenses" / entry)
                 shutil.copyfile(source, licenses / entry)
     else:
-        heocr_models(resources, include_line_readers=False)
+        heocr_models(resources, include_line_readers=False, mobile=True)
 
     shutil.copytree(FRAMEWORKS / "licenses", licenses, dirs_exist_ok=True)
     for font in (ROOT / "third_party/fonts").glob("OFL-*.txt"):
