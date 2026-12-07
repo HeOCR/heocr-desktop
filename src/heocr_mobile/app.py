@@ -21,13 +21,14 @@ from functools import partial
 from dataclasses import replace
 from html import escape
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs
 
 import toga
 from toga.style import Pack
 
 from heocr_desktop import diagnostics, engine, exports, i18n, models
-from heocr_mobile import __version__, back, device, photo_quality, preferences, result_image, screens, unsure, view
+from heocr_mobile import __version__, back, camera, device, photo_quality, preferences, result_image, screens, unsure, view
 
 # heocr:<action> -> the HeOCR method that runs it (design/android/SPEC.md, section 9).
 ACTIONS = {
@@ -68,6 +69,7 @@ def guarded(handler):
 class HeOCR(toga.App):
     def startup(self):
         device.prepare()
+        camera.clear_abandoned_sessions(Path(self.paths.cache))
         self.private_storage = device.private_storage()
         self.choices = preferences.read_choices(self.private_storage)
         self.saved_readings = preferences.SavedReadings(self.private_storage)
@@ -86,6 +88,7 @@ class HeOCR(toga.App):
         self.problem_file = None
         self.reading = None  # a token for the reading in progress; Cancel drops it
         self.refresh_reading = None
+        self.camera_active = False
         self.last = None  # (engine result, input bytes, declared bytes) of the last reading, for diagnostics
         self.last_error = None
         self.screen = "home"
@@ -285,7 +288,7 @@ class HeOCR(toga.App):
         if self.source is not None:
             path = self.source[0]
             cache = Path(self.paths.cache)
-            if path in (cache / "photo.jpg", cache / "incoming" / "incoming"):
+            if path in (cache / "photo.jpg", cache / camera.DOCUMENT_NAME, cache / "incoming" / "incoming"):
                 path.unlink(missing_ok=True)
         self.source = None
 
@@ -479,10 +482,48 @@ class HeOCR(toga.App):
 
     @guarded
     async def take_photo(self):
-        if not self.camera.has_permission and not await self.camera.request_permission():
+        if self.camera_active or self.reading is not None:
             return
-        photo = await self.camera.take_photo()
-        if photo is None:
+        self.camera_active = True
+        try:
+            if not self.camera.has_permission and not await self.camera.request_permission():
+                await self.open_standalone_camera()
+                return
+            cache = Path(self.paths.cache)
+            cache.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(prefix=camera.SESSION_PREFIX, dir=cache) as temporary:
+                session = Path(temporary)
+                intent = camera.scan_intent(self._impl.native, session, self.t["camera"], rtl=self.lang == "he")
+                result = asyncio.get_running_loop().create_future()
+                self._impl.start_activity(intent, on_complete=lambda code, data: result.set_result((code, data)))
+                code, data = await result
+                if code == camera.RESULT_OK and data is not None:
+                    count = data.getIntExtra("count", 0)
+                    if count > 0 and self.reading is None:
+                        output = cache / camera.DOCUMENT_NAME
+                        await asyncio.to_thread(camera.write_document, session, count, output)
+                        await self.read(output, output.name, photo=True)
+                elif code == camera.RESULT_FALLBACK:
+                    await self.take_system_photo()
+        finally:
+            self.camera_active = False
+
+    async def open_standalone_camera(self):
+        text = self.t["camera"]
+        if not await self.main_window.dialog(toga.ConfirmDialog(text["system"], text["permission_help"])):
+            return
+        try:
+            self._impl.native.startActivity(camera.standalone_camera_intent())
+        except device._jclass("android.content.ActivityNotFoundException"):
+            await self.open_file(picture=True)
+
+    async def take_system_photo(self):
+        try:
+            photo = await self.camera.take_photo()
+        except device._jclass("android.content.ActivityNotFoundException"):
+            await self.open_file(picture=True)
+            return
+        if photo is None or self.reading is not None:
             return
         path = Path(self.paths.cache) / "photo.jpg"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -538,6 +579,9 @@ class HeOCR(toga.App):
                    shared: bool = False, photo: bool = False, *, check_quality=True):
         if self.reading is not None:
             return
+        camera_cache = Path(self.paths.cache) / camera.DOCUMENT_NAME
+        if self.source and self.source[0] == camera_cache and path != camera_cache:
+            camera_cache.unlink(missing_ok=True)
         token = self.reading = object()
         stop = self.stop = threading.Event()
         self.active_saved_id = None
@@ -634,6 +678,9 @@ class HeOCR(toga.App):
                 text = result.doc.text
                 title = text.strip().splitlines()[0][:120] if photo else name
                 self.active_saved_id = self.saved_readings.save(title, text, image_path)
+                if image_path == camera_cache:
+                    self.source = (self.saved_readings.folder(self.active_saved_id) / "photo", name, photo)
+                    camera_cache.unlink(missing_ok=True)
             except OSError as exc:
                 print(f"HeOCR saving local result: {type(exc).__name__}", flush=True)
         self.doc = result.doc

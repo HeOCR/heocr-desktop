@@ -109,10 +109,12 @@ ship the corresponding SIL Open Font License 1.1 texts in their resources.
 
 The Android preview packages the Python code from the same hash-pinned heocr 0.4.5 wheel. Its build omits the ONNX Runtime dependency and ONNX weights. It reads scans and photos with Tesseract and the bundled HeOCR modern Hebrew model. Its other traineddata are the pinned stock Hebrew and English files. The Settings-enabled build also bundles the pinned HeOCR old-print, literature and pointed Tesseract models (Apache-2.0 with bundled license and NOTICE files). It builds Pillow for Android with `scripts/build_pillow_android.py`.
 
-The preview also bundles these Android components:
+The Android build bundles these components:
 
 | Component | Version | Licence | Notes |
 |---|---|---|---|
+| AndroidX CameraX | 1.5.3 | Apache-2.0 | Camera2, lifecycle, view and core for private document capture. AndroidX leaves the camera and flash access to Android. |
+| AndroidX ExifInterface | 1.4.2 | Apache-2.0 | Normalizes the camera photo orientation before cropping. |
 | Chaquopy runtime | 17.2.0 | MIT | Python on Android, from Maven Central (Briefcase's Android template) |
 | CPython | 3.13 | PSF-2.0 | Chaquopy's Android interpreter and standard library |
 | NumPy | 2.5.5 | BSD-3-Clause | Built from the pinned NumPy source with its internal C BLAS/LAPACK fallback. Includes the vendored source notices from NumPy. |
