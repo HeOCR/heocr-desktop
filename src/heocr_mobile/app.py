@@ -15,6 +15,7 @@ import functools
 import threading
 import json
 import shutil
+import sys
 import time
 import traceback
 from functools import partial
@@ -28,7 +29,13 @@ import toga
 from toga.style import Pack
 
 from heocr_desktop import diagnostics, engine, exports, i18n, models
-from heocr_mobile import __version__, back, camera, device, photo_quality, preferences, result_image, screens, unsure, view
+from heocr_mobile import __version__, back, camera, photo_quality, preferences, result_image, screens, unsure, view
+
+IOS = sys.platform == "ios"
+if IOS:
+    from heocr_mobile import ios_device as device
+else:
+    from heocr_mobile import device
 
 # heocr:<action> -> the HeOCR method that runs it (design/android/SPEC.md, section 9).
 ACTIONS = {
@@ -80,6 +87,8 @@ class HeOCR(toga.App):
 
         self.lang = device.language()
         self.t = screens.strings(self.lang)  # the design's approved strings
+        if IOS:
+            self.t = device.apply_strings(self.t, self.lang)
         self.d = i18n.STRINGS[self.lang]  # the desktop's: counts, times, document labels
         self.doc = None
         self.name = "heocr"
@@ -103,20 +112,25 @@ class HeOCR(toga.App):
         self.toast_id = 0
         self.saved = None  # (address, MIME type) of the last saved file, for Open
         self.stop = None  # the threading.Event that stops the reading in progress
-        self.webview = toga.WebView(style=Pack(flex=1), on_navigation_starting=self.navigate, on_webview_load=self.loaded)
-        self.main_window = toga.MainWindow(title=self.formal_name, on_gain_focus=self.on_focus)
+        initial_page = {"content": self.home_html()} if IOS else {}
+        self.webview = toga.WebView(style=Pack(flex=1), on_navigation_starting=self.navigate,
+                                   on_webview_load=self.loaded, **initial_page)
+        window = toga.Window if IOS else toga.MainWindow
+        self.main_window = window(title=self.formal_name, on_gain_focus=self.on_focus)
         self.main_window.content = self.webview
         back.handler = self.on_back
         activity = self._impl.native
         # Before the first page: the WebView's scale and text size (SPEC 3.7).
         zoom = device.configure_webview(self.webview._impl.native, activity)
-        self.go_home_now()
+        if not IOS:
+            self.go_home_now()
         self.main_window.show()
         # The design draws its own app bar (SPEC 6.1): hide the Material one, colour the system bars.
-        bar = activity.getSupportActionBar()
-        if bar is not None:
-            bar.hide()
-        device.style_system_bars(activity)
+        if not IOS:
+            bar = activity.getSupportActionBar()
+            if bar is not None:
+                bar.hide()
+            device.style_system_bars(activity)
         print(f"HeOCR screen: night={device.night(activity)} text_zoom={zoom}", flush=True)
 
     # -- the page and its links --------------------------------------------------------------
@@ -237,7 +251,10 @@ class HeOCR(toga.App):
     # -- screens -------------------------------------------------------------------------------
 
     def go_home_now(self):
-        self.show(screens.home(self.t, self.lang, self.saved_readings.entries()[:5]), "home")
+        self.show(self.home_html(), "home")
+
+    def home_html(self):
+        return screens.home(self.t, self.lang, self.saved_readings.entries()[:5])
 
     def go_home(self):
         self.reading = None
@@ -288,7 +305,7 @@ class HeOCR(toga.App):
         if self.source is not None:
             path = self.source[0]
             cache = Path(self.paths.cache)
-            if path in (cache / "photo.jpg", cache / camera.DOCUMENT_NAME, cache / "incoming" / "incoming"):
+            if path in (cache / "photo.jpg", cache / "photo.png", cache / camera.DOCUMENT_NAME, cache / "incoming" / "incoming"):
                 path.unlink(missing_ok=True)
         self.source = None
 
@@ -459,6 +476,8 @@ class HeOCR(toga.App):
 
     def on_focus(self, window, **kwargs):
         """A document shared to HeOCR, or opened with it: at launch, or while the app was open."""
+        if IOS:
+            return
         activity = self._impl.native
         uri = device.incoming_uri(activity.getIntent())
         if uri is None:
@@ -472,6 +491,9 @@ class HeOCR(toga.App):
 
     @guarded
     async def open_file(self, *, picture=False):
+        if IOS:
+            await self.open_ios_file(picture=picture)
+            return
         intent = device.pick_picture_intent() if picture else device.open_document_intent()
         done = asyncio.get_running_loop().create_future()
         self._impl.start_activity(intent, on_complete=lambda code, data: done.set_result(data))
@@ -480,12 +502,31 @@ class HeOCR(toga.App):
         if uri is not None:
             await self.read_uri(uri)
 
+    async def open_ios_file(self, *, picture):
+        cache = Path(self.paths.cache)
+        cache.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(prefix="heocr-import-", dir=cache) as work:
+            selected = await device.pick_file(self, Path(work), picture=picture)
+            if selected is None or self.reading is not None:
+                return
+            name = selected.name
+            target = cache / "incoming" / "incoming"
+            target.parent.mkdir(exist_ok=True)
+            selected.replace(target)
+        await self.read(target, name)
+
     @guarded
     async def take_photo(self):
         if self.camera_active or self.reading is not None:
             return
         self.camera_active = True
         try:
+            if IOS:
+                if not self.camera.devices:
+                    await self.open_ios_file(picture=True)
+                elif self.camera.has_permission or await self.camera.request_permission():
+                    await self.read_system_photo(await self.camera.take_photo())
+                return
             if not self.camera.has_permission and not await self.camera.request_permission():
                 await self.open_standalone_camera()
                 return
@@ -523,12 +564,15 @@ class HeOCR(toga.App):
         except device._jclass("android.content.ActivityNotFoundException"):
             await self.open_file(picture=True)
             return
+        await self.read_system_photo(photo)
+
+    async def read_system_photo(self, photo):
         if photo is None or self.reading is not None:
             return
-        path = Path(self.paths.cache) / "photo.jpg"
+        path = Path(self.paths.cache) / ("photo.png" if IOS else "photo.jpg")
         path.parent.mkdir(parents=True, exist_ok=True)
         photo.save(path)
-        await self.read(path, "photo.jpg", photo=True)
+        await self.read(path, path.name, photo=True)
 
     @guarded
     async def read_sample(self):
@@ -711,8 +755,11 @@ class HeOCR(toga.App):
         doc = self.doc
         if doc is None or kind not in exports.formats():
             return
-        done = asyncio.get_running_loop().create_future()
         file_name = f"{self.name}.{kind}"
+        if IOS:
+            await device.share(self, file_name, exports.export(doc, kind))
+            return
+        done = asyncio.get_running_loop().create_future()
         intent = device.create_document_intent(file_name, exports.MIME[kind])
         self._impl.start_activity(intent, on_complete=lambda code, data: done.set_result(data))
         data = await done
@@ -733,7 +780,7 @@ class HeOCR(toga.App):
 
     def open_saved(self):
         """Open the file just saved, in the phone's app for its type (shown only when one exists)."""
-        if self.saved is None:
+        if self.saved is None or IOS:
             return
         intent = device.view_intent(*self.saved)
         print(f"HeOCR open saved: viewer={intent is not None}", flush=True)
@@ -751,10 +798,16 @@ class HeOCR(toga.App):
 
     @guarded
     async def share(self, kind=None):
-        """Send the chosen text or file to the Android share sheet."""
+        """Send the chosen text or file to the phone's share sheet."""
         if self.doc is None:
             return
         self.close_sheet()
+        if IOS:
+            if kind is None:
+                await device.share(self, self.doc.text)
+            elif kind in exports.formats():
+                await device.share(self, f"{self.name}.{kind}", exports.export(self.doc, kind))
+            return
         cache = Path(self.paths.cache)
         if kind is None:
             intent = device.share_intent(self.doc.text, self.name, cache)
@@ -769,7 +822,7 @@ class HeOCR(toga.App):
         if self.doc is not None:
             device.copy_text(self.doc.text)
             print("HeOCR copied", flush=True)
-            if device.api_level() < 33:
+            if IOS or device.api_level() < 33:
                 self.toast(self.t["copied"])
 
     def copy_diagnostics(self):
@@ -791,4 +844,4 @@ class HeOCR(toga.App):
 
 
 def main():
-    return HeOCR("HeOCR", "io.github.heocr.heocr_mobile")
+    return HeOCR("HeOCR", "io.github.heocr.mobile" if IOS else "io.github.heocr.heocr_mobile")

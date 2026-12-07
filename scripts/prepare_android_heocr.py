@@ -10,9 +10,9 @@ from base64 import urlsafe_b64encode
 from assemble_resources import PINS, ROOT, heocr_wheel, sha256
 
 
-def stage() -> None:
+def stage(output=ROOT / "build" / "android-wheels") -> None:
     source = heocr_wheel()
-    destination = ROOT / "build" / "android-wheels" / source.name
+    destination = output / source.name
     destination.parent.mkdir(parents=True, exist_ok=True)
     pin = PINS["heocr_models"]["files"]["modern"]
     model_path = f"heocr/models_data/{pin['heocr_name']}.traineddata"
@@ -48,7 +48,7 @@ def stage() -> None:
             record.writerow((record_path, "", ""))
             android.writestr(original.getinfo(record_path), records.getvalue())
         temporary.replace(destination)
-    print(f"{destination.name} (Android, {destination.stat().st_size} bytes): {sha256(destination)}")
+    print(f"{destination.name} (Tesseract-only, {destination.stat().st_size} bytes): {sha256(destination)}")
 
 
 if __name__ == "__main__":

@@ -6,12 +6,22 @@ name: Tesseract
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      ios:
+        description: Build the iOS device and Simulator frameworks
+        type: boolean
+        default: false
+      verify_preview:
+        description: Build and smoke-test the iOS preview with the bundled modern model
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || !inputs.ios
     strategy:
       fail-fast: false
       matrix:
@@ -36,3 +46,39 @@ jobs:
           name: tesseract-${{ matrix.target }}
           path: build/tess/${{ matrix.target }}
           retention-days: 30
+
+  ios:
+    if: github.event_name == 'workflow_dispatch' && inputs.ios
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python scripts/build_ios_tesseract.py
+      - name: Archive the framework bundles
+        run: tar -czf build/ios-tesseract.tar.gz -C build/ios-frameworks .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tesseract-ios
+          path: build/ios-tesseract.tar.gz
+
+      - name: Build the iOS preview test app
+        if: inputs.verify_preview
+        run: |
+          python -m pip install briefcase==0.4.7 Pillow==13.0.0
+          python scripts/prepare_ios.py --bundled-models
+          briefcase create iOS -a mobile --no-input
+          briefcase update iOS -a mobile --test --no-input
+          python scripts/ios_patch_xcode.py
+          briefcase build iOS -a mobile --test --no-input
+      - name: Smoke the app on a headless iPhone simulator
+        if: inputs.verify_preview
+        run: scripts/ios_smoke.sh build/mobile/ios/xcode/build/Debug-iphonesimulator/HeOCR.app dist/ios-smoke
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.verify_preview
+        with:
+          name: heocr-ios-smoke
+          path: dist/ios-smoke
+          if-no-files-found: ignore
+          retention-days: 14
