@@ -86,10 +86,75 @@ jobs:
           path: build/ios-tesseract.tar.gz
 
       - name: Rebuild the pinned engine candidate
-        if: inputs.verify_preview && inputs.rebuild_candidate
+        if: inputs.rebuild_candidate
         run: |
           python -m pip install setuptools==84.2.1
           python scripts/rebuild_ios_candidate.py
+      - name: Prepare all release models from the published Android beta
+        run: |
+          curl --fail --location --retry 3 --max-time 180 \
+            https://github.com/HeOCR/heocr-desktop/releases/download/android-v0.4.6/HeOCR-android-0.4.6-arm64.apk \
+            --output build/published-android.apk
+          python - <<'PY'
+          from io import BytesIO
+          from pathlib import Path
+          from zipfile import ZipFile
+          import hashlib
+          import json
+
+          apk = Path('build/published-android.apk')
+          assert hashlib.sha256(apk.read_bytes()).hexdigest() == '58a50510c8010c10b268004cd01837ff3d06d1336b300c8c1547a44526563605'
+          pins = json.loads(Path('tesseract/pins.json').read_text())['heocr_models']['files']
+          resources = Path('heocr_mobile/resources')
+          with ZipFile(apk) as package:
+              assets = package.read('assets/chaquopy/app.imy')
+          with ZipFile(BytesIO(assets)) as package:
+              for mode, pin in pins.items():
+                  files = {f'licenses/heocr-model-{mode}-{part.upper()}.txt': pin[part]['sha256']
+                           for part in ('notice', 'license')}
+                  if mode != 'modern':
+                      files[f"models/{pin['heocr_name']}.traineddata"] = pin['sha256']
+                  for name, digest in files.items():
+                      data = package.read(str(resources / name))
+                      assert hashlib.sha256(data).hexdigest() == digest, name
+                      path = Path('src') / resources / name
+                      path.parent.mkdir(parents=True, exist_ok=True)
+                      path.write_bytes(data)
+              (Path('src') / resources / 'models/models.json').write_bytes(package.read(str(resources / 'models/models.json')))
+          PY
+      - name: Archive the iOS 0.4.7 build 2 device app
+        run: |
+          python -m pip install briefcase==0.4.7 Pillow==13.0.0
+          python scripts/prepare_ios.py
+          DEVELOPER_DIR="$HEOCR_XCODE" briefcase create iOS -a mobile --no-input
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 2' build/mobile/ios/xcode/HeOCR/HeOCR-Info.plist
+          python scripts/ios_patch_xcode.py
+          mkdir -p "$PWD/dist"
+          DEVELOPER_DIR="$HEOCR_XCODE" xcodebuild \
+            -project build/mobile/ios/xcode/HeOCR.xcodeproj -scheme HeOCR -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$PWD/dist/HeOCR.xcarchive" \
+            DEVELOPMENT_TEAM=8X657D2YAU CURRENT_PROJECT_VERSION=2 CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES archive
+          app=dist/HeOCR.xcarchive/Products/Applications/HeOCR.app
+          for bundle in "$app" "$app/PlugIns/HeOCRShare.appex"; do
+            sdk=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$bundle/Info.plist")
+            echo "$bundle: $sdk"
+            [[ $sdk == iphoneos27.* ]]
+            [[ $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$bundle/Info.plist") == 2 ]]
+            [[ $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$bundle/Info.plist") == 0.4.7 ]]
+          done
+          test -f "$app/app_packages/heocr-0.4.7.dist-info/METADATA"
+          test ! -d "$app/app/tests"
+          codesign --verify --deep --strict "$app"
+          cd dist
+          ditto -c -k --keepParent HeOCR.xcarchive HeOCR-0.4.7-build2.xcarchive.zip
+          shasum -a 256 HeOCR-0.4.7-build2.xcarchive.zip > HeOCR-0.4.7-build2.xcarchive.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: heocr-ios-0.4.7-build2-archive
+          path: dist/HeOCR-0.4.7-build2.xcarchive.zip*
+          if-no-files-found: error
+          retention-days: 14
       - name: Build the iOS preview test app
         if: inputs.verify_preview
         run: |
