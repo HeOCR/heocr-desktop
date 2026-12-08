@@ -421,7 +421,7 @@ def about(t: dict, lang: str, versions: dict[str, str], back: str = "home") -> s
 <p class="sectionhead">{t["help_h"]}</p>
 <div class="rows">
 <a class="row" href="https://heocr.github.io">{ico("external")}<div><strong><bdi dir="ltr">heocr.github.io</bdi></strong><span>{t["site_sub"]}</span></div></a>
-<a class="row" href="heocr:diagnostics" role="button">{ico("diagnostics")}<div><strong>{t["diag"]}</strong><span>{t["diag_sub"]}</span></div></a>
+<a id="copy-technical-details" class="row" href="heocr:diagnostics" role="button">{ico("diagnostics")}<div><strong>{t["diag"]}</strong><span>{t["diag_sub"]}</span></div></a>
 </div>
 <details class="what"><summary>{t["what"]}</summary><ul>{items}</ul><p>{t["what_not"]}</p></details>
 </main>''')
