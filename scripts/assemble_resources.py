@@ -169,10 +169,10 @@ def heocr_models(resources: Path, *, include_line_readers: bool = True, mobile: 
     a second time: heocr looks in its package after that folder."""
     wheel = wheel or heocr_wheel(mobile=mobile)
     model_pins = PINS["heocr_models"]
-    if not mobile:
-        refs = PINS["desktop_heocr_model_refs"]
-        files = {key: {**pin, **refs[key]} for key, pin in model_pins["files"].items()}
-        model_pins = {**model_pins, "files": files}
+    # The released desktop and Android wheels now use the same model revisions.
+    refs = PINS["desktop_heocr_model_refs"]
+    files = {key: {**pin, **refs[key]} for key, pin in model_pins["files"].items()}
+    model_pins = {**model_pins, "files": files}
     table = check_heocr_pins(wheel, model_pins["files"])
     folder = resources / "models"
     folder.mkdir()

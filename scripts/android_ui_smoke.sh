@@ -57,8 +57,9 @@ sleep 45
 alive || fail "the app is not running after start"
 "$ADB" exec-out screencap -p > $OUT/1-start.png
 tap_text() {  # tap_text <regex for text or content-desc>; 0 when tapped
-  "$ADB" shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1 || true
-  "$ADB" pull /data/local/tmp/ui.xml $OUT/ui.xml >/dev/null 2>&1 || return 1
+  # UI Automator waits for idle. Only read a hierarchy from a successful dump.
+  "$ADB" shell 'uiautomator dump /data/local/tmp/ui.xml >/dev/null && cat /data/local/tmp/ui.xml' \
+    > "$OUT/ui.xml" 2>/dev/null || return 1
   local pos
   pos=$(python3 - $OUT/ui.xml "$1" <<'PY'
 import re, sys
@@ -163,11 +164,17 @@ alive || fail "the app stopped after reading the sample"
 # On Android 15, UI Automator can lose the WebView's accessibility nodes after many page loads.
 logged "HeOCR page result" || fail "the sample result did not load"
 tap_retry "^settings$" || fail "no Settings button"
-logged "HeOCR screen settings" || fail "Settings did not open"
+logged "HeOCR page settings" || fail "Settings did not load"
 tap_retry "^about heocr" || fail "no About HeOCR row"
-logged "HeOCR screen about" || fail "About did not open"
+logged "HeOCR page about" || fail "About did not load"
+node scripts/android_webview_control.mjs "$ADB" "$PKG" scroll copy-technical-details \
+  || fail "Copy technical details did not scroll into view"
 "$ADB" exec-out screencap -p > $OUT/2b-about.png
-tap_retry "^copy technical details" || fail "no Copy technical details row"
+if ! tap_text 'id:(^|:id/)copy-technical-details$'; then
+  echo "UI Automator did not expose copy-technical-details. Tapping the rendered WebView control by its ID."
+  node scripts/android_webview_control.mjs "$ADB" "$PKG" tap copy-technical-details \
+    || fail "could not tap Copy technical details"
+fi
 logged "HeOCR diagnostics copied" || fail "Copy technical details did nothing"
 "$ADB" logcat -c
 "$ADB" shell input keyevent 4
