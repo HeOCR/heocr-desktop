@@ -12,7 +12,7 @@ from base64 import urlsafe_b64encode
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from assemble_resources import MOBILE_RESOURCES, PINS, ROOT, heocr_models, heocr_wheel, model, sha256
+from assemble_resources import MOBILE_RESOURCES, PINS, ROOT, check_heocr_pins, heocr_models, heocr_wheel, model, sha256
 from prepare_android_heocr import stage as stage_heocr
 
 SOURCES = ROOT / "build/ios-sources"
@@ -106,7 +106,7 @@ def cached_model(filename, pin, old_path):
     return model(filename, pin)
 
 
-def stage_resources(resources, *, bundled_models):
+def stage_resources(resources, wheel, *, bundled_models):
     tessdata = resources / "tessdata"
     configs = tessdata / "configs"
     licenses = resources / "licenses"
@@ -121,16 +121,20 @@ def stage_resources(resources, *, bundled_models):
     shutil.copyfile(source, configs / "tsv")
     if bundled_models:
         # The smoke only needs the pinned modern model from the official wheel.
-        with ZipFile(heocr_wheel(mobile=True)) as wheel:
+        with ZipFile(wheel) as archive:
             for part in ("notice", "license"):
                 name = f"{part.upper()}.heocr_modern_measured"
                 (licenses / f"heocr-model-modern-{part.upper()}.txt").write_bytes(
-                    wheel.read(f"heocr/models_data/{name}"))
+                    archive.read(f"heocr/models_data/{name}"))
     elif (MOBILE_RESOURCES / "models/models.json").is_file():
         # Reuse an earlier Android assembly only after checking every pin.
         models = resources / "models"
         models.mkdir()
-        for mode, pin in PINS["heocr_models"]["files"].items():
+        pins = PINS["heocr_models"]["files"]
+        refs = PINS["desktop_heocr_model_refs"]
+        check_heocr_pins(wheel, {mode: {**pin, **refs[mode]} for mode, pin in pins.items()})
+        for mode, pin in pins.items():
+            pin = {**pin, **refs[mode]}
             name = f"{pin['heocr_name']}.traineddata"
             if mode != "modern":
                 shutil.copyfile(cached_model(pin["file"], pin, MOBILE_RESOURCES / "models" / name), models / name)
@@ -139,7 +143,7 @@ def stage_resources(resources, *, bundled_models):
                 source = cached_model(f"{mode}-{part.upper()}", pin[part], MOBILE_RESOURCES / "licenses" / entry)
                 shutil.copyfile(source, licenses / entry)
     else:
-        heocr_models(resources, include_line_readers=False, mobile=True)
+        heocr_models(resources, include_line_readers=False, wheel=wheel)
 
     shutil.copytree(FRAMEWORKS / "licenses", licenses, dirs_exist_ok=True)
     for font in (ROOT / "third_party/fonts").glob("OFL-*.txt"):
@@ -173,7 +177,8 @@ def main():
                         help="Use the public release wheel's modern model for the CI smoke")
     args = parser.parse_args()
     WHEELS.mkdir(parents=True, exist_ok=True)
-    stage_heocr(WHEELS)
+    wheel = heocr_wheel(pin_key="heocr_ios_wheel")
+    stage_heocr(WHEELS, source=wheel)
     stage_numpy()
     stage_pdfium()
     for package in ("heocr_desktop", "heocr_mobile"):
@@ -181,7 +186,7 @@ def main():
         if target.is_dir():
             shutil.rmtree(target)
         shutil.copytree(ROOT / "src" / package, target, ignore=shutil.ignore_patterns("resources", "__pycache__"))
-    stage_resources(SOURCES / "heocr_mobile/resources", bundled_models=args.bundled_models)
+    stage_resources(SOURCES / "heocr_mobile/resources", wheel, bundled_models=args.bundled_models)
     stage_brand()
     tests = ROOT / "build/ios-tests/tests"
     shutil.copytree(ROOT / "ios/tests", tests, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))

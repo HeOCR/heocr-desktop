@@ -470,7 +470,7 @@ class HeOCR(toga.App):
             tesseract = str(info["tesseract_builds"][0].get("tesseract", "unknown"))
         except (OSError, ValueError, KeyError, IndexError):
             pass
-        return {"app": __version__, "heocr": getattr(heocr, "__version__", "unknown"), "tesseract": tesseract}
+        return {"app": self.version or __version__, "heocr": getattr(heocr, "__version__", "unknown"), "tesseract": tesseract}
 
     # -- where documents come from ---------------------------------------------------------
 

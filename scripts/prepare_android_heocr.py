@@ -10,13 +10,13 @@ from base64 import urlsafe_b64encode
 from assemble_resources import PINS, ROOT, heocr_wheel, sha256
 
 
-def stage(output=ROOT / "build" / "android-wheels") -> None:
-    source = heocr_wheel(mobile=True)
+def stage(output=ROOT / "build" / "android-wheels", *, source=None) -> None:
+    source = source or heocr_wheel(mobile=True)
     destination = output / source.name
     destination.parent.mkdir(parents=True, exist_ok=True)
     pin = PINS["heocr_models"]["files"]["modern"]
     model_path = f"heocr/models_data/{pin['heocr_name']}.traineddata"
-    dist_info = f"heocr-{PINS['heocr_mobile_wheel']['version']}.dist-info"
+    dist_info = source.name.removesuffix("-py3-none-any.whl") + ".dist-info"
     metadata_path = f"{dist_info}/METADATA"
     record_path = f"{dist_info}/RECORD"
 
