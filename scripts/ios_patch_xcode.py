@@ -13,11 +13,10 @@ EMBED = "/bin/sh \"$PROJECT_DIR/../../../../scripts/ios_embed_frameworks.sh\"\n"
 
 
 def main():
-    # The CPython support package contains OpenSSL. Let App Store Connect ask
-    # for the reviewed export declaration instead of inheriting a false claim.
+    # Record HeOCR's approved encryption exemption in the generated iOS plist.
     info = plistlib.loads(INFO.read_bytes())
-    if "ITSAppUsesNonExemptEncryption" in info:
-        del info["ITSAppUsesNonExemptEncryption"]
+    if info.get("ITSAppUsesNonExemptEncryption") is not False:
+        info["ITSAppUsesNonExemptEncryption"] = False
         INFO.write_bytes(plistlib.dumps(info, sort_keys=False))
     source = PROJECT.read_text(encoding="utf-8")
     if "ios_embed_frameworks.sh" in source:

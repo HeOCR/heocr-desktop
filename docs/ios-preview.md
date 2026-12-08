@@ -80,11 +80,11 @@ With the bundle ID and App Store Connect app record in place, set
 `scripts/ios_testflight.sh --upload dist/ios-internal`. The script uses the
 owner's 0600 `appstoreconnect.env` and `appstoreconnect.p8` files under
 `~/.config/heocr`, enables automatic provisioning, and uploads for internal
-TestFlight. After the build processes, answer any outstanding export prompts
-and confirm the build is assigned to the internal group **HeOCR testers**.
+TestFlight. After the build processes, confirm it is assigned to the internal
+group **HeOCR testers**.
 
 The archive privacy manifest declares on-device file metadata access, elapsed
-time measurement, and the free-space display. The generated Xcode project
-omits the template's automatic encryption exemption. The Python runtime
-includes standard OpenSSL support, so review the actual export questions in
-App Store Connect before distribution.
+time measurement, and the free-space display. The generated iOS `Info.plist`
+records the approved encryption exemption with
+`ITSAppUsesNonExemptEncryption = false`. Review the declaration if the app's
+cryptography or bundled dependencies change.

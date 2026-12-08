@@ -81,8 +81,10 @@ info = plistlib.loads((app / "Info.plist").read_bytes())
 if (info["CFBundleIdentifier"], info["CFBundleShortVersionString"], info["MainModule"]) != (
         "io.github.heocr.mobile", version, "mobile"):
     sys.exit("The archive does not contain the requested release app.")
-if (app / "app/tests").exists() or info.get("ITSAppUsesNonExemptEncryption") is False:
-    sys.exit("The archive contains test sources or an unreviewed encryption declaration.")
+if (app / "app/tests").exists():
+    sys.exit("The archive contains test sources.")
+if info.get("ITSAppUsesNonExemptEncryption") is not False:
+    sys.exit("The archive is missing HeOCR's approved encryption exemption.")
 privacy = plistlib.loads((app / "PrivacyInfo.xcprivacy").read_bytes())
 if privacy["NSPrivacyTracking"] or privacy["NSPrivacyCollectedDataTypes"]:
     sys.exit("The archive does not match the reviewed no-data-collection manifest.")
