@@ -5,10 +5,15 @@ import json
 import socket
 import traceback
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from zipfile import ZipFile
 
+from PIL import Image
 from rubicon.objc import ObjCClass
 
 from heocr_desktop import engine, exports
+from heocr_mobile import camera, ios_device
 from heocr_mobile.app import HeOCR
 from heocr_mobile.ios_device import NSURL, RESOURCES, UIDocumentPicker, controller
 
@@ -28,31 +33,128 @@ class SmokeApp(HeOCR):
             await asyncio.sleep(.2)
         raise AssertionError(f"Did not render {expected!r}")
 
-    async def import_file(self, file):
-        # Present the real Files picker headlessly. Supply the same selected-URL
-        # delegate callback that Files would give the app after a user picks it.
-        task = self.loop.create_task(self.open_file())
+    async def presented(self, native_type):
         parent = controller(self)
+        for _ in range(50):
+            native = parent.presentedViewController
+            if native is not None and native.isKindOfClass_(native_type) and not native.isBeingPresented():
+                return native
+            await asyncio.sleep(.2)
+        raise AssertionError("Native iOS sheet did not present")
+
+    async def wait_for_dismissal(self):
         for _ in range(30):
-            picker = parent.presentedViewController
-            if (picker is not None and picker.isKindOfClass_(UIDocumentPicker)
-                    and picker.delegate is not None and not picker.isBeingPresented()):
+            if controller(self).presentedViewController is None:
+                return
+            await asyncio.sleep(.2)
+        raise AssertionError("Native iOS sheet did not dismiss")
+
+    async def import_file(self, file=None):
+        # Invoke the real Files picker delegates with an invented fixture or cancellation.
+        task = self.loop.create_task(self.open_file())
+        picker = await self.presented(UIDocumentPicker)
+        assert not picker.allowsMultipleSelection
+        if file is None:
+            picker.delegate.documentPickerWasCancelled_(picker)
+        else:
+            picker.delegate.documentPicker_didPickDocumentsAtURLs_(picker, [NSURL.fileURLWithPath_(str(file))])
+        picker.dismissViewControllerAnimated_completion_(False, None)
+        await asyncio.wait_for(task, timeout=60)
+        await self.wait_for_dismissal()
+
+    async def shared_result(self, name, expected_route):
+        for _ in range(150):
+            if self.result_name == name:
                 break
             await asyncio.sleep(.2)
         else:
-            task.cancel()
-            raise AssertionError("Files picker did not present")
-        picker.delegate.documentPicker_didPickDocumentsAtURLs_(picker, [NSURL.fileURLWithPath_(str(file))])
-        picker.dismissViewControllerAnimated_completion_(False, None)
-        await asyncio.wait_for(task, timeout=60)
-        for _ in range(30):
-            if parent.presentedViewController is None:
-                return
-            await asyncio.sleep(.2)
-        raise AssertionError("Files picker did not dismiss")
+            raise AssertionError("Shared document did not reach the result")
+        assert self.last[0].routes == {expected_route: 1} and "הדקלים" in self.doc.text
+
+    async def share_result(self, kind):
+        activity = ios_device.UIActivity
+        offered = []
+
+        class RecordItems:
+            @staticmethod
+            def alloc():
+                return RecordItems()
+
+            def initWithActivityItems_applicationActivities_(self, items, activities):
+                offered.extend(items)
+                return activity.alloc().initWithActivityItems_applicationActivities_(items, activities)
+
+        with patch.object(ios_device, "UIActivity", RecordItems):
+            task = self.loop.create_task(self.share(kind))
+            sheet = await self.presented(activity)
+        assert len(offered) == 1
+        if kind is None:
+            assert offered[0] == self.doc.text and "הדקלים" in offered[0]
+        else:
+            path = Path(str(offered[0].path))
+            assert path.suffix == f".{kind}" and path.stem == self.name
+            if kind == "docx":
+                with ZipFile(path) as word:
+                    assert "הדקלים" in word.read("word/document.xml").decode()
+            else:
+                assert path.read_bytes() == exports.export(self.doc, kind)
+        handler = sheet.completionWithItemsHandler
+        sheet.dismissViewControllerAnimated_completion_(False, None)
+        handler(None, False, None, None)
+        await asyncio.wait_for(task, timeout=5)
+        await self.wait_for_dismissal()
+        if kind is not None:
+            assert not path.exists()
+
+    async def scan_handoff(self):
+        supported = ios_device.scanner_supported()
+        print(f"HEOCR_IOS_VISIONKIT_SUPPORTED={supported}", flush=True)
+        sample = RESOURCES / "sample" / "sample.png"
+        with TemporaryDirectory(dir=self.paths.cache) as work:
+            folder = Path(work)
+            rotated = folder / "rotated.png"
+            with Image.open(sample) as image:
+                dimensions = image.size
+                image.transpose(Image.Transpose.ROTATE_90).save(rotated)
+
+            class Scan:
+                pageCount = 2
+
+                def imageOfPageAtIndex_(self, index):
+                    return ios_device.UIImage.imageWithContentsOfFile_(str((sample, rotated)[index]))
+
+            output = folder / camera.DOCUMENT_NAME
+            count = ios_device.write_scan_pages(Scan(), folder)
+            camera.write_document(folder, count, output, suffix=".png")
+            with Image.open(output) as tiff:
+                assert tiff.n_frames == 2 and tiff.size == dimensions
+                tiff.seek(1)
+                assert tiff.size == dimensions[::-1]
+        # Exercise the failure-free dismissal callback without enabling a camera.
+        native = ObjCClass("UIViewController").new()
+        delegate = ios_device.ScannerDelegate.new()
+        delegate.result = self.loop.create_future()
+        controller(self).presentViewController_animated_completion_(native, False, None)
+        delegate.documentCameraViewControllerDidCancel_(native)
+        assert await asyncio.wait_for(delegate.result, timeout=5) is None
+        await self.wait_for_dismissal()
 
     async def exercise(self):
         try:
+            # The Swift item-provider checks staged these in the installed App Group.
+            await self.shared_result("garden-photo.png", "ocr")
+            inbox = ios_device.share_inbox()
+            assert inbox is not None
+            assert [path.name for path in inbox.glob("*/*")] == ["garden.pdf"]
+            ObjCClass("NSNotificationCenter").defaultCenter.postNotificationName_object_(
+                "UIApplicationDidBecomeActiveNotification", None)
+            await self.shared_result("garden.pdf", "text_layer")
+            assert not list(inbox.iterdir())
+            print("HEOCR_IOS_SHARED_IN_OK", flush=True)
+            for kind in (None, "txt", "docx", "json"):
+                await self.share_result(kind)
+            print("HEOCR_IOS_SHARE_SHEETS_OK", flush=True)
+            self.go_home()
             await self.wait_for_text(self.t["sample"])
             try:
                 socket.getaddrinfo("heocr.invalid", 443)
@@ -89,6 +191,12 @@ class SmokeApp(HeOCR):
             assert self.last[0].routes == {"ocr": 1}
             await self.wait_for_text("הדקלים")
             print("HEOCR_IOS_SCANNED_PDF_OK", flush=True)
+
+            last = self.doc
+            await self.import_file()
+            assert self.doc is last and not self.ios_importing
+            await self.scan_handoff()
+            print("HEOCR_IOS_VISIONKIT_HANDOFF_OK", flush=True)
             print("HEOCR_IOS_SMOKE_OK", flush=True)
         except Exception:
             traceback.print_exc()

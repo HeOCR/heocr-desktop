@@ -1,9 +1,18 @@
 # iPhone preview
 
 The Briefcase app `mobile` uses bundle ID `io.github.heocr.mobile`. It shares
-the Android app's offline Hebrew and English screens, saved readings and export
-formats. It uses the system Files, Photos, camera and sharing interfaces. The
-Android custom scanner and incoming share target are platform-specific.
+the offline Hebrew and English reader, result screens and saved history with
+Android. Use **Open file** to pick a PDF, Word document or image from Files, or
+**Photo library** to choose an image. The result share menu opens the iOS share
+sheet with plain text, a `.txt` or `.docx` file, or the JSON record.
+
+From Photos or Files, share one supported file to **HeOCR** and choose **Save
+to HeOCR**. Open or return to HeOCR to read the oldest waiting file. The
+extension stores the input in a private App Group directory excluded from
+backup. The app removes the queued copy after accepting it into its read
+cache. The Share extension uses bundle ID `io.github.heocr.mobile.share`.
+Physical-device signing requires the same `group.io.github.heocr.mobile` App
+Group capability on both App IDs and in both provisioning profiles.
 
 The app embeds Tesseract 5.5.3 and the same traineddata pins used by the other
 HeOCR apps. The iOS transport runs the released reader's recognition requests
@@ -50,10 +59,32 @@ briefcase update iOS -a mobile --no-input
 briefcase build iOS -a mobile --no-input
 ```
 
-The test bundle verifies offline DNS blocking, Hebrew OCR on an imported image,
-Copy and JSON output, a PDF text layer and OCR of a scanned PDF. It supplies
-invented file selections through the Files picker’s native delegate on a fresh
-simulator. Test the system camera on an iPhone.
+The smoke runs native item providers for an image and a file URL on a fresh
+simulator. The test app exercises the private App Group handoff, Files picker
+selection and cancellation, all four native share payloads, offline DNS
+blocking, Hebrew image OCR, a PDF text layer and OCR of a scanned PDF. The
+providers and picker selections use the invented garden fixtures.
+
+## VisionKit scanner prototype
+
+On a supported iPhone, **Camera** offers **Scan a document** and **Take a
+photo**. VisionKit returns ordered, cropped page images. HeOCR assembles them
+into a multipage TIFF for its existing offline reader. The single-photo
+camera remains available, and devices without a camera use Photos.
+
+| | VisionKit on iOS | HeOCR camera screen on Android |
+|---|---|---|
+| Capture and review | System document camera with multipage capture, crop and review | HeOCR’s CameraX controls, page framing, steady-page guidance and crop review |
+| Controls | iOS owns the capture controls, wording and screen layout | HeOCR owns the wording, frame, stability criteria, torch and fallback |
+| Integration | Native controller plus an ordered image handoff to the existing reader | HeOCR maintains the camera, page geometry, perspective crop and review code |
+
+VisionKit is the better fit for an iPhone-native first pass. It supplies the
+document capture and review workflow without an iOS camera-screen port. Use
+the custom camera design if HeOCR needs the same frame guidance and capture
+criteria across platforms. Headless tests verify the ordered-page handoff
+with invented UIImages. Capture, crop UI and permissions still need a physical
+iPhone check because the simulator has no document-camera hardware.
+[Apple's VisionKit document camera](https://developer.apple.com/documentation/visionkit/vndocumentcameraviewcontroller)
 
 ## TestFlight archive and upload
 

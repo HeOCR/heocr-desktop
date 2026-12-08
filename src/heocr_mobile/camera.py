@@ -1,4 +1,4 @@
-"""The Android capture activity and its handoff to the existing image reader."""
+"""The Android capture activity and the mobile multipage handoff to the reader."""
 
 import json
 import shutil
@@ -40,14 +40,14 @@ def standalone_camera_intent():
     )
 
 
-def write_document(session: Path, count: int, output: Path):
+def write_document(session: Path, count: int, output: Path, *, suffix=".jpg"):
     """Keep the confirmed order and encode one page at a time to bound memory use."""
     staged = session / output.name
     with staged.open("w+b") as stream:
         writer = TiffImagePlugin.AppendingTiffWriter(stream)
         try:
             for i in range(count):
-                with Image.open(session / f"page-{i}.jpg") as page:
+                with Image.open(session / f"page-{i}{suffix}") as page:
                     page.save(writer, "TIFF", compression="tiff_adobe_deflate", dpi=(200, 200))
                     writer.newFrame()
         finally:
