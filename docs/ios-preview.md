@@ -23,11 +23,14 @@ NumPy wheels are pinned for both arm64 platforms. See
 
 ## Headless simulator build
 
-Use an Apple-silicon Mac with Xcode, an iOS 26 runtime, Python 3.13 and Briefcase
-0.4.7. The Tesseract workflow can build the native input on GitHub using
+Use an Apple-silicon Mac with Xcode, a matching iOS simulator runtime,
+Python 3.13 and Briefcase 0.4.7. The Tesseract workflow builds the native input
+on GitHub's `xcode-27` runner using
 `gh workflow run tesseract.yml --ref "$(git branch --show-current)" -f ios=true`. Extract its `ios-tesseract.tar.gz` into `build/ios-frameworks/`.
 On a local build host, `scripts/build_ios_tesseract.py` produces the same two
-framework directories and notices from pinned source.
+framework directories and notices from pinned source. Add `-f verify_preview=true`
+to the workflow command to build and smoke-test the simulator app once the
+exact wheel pinned in `tesseract/pins.json` is available on PyPI.
 
 Use the release model environment when staging uncached models. Credentials
 stay outside the checkout. The command also accepts the previously verified
@@ -88,6 +91,14 @@ iPhone check because the simulator has no document-camera hardware.
 
 ## TestFlight archive and upload
 
+App Store Connect's ITMS-90725 warning for 0.4.7 (1) sets April 2027 as the
+start of its iOS 27 SDK upload requirement. Use Xcode 27 for the next archive
+on a compatible Mac. It requires macOS Tahoe 26.6 or later. Prefix the Briefcase
+build and archive commands with `DEVELOPER_DIR` for that Xcode installation.
+Confirm the selected SDK and inspect `DTSDKName` in the archive's app and Share
+extension plists before export. Both should start with `iphoneos27.`.
+[Apple’s Xcode requirements](https://developer.apple.com/xcode/system-requirements/)
+
 Before PyPI publication, place the pipeline candidate wheel in `build/wheels/`.
 The iOS wheel pin records its SHA-256 and source commit. After publication the
 stager can retrieve the matching wheel from PyPI. The archive script verifies
@@ -98,17 +109,19 @@ After staging and running the simulator smoke, build the normal Briefcase app
 to select its `mobile` entry point. Use a fresh output directory per archive.
 
 ```sh
-briefcase update iOS -a mobile --no-input
+heocr_xcode=/Applications/Xcode_27.2.app/Contents/Developer
+DEVELOPER_DIR="$heocr_xcode" xcrun --sdk iphoneos --show-sdk-version
+DEVELOPER_DIR="$heocr_xcode" briefcase update iOS -a mobile --no-input
 python scripts/ios_patch_xcode.py
-briefcase build iOS -a mobile --no-input
-scripts/ios_testflight.sh --dry-run dist/ios-archive-check
+DEVELOPER_DIR="$heocr_xcode" briefcase build iOS -a mobile --no-input
+DEVELOPER_DIR="$heocr_xcode" scripts/ios_testflight.sh --dry-run dist/ios-archive-check
 ```
 
 The dry run builds an arm64 device archive, verifies its release identity and
 privacy manifest, and writes the export options. It requires no signing account.
 With the bundle ID and App Store Connect app record in place, set
 `HEOCR_IOS_TEAM_ID` to the app's Developer team ID and run
-`scripts/ios_testflight.sh --upload dist/ios-internal`. The script uses the
+`DEVELOPER_DIR="$heocr_xcode" scripts/ios_testflight.sh --upload dist/ios-internal`. The script uses the
 owner's 0600 `appstoreconnect.env` and `appstoreconnect.p8` files under
 `~/.config/heocr`, enables automatic provisioning, and uploads for internal
 TestFlight. After the build processes, confirm it is assigned to the internal
