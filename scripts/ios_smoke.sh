@@ -12,15 +12,26 @@ test "$(/usr/libexec/PlistBuddy -c 'Print :MainModule' "$info")" = tests.mobile
 bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$info")
 test "$bundle" = io.github.heocr.mobile
 
-runtime=$(xcrun simctl list runtimes available -j | python3 -c '
+sdk_version=$(xcrun --sdk iphonesimulator --show-sdk-version)
+sim_target=$(xcrun simctl list runtimes available -j | python3 -c '
 import json, sys
-r = json.load(sys.stdin)["runtimes"]
-eligible = [x for x in r if x["isAvailable"] and ".iOS-" in x["identifier"]]
+runtimes = json.load(sys.stdin)["runtimes"]
+preferred_device = "com.apple.CoreSimulator.SimDeviceType.iPhone-17"
+eligible = [
+    (runtime, device["identifier"])
+    for runtime in runtimes if runtime["isAvailable"] and ".iOS-" in runtime["identifier"]
+    for device in runtime["supportedDeviceTypes"] if device["productFamily"] == "iPhone"
+]
 if not eligible:
-    sys.exit("Install an iOS simulator runtime with xcodebuild before running the smoke.")
-print(max(eligible, key=lambda x: tuple(map(int, x["version"].split("."))))["identifier"])
-')
-sim=$(xcrun simctl create "HeOCR headless smoke" com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")
+    sys.exit("Install an iPhone simulator runtime with xcodebuild before running the smoke.")
+runtime, device = max(eligible, key=lambda pair: (
+    pair[0]["version"] == sys.argv[1], tuple(map(int, pair[0]["version"].split("."))), pair[1] == preferred_device,
+))
+print(runtime["identifier"], device)
+' "$sdk_version")
+read -r runtime device <<< "$sim_target"
+printf 'Smoke simulator: %s on %s\n' "$device" "$runtime"
+sim=$(xcrun simctl create "HeOCR headless smoke" "$device" "$runtime")
 log_stream=
 scratch=
 cleanup() {
