@@ -30,7 +30,10 @@ on GitHub's `xcode-27` runner using
 On a local build host, `scripts/build_ios_tesseract.py` produces the same two
 framework directories and notices from pinned source. Add `-f verify_preview=true`
 to the workflow command to build and smoke-test the simulator app once the
-exact wheel pinned in `tesseract/pins.json` is available on PyPI.
+exact wheel pinned in `tesseract/pins.json` is available on PyPI. For the
+unpublished 0.4.7 candidate, also pass `-f rebuild_candidate=true`. The runner
+builds it from the pinned public source and the matching model files in the
+published 0.4.6 wheel, then verifies the 0.4.7 candidate's SHA-256 before staging.
 
 Use the release model environment when staging uncached models. Credentials
 stay outside the checkout. The command also accepts the previously verified

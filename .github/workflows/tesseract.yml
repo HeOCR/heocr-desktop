@@ -15,6 +15,10 @@ on:
         description: Build and smoke-test the iOS preview with the bundled modern model
         type: boolean
         default: false
+      rebuild_candidate:
+        description: Rebuild the exact unpublished engine from public source and model inputs
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -81,6 +85,11 @@ jobs:
           name: tesseract-ios
           path: build/ios-tesseract.tar.gz
 
+      - name: Rebuild the pinned engine candidate
+        if: inputs.verify_preview && inputs.rebuild_candidate
+        run: |
+          python -m pip install setuptools==84.2.1
+          python scripts/rebuild_ios_candidate.py
       - name: Build the iOS preview test app
         if: inputs.verify_preview
         run: |
