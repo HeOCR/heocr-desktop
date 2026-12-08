@@ -63,14 +63,14 @@ def model(name: str, pin: dict) -> Path:
     return cached
 
 
-def heocr_wheel(*, mobile: bool = False) -> Path:
+def heocr_wheel(*, mobile: bool = False, pin_key: str | None = None) -> Path:
     """Resolve the hash-pinned release wheel or the source-pinned rehearsal build."""
     import re
 
-    key = "heocr_mobile_wheel" if mobile else "heocr_wheel"
+    key = pin_key or ("heocr_mobile_wheel" if mobile else "heocr_wheel")
     pin = PINS[key]
     name = f"heocr-{pin['version']}-py3-none-any.whl"
-    if not mobile:
+    if key == "heocr_wheel":
         project = (ROOT / "pyproject.toml").read_text("utf-8").split("[tool.briefcase.app.heocr_mobile]")[0]
         required = set(re.findall(r'"heocr==([^"]+)"', project))
         if required != {pin["version"]}:
@@ -78,6 +78,8 @@ def heocr_wheel(*, mobile: bool = False) -> Path:
     wheel = ROOT / "build" / "wheels" / name if "commit" in pin else model(name, pin)
     if not wheel.is_file():
         sys.exit(f"{wheel} is missing: run scripts/prebuild_wheels.py first")
+    if "sha256" in pin and sha256(wheel) != pin["sha256"]:
+        sys.exit(f"{wheel.name} differs from the {key} hash")
     return wheel
 
 
@@ -137,13 +139,14 @@ def line_readers(folder: Path, licences: Path, wheel: Path, table: dict) -> None
             print(f"Line reader {name}: {released.size} bytes, SHA-256 verified")
 
 
-def heocr_models(resources: Path, *, include_line_readers: bool = True, mobile: bool = False) -> None:
+def heocr_models(resources: Path, *, include_line_readers: bool = True, mobile: bool = False,
+                 wheel: Path | None = None) -> None:
     """The four HeOCR models with their NOTICE and LICENSE, into ``resources/models`` and ``licenses``.
 
     Each file is saved under heocr's model name, so heocr finds it when the app sets ``HEOCR_MODELS``
     to that folder (``heocr_desktop.models``). A model heocr's own wheel holds (``bundled``) is not copied
     a second time: heocr looks in its package after that folder."""
-    wheel = heocr_wheel(mobile=mobile)
+    wheel = wheel or heocr_wheel(mobile=mobile)
     model_pins = PINS["heocr_models"]
     if not mobile:
         refs = PINS["desktop_heocr_model_refs"]

@@ -222,7 +222,7 @@ android {
 # The same mobile reader and UI, with iOS-specific framework and wheel packaging.
 [tool.briefcase.app.mobile]
 formal_name = "HeOCR"
-version = "0.4.5"
+version = "0.4.7"
 description = "Hebrew text out of photos and documents, fully offline"
 supported = false
 
@@ -234,7 +234,7 @@ splash_background_color = "#FFFFFF"
 sources = ["src/mobile", "build/ios-sources/heocr_mobile", "build/ios-sources/heocr_desktop"]
 test_sources = ["build/ios-tests/tests"]
 requires = [
-  "./build/ios-wheels/heocr-0.4.5-py3-none-any.whl",
+  "./build/ios-wheels/heocr-0.4.7-py3-none-any.whl",
   "./build/ios-wheels/pypdfium2-5.15.2-py3-none-any.whl",
   "numpy==2.5.2.post1",
   "Pillow==13.0.0",

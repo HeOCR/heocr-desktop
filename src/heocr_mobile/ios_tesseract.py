@@ -117,6 +117,6 @@ def install(executable):
     from heocr import __version__
     from heocr.ocr import tesseract
 
-    if __version__ != "0.4.5":
+    if __version__ != "0.4.7":
         raise RuntimeError("Review the iOS Tesseract transport against the updated reader")
     tesseract._run = NativeTesseract(executable).run

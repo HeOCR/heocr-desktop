@@ -394,6 +394,8 @@ def about(t: dict, lang: str, versions: dict[str, str], back: str = "home") -> s
         return f'<div class="row"><div><strong>{a}</strong>{s}</div><span class="end"><bdi dir="ltr">{b}</bdi></span></div>'
 
     items = "".join(f"<li>{x}</li>" for x in t["what_items"])
+    policy_url = "https://heocr.org/privacy" if lang == "he" else "https://heocr.org/en/privacy"
+    policy_label = "מדיניות הפרטיות" if lang == "he" else "Privacy policy"
     dois = " · ".join(f'<bdi dir="ltr">{x}</bdi>' for x in MODEL_DOIS)
     kv = (f'<dt>{t["v_app"]}</dt><dd><bdi dir="ltr">{escape(versions["app"])}</bdi></dd>'
           f'<dt><bdi dir="ltr">heocr</bdi></dt><dd><bdi dir="ltr">{escape(versions["heocr"])}</bdi></dd>'
@@ -403,6 +405,7 @@ def about(t: dict, lang: str, versions: dict[str, str], back: str = "home") -> s
 <div class="band"><h1><span class="bb">{t["about_title"]}</span></h1><p class="lede">{t["about_body"]}</p></div>
 <p class="sectionhead">{t["privacy_h"]}</p>
 <div class="fact" style="border: 0; padding: 0">{ico("private")}<p>{t["privacy"]}</p></div>
+<a class="row" href="{policy_url}">{ico("external")}<div><strong>{policy_label}</strong></div></a>
 <p class="sectionhead">{t["accuracy_h"]}</p>
 <p>{t["accuracy"]}</p>
 <p class="sectionhead">{t["version_h"]}</p>
