@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
-"""Stage the pinned HeOCR wheel for Briefcase's Tesseract-only Android build."""
+"""Stage the pinned HeOCR wheel for Briefcase's Android build."""
 
 import csv
 import hashlib
 import io
+import platform
+import shutil
+import subprocess
+import tempfile
 import zipfile
 from base64 import urlsafe_b64encode
+from pathlib import Path
 
-from assemble_resources import PINS, ROOT, heocr_wheel, sha256
+from assemble_resources import JNILIBS, MOBILE_RESOURCES, PINS, ROOT, heocr_wheel, model, sha256
+
+PHOTO_RUNTIME = PINS["android_photo_runtime"]
+PHOTO_MODELS = PHOTO_RUNTIME["models"]
 
 
 def stage(output=ROOT / "build" / "android-wheels", *, source=None) -> None:
@@ -23,6 +31,9 @@ def stage(output=ROOT / "build" / "android-wheels", *, source=None) -> None:
     with zipfile.ZipFile(source) as original:
         if hashlib.sha256(original.read(model_path)).hexdigest() != pin["sha256"]:
             raise ValueError("HeOCR wheel contains the wrong modern Hebrew model")
+        for name, expected in PHOTO_MODELS.items():
+            if hashlib.sha256(original.read(f"heocr/models_data/{name}.onnx")).hexdigest() != expected["sha256"]:
+                raise ValueError(f"HeOCR wheel contains the wrong {name}")
         metadata = original.read(metadata_path).splitlines(keepends=True)
         dependencies = [
             line for line in metadata
@@ -31,15 +42,18 @@ def stage(output=ROOT / "build" / "android-wheels", *, source=None) -> None:
         if len(dependencies) != 1:
             raise ValueError("Review the Android wheel recipe: the ONNX requirement changed")
         metadata.remove(dependencies[0])
-        # Retain the released Python code and notices. Android has no ONNX Runtime Python wheel.
-        # Rewrite RECORD for the one changed metadata file and omit the unused ONNX weights.
+        # The app runs the detector and classifier using the Android ncnn adapter.
+        # Keep the released code and notices, and rewrite RECORD for the Android package.
         records = io.StringIO(newline="")
         record = csv.writer(records, lineterminator="\n")
         temporary = destination.with_suffix(".tmp")
         with zipfile.ZipFile(temporary, "w") as android:
             for member in original.infolist():
                 name = member.filename
-                if name == record_path or name.startswith("heocr/models_data/") and name.endswith(".onnx"):
+                if name == record_path:
+                    continue
+                if (name.startswith("heocr/models_data/") and name.endswith(".onnx")
+                        and name.rsplit("/", 1)[-1].removesuffix(".onnx") not in PHOTO_MODELS):
                     continue
                 data = b"".join(metadata) if name == metadata_path else original.read(member)
                 android.writestr(member, data)
@@ -48,8 +62,45 @@ def stage(output=ROOT / "build" / "android-wheels", *, source=None) -> None:
             record.writerow((record_path, "", ""))
             android.writestr(original.getinfo(record_path), records.getvalue())
         temporary.replace(destination)
-    print(f"{destination.name} (Tesseract-only, {destination.stat().st_size} bytes): {sha256(destination)}")
+    print(f"{destination.name} ({destination.stat().st_size} bytes): {sha256(destination)}")
+
+
+def archive_member(archive, suffix):
+    with zipfile.ZipFile(archive) as zipped:
+        name, = (name for name in zipped.namelist() if name.endswith(suffix))
+        return zipped.read(name)
+
+
+def stage_photo_runtime(wheel):
+    runtime = PHOTO_RUNTIME["ncnn"]
+    archive = model(runtime["file"], runtime)
+    library = JNILIBS / "arm64-v8a" / "libncnn.so"
+    library.parent.mkdir(parents=True, exist_ok=True)
+    library.write_bytes(archive_member(archive, "/arm64-v8a/lib/libncnn.so"))
+
+    converter = PHOTO_RUNTIME["pnnx"][f"{platform.system()}-{platform.machine()}"]
+    archive = model(converter["file"], converter)
+    target = MOBILE_RESOURCES / "models" / "photo"
+    target.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="photo-models-") as scratch, zipfile.ZipFile(wheel) as original:
+        work = Path(scratch)
+        pnnx = work / "pnnx"
+        pnnx.write_bytes(archive_member(archive, "/pnnx"))
+        pnnx.chmod(0o755)
+        for name, pin in PHOTO_MODELS.items():
+            source = work / f"{name}.onnx"
+            source.write_bytes(original.read(f"heocr/models_data/{source.name}"))
+            shape, alternate = pin["input_shapes"]
+            subprocess.run(
+                [str(pnnx), source.name, f"inputshape={shape}", f"inputshape2={alternate}", "fp16=0"],
+                cwd=work, check=True,
+            )
+            converted = name.replace("-", "_")
+            for extension in ("bin", "param"):
+                shutil.copyfile(work / f"{converted}.ncnn.{extension}", target / f"{name}.{extension}")
 
 
 if __name__ == "__main__":
-    stage()
+    wheel = heocr_wheel(mobile=True)
+    stage(source=wheel)
+    stage_photo_runtime(wheel)
