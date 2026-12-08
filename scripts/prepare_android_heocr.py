@@ -4,6 +4,7 @@
 import csv
 import hashlib
 import io
+import json
 import platform
 import shutil
 import subprocess
@@ -14,7 +15,7 @@ from pathlib import Path
 
 from assemble_resources import JNILIBS, MOBILE_RESOURCES, PINS, ROOT, heocr_wheel, model, sha256
 
-PHOTO_RUNTIME = PINS["android_photo_runtime"]
+PHOTO_RUNTIME = json.loads((ROOT / "android/photo-runtime-pins.json").read_text("utf-8"))
 PHOTO_MODELS = PHOTO_RUNTIME["models"]
 
 

@@ -1,38 +1,4 @@
 {
-  "android_photo_runtime": {
-    "ncnn": {
-      "file": "ncnn-20261020-android-shared.zip",
-      "url": "https://github.com/Tencent/ncnn/releases/download/20261020/ncnn-20261020-android-shared.zip",
-      "sha256": "c2f866782cb6b8337bcd062f12b0da1b75e703f4e90fc7905d00c7c74d669a87"
-    },
-    "pnnx": {
-      "Darwin-arm64": {
-        "file": "pnnx-20261020-macos.zip",
-        "url": "https://github.com/pnnx/pnnx/releases/download/20261020/pnnx-20261020-macos.zip",
-        "sha256": "03ed124a4d9351c3bcadbd7bdef1f59851746bfcf80bd87b01aa766abb2766f7"
-      },
-      "Linux-x86_64": {
-        "file": "pnnx-20261020-linux.zip",
-        "url": "https://github.com/pnnx/pnnx/releases/download/20261020/pnnx-20261020-linux.zip",
-        "sha256": "6cfff631178e02e62542e72bf14e0045dfce62095bbc1f633176e9c0778ab8a6"
-      },
-      "Linux-aarch64": {
-        "file": "pnnx-20261020-linux-aarch64.zip",
-        "url": "https://github.com/pnnx/pnnx/releases/download/20261020/pnnx-20261020-linux-aarch64.zip",
-        "sha256": "15621b585d80bb0c49c7c52ca9b95e04221034332f532448a3e8a4ec94e84502"
-      }
-    },
-    "models": {
-      "ppocrv5_mobile_det": {
-        "sha256": "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
-        "input_shapes": ["[1,3,320,320]", "[1,3,256,416]"]
-      },
-      "orient-v1": {
-        "sha256": "30fa4ea26ec2f50aee435c9ac90fb4d0ee349488d5e0e52d2be726ea16f96792",
-        "input_shapes": ["[1,1,32,512]", "[1,1,32,256]"]
-      }
-    }
-  },
   "tesseract": {
     "version": "5.5.3",
     "url": "https://github.com/tesseract-ocr/tesseract/archive/refs/tags/5.5.3.tar.gz",
