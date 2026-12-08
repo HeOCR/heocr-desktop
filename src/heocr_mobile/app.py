@@ -98,6 +98,8 @@ class HeOCR(toga.App):
         self.reading = None  # a token for the reading in progress; Cancel drops it
         self.refresh_reading = None
         self.camera_active = False
+        if IOS:
+            self.ios_importing = False
         self.last = None  # (engine result, input bytes, declared bytes) of the last reading, for diagnostics
         self.last_error = None
         self.screen = "home"
@@ -125,6 +127,9 @@ class HeOCR(toga.App):
         if not IOS:
             self.go_home_now()
         self.main_window.show()
+        if IOS:
+            self.ios_activation = device.on_activation(self, self.check_ios_share)
+            self.check_ios_share()
         # The design draws its own app bar (SPEC 6.1): hide the Material one, colour the system bars.
         if not IOS:
             bar = activity.getSupportActionBar()
@@ -503,17 +508,52 @@ class HeOCR(toga.App):
             await self.read_uri(uri)
 
     async def open_ios_file(self, *, picture):
+        if self.ios_importing or self.reading is not None or device.controller(self).presentedViewController is not None:
+            return
+        self.ios_importing = True
+        try:
+            cache = Path(self.paths.cache)
+            cache.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(prefix="heocr-import-", dir=cache) as work:
+                selected = await device.pick_file(self, Path(work), picture=picture)
+                if selected is not None:
+                    await self.read_ios_document(selected)
+        finally:
+            self.ios_importing = False
+
+    def check_ios_share(self):
+        self.loop.create_task(self.read_ios_share())
+
+    @guarded
+    async def read_ios_share(self):
+        if (self.ios_importing or self.camera_active or self.reading is not None
+                or device.controller(self).presentedViewController is not None):
+            return
+        self.ios_importing = True
+        try:
+            cache = Path(self.paths.cache)
+            cache.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(prefix="heocr-import-", dir=cache) as work:
+                document = await asyncio.to_thread(device.receive_shared_document, Path(work))
+                if document is not None:
+                    selected, receipt = document
+                    await self.read_ios_document(selected, receipt=receipt)
+        finally:
+            self.ios_importing = False
+
+    async def read_ios_document(self, selected, *, receipt=None):
         cache = Path(self.paths.cache)
-        cache.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(prefix="heocr-import-", dir=cache) as work:
-            selected = await device.pick_file(self, Path(work), picture=picture)
-            if selected is None or self.reading is not None:
+        target = cache / "incoming" / "incoming"
+        # A cancelled read can still be using the previous cached input.
+        async with self.document_io:
+            if self.reading is not None:
                 return
-            name = selected.name
-            target = cache / "incoming" / "incoming"
             target.parent.mkdir(exist_ok=True)
             selected.replace(target)
-        await self.read(target, name)
+            if receipt is not None:
+                receipt.unlink()
+                receipt.parent.rmdir()
+        await self.read(target, selected.name, shared=receipt is not None)
 
     @guarded
     async def take_photo(self):
@@ -522,10 +562,7 @@ class HeOCR(toga.App):
         self.camera_active = True
         try:
             if IOS:
-                if not self.camera.devices:
-                    await self.open_ios_file(picture=True)
-                elif self.camera.has_permission or await self.camera.request_permission():
-                    await self.read_system_photo(await self.camera.take_photo())
+                await self.take_ios_photo()
                 return
             if not self.camera.has_permission and not await self.camera.request_permission():
                 await self.open_standalone_camera()
@@ -548,6 +585,27 @@ class HeOCR(toga.App):
                     await self.take_system_photo()
         finally:
             self.camera_active = False
+
+    async def take_ios_photo(self):
+        if not self.camera.devices:
+            await self.open_ios_file(picture=True)
+            return
+        if not self.camera.has_permission and not await self.camera.request_permission():
+            return
+        choice = await device.camera_choice(self) if device.scanner_supported() else "photo"
+        if choice == "photo":
+            await self.read_system_photo(await self.camera.take_photo())
+        elif choice == "scan":
+            cache = Path(self.paths.cache)
+            cache.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(prefix=camera.SESSION_PREFIX, dir=cache) as work:
+                session = Path(work)
+                count = await device.scan_document(self, session)
+                if count and self.reading is None:
+                    output = cache / camera.DOCUMENT_NAME
+                    await asyncio.to_thread(camera.write_document, session, count, output, suffix=".png")
+                    name = "דפים סרוקים.tiff" if self.lang == "he" else "Scanned pages.tiff"
+                    await self.read(output, name, photo=True)
 
     async def open_standalone_camera(self):
         text = self.t["camera"]

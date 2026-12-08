@@ -6,10 +6,11 @@ import shutil
 from ctypes import c_bool
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import UUID
 
 import toga
 from rubicon.objc import Block, NSObject, ObjCClass, ObjCInstance, objc_const, objc_id, objc_method
-from rubicon.objc.runtime import load_library
+from rubicon.objc.runtime import autoreleasepool, load_library
 
 from heocr_desktop import engine
 from heocr_mobile.device import MAX_BYTES, RESOURCES
@@ -24,10 +25,13 @@ UIDevice = ObjCClass("UIDevice")
 Foundation = load_library("Foundation")
 load_library("UniformTypeIdentifiers")
 load_library("PhotosUI")
+load_library("VisionKit")
 UTType = ObjCClass("UTType")
 UIDocumentPicker = ObjCClass("UIDocumentPickerViewController")
 UIActivity = ObjCClass("UIActivityViewController")
 PHPicker = ObjCClass("PHPickerViewController")
+DocumentCamera = ObjCClass("VNDocumentCameraViewController")
+UIImage = ObjCClass("UIImage")
 # PHPickerConfigurationAssetRepresentationModeCompatible
 PHOTO_COMPATIBLE = 2
 
@@ -116,13 +120,52 @@ def controller(app):
     return app.main_window._impl.native.rootViewController
 
 
+def on_activation(app, callback):
+    def activated(notification):
+        app.loop.call_soon_threadsafe(callback)
+
+    return ObjCClass("NSNotificationCenter").defaultCenter.addObserverForName_object_queue_usingBlock_(
+        "UIApplicationDidBecomeActiveNotification", None, None, Block(activated, None, objc_id))
+
+
+def share_inbox():
+    group = NSBundle.mainBundle.objectForInfoDictionaryKey_("HeOCRShareGroup")
+    if group is None:
+        return None
+    container = ObjCClass("NSFileManager").defaultManager.containerURLForSecurityApplicationGroupIdentifier_(group)
+    return Path(str(container.path)) / "Shared Documents" if container is not None else None
+
+
+def receive_shared_document(folder):
+    """Stage the oldest complete import before acknowledging it in the app group."""
+    with autoreleasepool():
+        inbox = share_inbox()
+    if inbox is None or not inbox.is_dir():
+        return None
+    ready = []
+    for item in inbox.iterdir():
+        try:
+            key = UUID(item.name)
+        except ValueError:
+            continue  # the extension publishes only after renaming its hidden staging directory
+        if item.name == str(key) and not item.is_symlink() and item.is_dir():
+            files = list(item.iterdir())
+            if len(files) == 1 and not files[0].is_symlink() and files[0].is_file():
+                ready.append(files[0])
+    if not ready:
+        return None
+    file = min(ready, key=lambda entry: entry.parent.stat().st_mtime_ns)
+    with autoreleasepool():
+        return copy_document(NSURL.fileURLWithPath_(str(file)), folder), file
+
+
 def copy_document(url, folder):
     source = Path(str(url.path))
     if source.stat().st_size > MAX_BYTES:
         raise ValueError("Document exceeds the app's input limit")
     target = folder / source.name
     if source.suffix.lower() in (".heic", ".heif"):
-        image = ObjCClass("UIImage").imageWithContentsOfFile_(str(source))
+        image = UIImage.imageWithContentsOfFile_(str(source))
         if image is None:
             raise OSError("Could not decode the iPhone photo")
         target = target.with_suffix(".png")
@@ -132,22 +175,33 @@ def copy_document(url, folder):
     return target
 
 
+def finish(result, value=None, *, error=None):
+    if not result.done():
+        if error is None:
+            result.set_result(value)
+        else:
+            result.set_exception(error)
+
+
 class FilesDelegate(NSObject):
     @objc_method
     def documentPicker_didPickDocumentsAtURLs_(self, picker, urls) -> None:
+        if self.result.done() or not len(urls):
+            finish(self.result)
+            return
         url = urls[0]
         accessed = url.startAccessingSecurityScopedResource()
         try:
-            self.result.set_result(copy_document(url, self.folder))
+            finish(self.result, copy_document(url, self.folder))
         except (OSError, ValueError) as error:
-            self.result.set_exception(error)
+            finish(self.result, error=error)
         finally:
             if accessed:
                 url.stopAccessingSecurityScopedResource()
 
     @objc_method
     def documentPickerWasCancelled_(self, picker) -> None:
-        self.result.set_result(None)
+        finish(self.result)
 
 
 class PhotosDelegate(NSObject):
@@ -155,7 +209,7 @@ class PhotosDelegate(NSObject):
     def picker_didFinishPicking_(self, picker, results) -> None:
         picker.dismissViewControllerAnimated_completion_(True, None)
         if not len(results):
-            self.result.set_result(None)
+            finish(self.result)
             return
         provider = results[0].itemProvider
 
@@ -166,9 +220,9 @@ class PhotosDelegate(NSObject):
                 # The provider owns this URL only for the duration of its callback.
                 target = copy_document(ObjCInstance(pointer), self.folder)
             except (OSError, ValueError) as exc:
-                self.loop.call_soon_threadsafe(self.result.set_exception, exc)
+                self.loop.call_soon_threadsafe(lambda error=exc: finish(self.result, error=error))
             else:
-                self.loop.call_soon_threadsafe(self.result.set_result, target)
+                self.loop.call_soon_threadsafe(finish, self.result, target)
 
         provider.loadFileRepresentationForTypeIdentifier_completionHandler_(
             "public.image", Block(completed, None, objc_id, objc_id))
@@ -188,6 +242,7 @@ async def pick_file(app, folder, *, picture):
         types = [UTType.typeWithIdentifier_(name) for name in (
             "com.adobe.pdf", "public.image", "org.openxmlformats.wordprocessingml.document")]
         picker = UIDocumentPicker.alloc().initForOpeningContentTypes_asCopy_(types, True)
+        picker.allowsMultipleSelection = False
         delegate = FilesDelegate.new()
     result = loop.create_future()
     delegate.result = result
@@ -197,15 +252,100 @@ async def pick_file(app, folder, *, picture):
     return await result
 
 
+def scanner_supported():
+    return bool(DocumentCamera.isSupported())
+
+
+async def camera_choice(app):
+    result = app.loop.create_future()
+    title, photo, scan = ("מצלמה", "צילום דף", "סריקת מסמך") if app.lang == "he" else (
+        "Camera", "Take a photo", "Scan a document")
+    sheet = ObjCClass("UIAlertController").alertControllerWithTitle_message_preferredStyle_(title, None, 0)
+    action = ObjCClass("UIAlertAction")
+    for label, value, style in ((scan, "scan", 0), (photo, "photo", 0), (app.t["cancel"], None, 1)):
+        def choose(unused, choice=value):
+            finish(result, choice)
+
+        sheet.addAction_(action.actionWithTitle_style_handler_(label, style, Block(choose, None, objc_id)))
+    if not present_sheet(app, sheet):
+        return None
+    # A native action may run as the sheet's dismissal begins.
+    choice = await result
+    while controller(app).presentedViewController == sheet:
+        await asyncio.sleep(0.05)
+    return choice
+
+
+def write_scan_pages(scan, folder):
+    """Write VisionKit's corrected pages in the order it returns them."""
+    count = int(scan.pageCount)
+    size = 0
+    for index in range(count):
+        page = folder / f"page-{index}.png"
+        toga.Image(scan.imageOfPageAtIndex_(index)).save(page)
+        size += page.stat().st_size
+        if size > MAX_BYTES:
+            raise ValueError("Document exceeds the app's input limit")
+    return count
+
+
+def close_scanner(scanner, result, value=None, *, error=None):
+    scanner.dismissViewControllerAnimated_completion_(True, Block(
+        lambda: finish(result, value, error=error), None))
+
+
+class ScannerDelegate(NSObject):
+    @objc_method
+    def documentCameraViewController_didFinishWithScan_(self, scanner, scan) -> None:
+        try:
+            count = write_scan_pages(scan, self.folder)
+        except (OSError, ValueError) as error:
+            close_scanner(scanner, self.result, error=error)
+        else:
+            close_scanner(scanner, self.result, count)
+
+    @objc_method
+    def documentCameraViewControllerDidCancel_(self, scanner) -> None:
+        close_scanner(scanner, self.result)
+
+    @objc_method
+    def documentCameraViewController_didFailWithError_(self, scanner, error) -> None:
+        close_scanner(scanner, self.result, error=OSError("The document scanner could not capture the page"))
+
+
+async def scan_document(app, folder):
+    result = app.loop.create_future()
+    delegate = ScannerDelegate.new()
+    delegate.result = result
+    delegate.folder = folder
+    scanner = DocumentCamera.new()
+    scanner.delegate = delegate
+    controller(app).presentViewController_animated_completion_(scanner, True, None)
+    return await result
+
+
+def present_sheet(app, sheet):
+    parent = controller(app)
+    if parent.presentedViewController is not None:
+        return False
+    if sheet.popoverPresentationController is not None:
+        sheet.popoverPresentationController.sourceView = parent.view
+        sheet.popoverPresentationController.sourceRect = parent.view.bounds
+    parent.presentViewController_animated_completion_(sheet, True, None)
+    return True
+
+
 async def share(app, name, data=None):
     """Keep exported bytes private until the user chooses where to share or save."""
     loop = asyncio.get_running_loop()
     result = loop.create_future()
 
     def dismissed(activity, completed, returned_items, error):
-        loop.call_soon_threadsafe(result.set_result, bool(completed))
+        loop.call_soon_threadsafe(finish, result, bool(completed))
 
-    with TemporaryDirectory(prefix="heocr-share-", dir=app.paths.cache) as work:
+    cache = Path(app.paths.cache)
+    cache.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="heocr-share-", dir=cache) as work:
         if data is None:
             item = name
         else:
@@ -214,9 +354,6 @@ async def share(app, name, data=None):
             item = NSURL.fileURLWithPath_(str(path))
         sheet = UIActivity.alloc().initWithActivityItems_applicationActivities_([item], None)
         sheet.completionWithItemsHandler = Block(dismissed, None, objc_id, c_bool, objc_id, objc_id)
-        parent = controller(app)
-        if sheet.popoverPresentationController is not None:
-            sheet.popoverPresentationController.sourceView = parent.view
-            sheet.popoverPresentationController.sourceRect = parent.view.bounds
-        parent.presentViewController_animated_completion_(sheet, True, None)
+        if not present_sheet(app, sheet):
+            return False
         return await result
