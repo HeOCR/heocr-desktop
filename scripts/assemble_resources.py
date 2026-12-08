@@ -63,6 +63,25 @@ def model(name: str, pin: dict) -> Path:
     return cached
 
 
+def published_heocr_wheel(pin):
+    """Resolve the exact public artifact for a staged wheel's version and digest."""
+    import urllib.error
+
+    name = f"heocr-{pin['version']}-py3-none-any.whl"
+    endpoint = f"https://pypi.org/pypi/heocr/{pin['version']}/json"
+    try:
+        with urllib.request.urlopen(endpoint, timeout=20) as response:  # noqa: S310 - PyPI HTTPS
+            files = json.load(response)["urls"]
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            sys.exit(f"HeOCR {pin['version']} is not published on PyPI. Stage the exact candidate wheel first.")
+        raise
+    for file in files:
+        if file["filename"] == name and file["digests"]["sha256"] == pin["sha256"]:
+            return {"url": file["url"], "sha256": pin["sha256"]}
+    sys.exit(f"The published {name} does not match the staged candidate")
+
+
 def heocr_wheel(*, mobile: bool = False, pin_key: str | None = None) -> Path:
     """Resolve the hash-pinned release wheel or the source-pinned rehearsal build."""
     import re
@@ -76,6 +95,8 @@ def heocr_wheel(*, mobile: bool = False, pin_key: str | None = None) -> Path:
         if required != {pin["version"]}:
             sys.exit(f"pyproject.toml requires heocr {sorted(required)}; pins.json {key} is {pin['version']}")
     wheel = ROOT / "build" / "wheels" / name if "commit" in pin else model(name, pin)
+    if not wheel.is_file() and key == "heocr_ios_wheel":
+        return model(name, published_heocr_wheel(pin))
     if not wheel.is_file():
         sys.exit(f"{wheel} is missing: run scripts/prebuild_wheels.py first")
     if "sha256" in pin and sha256(wheel) != pin["sha256"]:

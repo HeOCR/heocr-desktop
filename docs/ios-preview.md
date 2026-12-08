@@ -55,13 +55,36 @@ Copy and JSON output, a PDF text layer and OCR of a scanned PDF. It supplies
 invented file selections through the Files picker’s native delegate on a fresh
 simulator. Test the system camera on an iPhone.
 
-## Signing
+## TestFlight archive and upload
 
-The simulator uses the local Xcode build and requires no distribution
-credentials. Use the app's Apple Developer team for the device archive.
-Make the archive with automatic signing and
-`xcodebuild -allowProvisioningUpdates`, passing the App Store Connect
-authentication key path, key ID and issuer ID from the private release
-configuration. Keep those credentials outside the repository and command
-logs. Internal TestFlight requires the App Store Connect app record and a
-successful signed upload.
+Before PyPI publication, place the pipeline candidate wheel in `build/wheels/`.
+The iOS wheel pin records its SHA-256 and source commit. After publication the
+stager can retrieve the matching wheel from PyPI. The archive script verifies
+the wheel against the release pin. Match the staged app against the published
+engine before any public distribution.
+
+After staging and running the simulator smoke, build the normal Briefcase app
+to select its `mobile` entry point. Use a fresh output directory per archive.
+
+```sh
+briefcase update iOS -a mobile --no-input
+python scripts/ios_patch_xcode.py
+briefcase build iOS -a mobile --no-input
+scripts/ios_testflight.sh --dry-run dist/ios-archive-check
+```
+
+The dry run builds an arm64 device archive, verifies its release identity and
+privacy manifest, and writes the export options. It requires no signing account.
+With the bundle ID and App Store Connect app record in place, set
+`HEOCR_IOS_TEAM_ID` to the app's Developer team ID and run
+`scripts/ios_testflight.sh --upload dist/ios-internal`. The script uses the
+owner's 0600 `appstoreconnect.env` and `appstoreconnect.p8` files under
+`~/.config/heocr`, enables automatic provisioning, and uploads for internal
+TestFlight. After the build processes, answer any outstanding export prompts
+and confirm the build is assigned to the internal group **HeOCR testers**.
+
+The archive privacy manifest declares on-device file metadata access, elapsed
+time measurement, and the free-space display. The generated Xcode project
+omits the template's automatic encryption exemption. The Python runtime
+includes standard OpenSSL support, so review the actual export questions in
+App Store Connect before distribution.
