@@ -886,14 +886,14 @@ class HeOCR(toga.App):
     def copy_diagnostics(self):
         """Copy how the last file was read (structure only, no text, no file name), for a bug report."""
         self.close_sheet()
+        versions = self.versions()
         if self.last is not None:
             result, copied, declared = self.last
-            report = diagnostics.report(result, app="heocr_mobile", app_version=__version__, input_bytes=copied, declared_bytes=declared)
+            report = diagnostics.report(result, app="heocr_mobile", app_version=versions["app"],
+                                        input_bytes=copied, declared_bytes=declared)
         else:
-            import heocr
-
-            report = {"app": "heocr_mobile", "app_version": __version__, "heocr": getattr(heocr, "__version__", "unknown")}
-        report["tesseract"] = self.versions()["tesseract"]
+            report = {"app": "heocr_mobile", "app_version": versions["app"], "heocr": versions["heocr"]}
+        report["tesseract"] = versions["tesseract"]
         report["phone"] = device.phone()
         report["error"] = self.last_error
         device.copy_text(diagnostics.text(report))

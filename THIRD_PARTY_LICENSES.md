@@ -107,7 +107,7 @@ ship the corresponding SIL Open Font License 1.1 texts in their resources.
 
 ## Android app
 
-The Android preview packages the Python code from the same hash-pinned heocr 0.4.5 wheel. Its build omits the ONNX Runtime dependency and ONNX weights. It reads scans and photos with Tesseract and the bundled HeOCR modern Hebrew model. Its other traineddata are the pinned stock Hebrew and English files. The Settings-enabled build also bundles the pinned HeOCR old-print, literature and pointed Tesseract models (Apache-2.0 with bundled license and NOTICE files). It builds Pillow for Android with `scripts/build_pillow_android.py`.
+The Android beta packages the Python code from the hash-pinned [heocr 0.4.7 wheel](https://pypi.org/project/heocr/0.4.7/). Its build omits the ONNX Runtime dependency and ONNX weights. It reads scans and photos with Tesseract and the bundled HeOCR modern Hebrew model. It also bundles the pinned stock Hebrew and English and HeOCR old-print, literature and pointed Tesseract models (Apache-2.0 with bundled licence and NOTICE files). It builds Pillow for Android with `scripts/build_pillow_android.py`.
 
 The Android build bundles these components:
 

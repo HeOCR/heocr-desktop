@@ -114,9 +114,9 @@
     "sha256": "f9567a423f649b58bf3156af55b9f253a4d11aec79d572800a3a7661b417572e"
   },
   "heocr_mobile_wheel": {
-    "version": "0.4.5",
-    "url": "https://files.pythonhosted.org/packages/46/16/9168b19de8e396d0b93c7b7ab17d9eb4524231ba8c953a765748e2415282/heocr-0.4.5-py3-none-any.whl",
-    "sha256": "ebabad13ac3f5f15567a7abd7c5db7f7da7ea7dea436f93cd4f4aaac290e0923"
+    "version": "0.4.7",
+    "url": "https://files.pythonhosted.org/packages/f0/ff/73ac09b0d011076e95021517bf244e3441ffa04c13582b67cb4307f2860b/heocr-0.4.7-py3-none-any.whl",
+    "sha256": "2de990ea13641defcd284b9c49b1c4976c3004842f6942b3d8f9d86c22fff8b7"
   },
   "heocr_ios_wheel": {
     "version": "0.4.7",
