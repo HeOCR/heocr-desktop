@@ -67,7 +67,9 @@ for line in sys.stdin:
     }
     xcode_private "${archive_args[@]}" "${auth[@]}" CODE_SIGN_STYLE=Automatic archive
 else
-    xcodebuild "${archive_args[@]}" CODE_SIGNING_ALLOWED=NO EXPANDED_CODE_SIGN_IDENTITY=- archive
+    # The app and its embedded extension need matching signatures for archive validation.
+    xcodebuild "${archive_args[@]}" CODE_SIGN_STYLE=Manual CODE_SIGNING_ALLOWED=YES \
+        CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES archive
 fi
 
 PYTHONPATH="$root/scripts" python3 - "$root/pyproject.toml" "$archive" "$options" <<'PY'
@@ -110,8 +112,8 @@ with open(options, "wb") as stream:
 print(f"Validated {version} device archive and TestFlight export options.")
 PY
 plutil -lint "$options"
+codesign --verify --deep --strict "$archive/Products/Applications/HeOCR.app"
 if [[ $mode == --upload ]]; then
-    codesign --verify --deep --strict "$archive/Products/Applications/HeOCR.app"
     xcode_private -exportArchive -archivePath "$archive" -exportOptionsPlist "$options" \
         -exportPath "$output/distribution" "${auth[@]}"
 else

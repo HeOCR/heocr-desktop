@@ -108,7 +108,7 @@ jobs:
       - name: Smoke the app on a headless iPhone simulator
         if: inputs.verify_preview
         run: DEVELOPER_DIR="$HEOCR_XCODE" scripts/ios_smoke.sh build/mobile/ios/xcode/build/Debug-iphonesimulator/HeOCR.app dist/ios-smoke
-      - name: Verify a custom identity in an unsigned iOS archive
+      - name: Verify a custom identity in a local iOS archive
         if: inputs.verify_preview
         run: |
           export DEVELOPER_DIR="$HEOCR_XCODE"

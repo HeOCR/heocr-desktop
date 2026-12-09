@@ -134,8 +134,9 @@ DEVELOPER_DIR="$heocr_xcode" briefcase build iOS -a mobile --no-input
 DEVELOPER_DIR="$heocr_xcode" scripts/ios_testflight.sh --dry-run dist/ios-archive-check
 ```
 
-The dry run builds an unsigned arm64 device archive, verifies both targets'
-identity and the privacy manifest, and writes the export options.
+The dry run builds an arm64 device archive with an ad hoc signature,
+verifies both targets' identity and the privacy manifest, and writes the
+export options. It uses no Apple account credentials.
 For an authorised internal upload, use the local identity config with the
 selected team's ID, registered App IDs, App Group and App Store Connect app
 record. Set `HEOCR_IOS_ASC_ENV_FILE` and `HEOCR_IOS_ASC_KEY_FILE` to that
