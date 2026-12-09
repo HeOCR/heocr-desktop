@@ -29,6 +29,14 @@ Builds:
       - export PIP_CONFIG_FILE=/dev/null PIP_INDEX_URL=https://pypi.org/simple PIP_EXTRA_INDEX_URL=
       - export ANDROID_NDK_HOME=$$NDK$$
       - python -m pip install briefcase==0.4.7
+      - |-
+        # cibuildwheel 4.3.5 expects this Maven Central target archive.
+        cache="${XDG_CACHE_HOME:-$HOME/.cache}/cibuildwheel"
+        name=python-3.13.15-aarch64-linux-android.tar.gz
+        mkdir -p "$cache"
+        curl --fail --location --retry 3 --output "$cache/$name" \
+          "https://maven-central.storage-download.googleapis.com/maven2/com/chaquo/python/python/3.13.15/$name"
+        printf '%s  %s\n' a51d1e153f68f1c40f612a5431e9f79870d993da795173b3d27564e42b056271 "$cache/$name" | sha256sum -c
       - python scripts/build_tesseract.py --target android-arm64 --out build/tess/android-arm64
       - python scripts/build_pillow_android.py --deps build/tess/android-arm64/deps --out build/android-wheels
       - python scripts/build_numpy_android.py --out build/android-wheels
