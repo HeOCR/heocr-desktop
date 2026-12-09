@@ -115,7 +115,7 @@ requires = []
 # ---------------------------------------------------------------------------------------------
 [tool.briefcase.app.heocr_mobile]
 formal_name = "HeOCR"
-version = "0.4.8"
+version = "0.4.8.3"
 description = "Hebrew text out of photos and documents, fully offline"
 long_description = """HeOCR reads Hebrew text out of photos, PDFs, Word files and images, on the \
 phone itself. It has no internet permission: nothing you read ever leaves the phone."""
@@ -123,7 +123,7 @@ sources = ["src/heocr_mobile", "src/heocr_desktop"]
 icon = "icons/heocr"
 requires = [
   # Staged by prepare_android_heocr.py from the hash-pinned mobile engine release.
-  "./build/android-wheels/heocr-0.4.8-py3-none-any.whl",
+  "./build/android-wheels/heocr-0.4.8.3-py3-none-any.whl",
   "./build/android-wheels/numpy-2.5.5-cp313-cp313-android_24_arm64_v8a.whl",
   "pypdfium2==5.15.2",
   "Pillow==13.0.0",  # built for Android by scripts/build_pillow_android.py (Pillow has no Android wheels)
@@ -135,6 +135,9 @@ test_requires = ["pytest"]
 permission.camera = "HeOCR reads the text in photos you take. Photos stay on this phone."
 
 [tool.briefcase.app.heocr_mobile.android]
+# Briefcase derives the version code from the first three numbers only (0.4.8.3 would give 40800), so the
+# fourth goes into the last two digits here. Raise it with every Android release.
+version_code = "40803"
 requires = ["toga-android==0.5.7"]
 # The design's launcher (white ground, the owner's choice) and splash, under the names Briefcase reads:
 # design/android/launcher/briefcase/ and splash/briefcase/. scripts/android_design_res.py adds the rest.
@@ -234,7 +237,7 @@ splash_background_color = "#FFFFFF"
 sources = ["src/mobile", "build/ios-sources/heocr_mobile", "build/ios-sources/heocr_desktop"]
 test_sources = ["build/ios-tests/tests"]
 requires = [
-  "./build/ios-wheels/heocr-0.4.8-py3-none-any.whl",
+  "./build/ios-wheels/heocr-0.4.8.3-py3-none-any.whl",
   "./build/ios-wheels/pypdfium2-5.15.2-py3-none-any.whl",
   "numpy==2.5.2.post1",
   "Pillow==13.0.0",
