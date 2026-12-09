@@ -28,7 +28,22 @@ Builds:
       - . /tmp/heocr-venv/bin/activate
       - export PIP_CONFIG_FILE=/dev/null PIP_INDEX_URL=https://pypi.org/simple PIP_EXTRA_INDEX_URL=
       - export ANDROID_NDK_HOME=$$NDK$$
-      - python -m pip install briefcase==0.4.7
+      - python -m pip install briefcase==0.4.7 cibuildwheel==4.3.5
+      - |-
+        {
+          python - <<'PY'
+        from importlib.util import find_spec
+        from pathlib import Path
+
+        # NumPy embeds cibuildwheel's target Python path in its build configuration and ELF files.
+        path = Path(find_spec("cibuildwheel.__main__").origin)
+        text = path.read_text()
+        old = 'tmp_path = Path(mkdtemp(prefix="cibw-run-")).resolve(strict=True)'
+        assert text.count(old) == 1, "Review the pinned cibuildwheel temp-directory setup"
+        stable = 'tmp_path = Path("/tmp/heocr-fdroid-cibuildwheel")\n    tmp_path.mkdir(mode=0o700)'
+        path.write_text(text.replace(old, stable))
+        PY
+        }
       - |-
         # cibuildwheel 4.3.5 expects this Maven Central target archive.
         cache="${XDG_CACHE_HOME:-$HOME/.cache}/cibuildwheel"
