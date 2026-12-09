@@ -1,15 +1,21 @@
-# Draft only — owner to complete and submit
+# New App: io.github.heocr.heocr_mobile
 
-Title: New App: io.github.heocr.heocr_mobile
+**Maintainer handoff. Submit after the checks in the F-Droid audit are resolved.**
 
-HeOCR extracts Hebrew text from documents and images on the device. The Android app is Apache-2.0 and the source is https://github.com/HeOCR/heocr-desktop. Its fastlane metadata is in the source tree. It requests no Internet permission; OCR models and Tesseract are bundled. No anti-features have been identified in the current review.
+HeOCR reads Hebrew PDFs, Word documents and images on an arm64 Android device. It reads a PDF’s text layer when available and uses bundled Tesseract and Hebrew models for scans and photos. It requests no Internet permission. The app is Apache-2.0 and its source, icon, descriptions and invented-page screenshots are public.
 
-This proposal is **not ready to submit**. Replace this paragraph after resolving the audit in `docs/stores/f-droid.md` and provide:
+- Website [heocr.org](https://heocr.org)
+- [Source](https://github.com/HeOCR/heocr-desktop) and [Android 0.4.7 β release](https://github.com/HeOCR/heocr-desktop/releases/tag/android-v0.4.7)
+- App ID `io.github.heocr.heocr_mobile`, version `0.4.7`, code `40700`, source commit `fc7965b82720bfeaee7e524fc3cb1953cc75d400`
+- [Buildserver probe and logs](https://github.com/HeOCR/heocr-desktop/actions/runs/48230709648)
+- [F-Droid audit and provenance](https://github.com/HeOCR/heocr-desktop/blob/codex/fdroid-047/docs/stores/f-droid.md) and [licence inventory](https://github.com/HeOCR/heocr-desktop/blob/android-v0.4.7/THIRD_PARTY_LICENSES.md)
 
-- Released tag and exact commit: [owner to fill]; APK version name/code and application ID: [verified values].
-- Buildserver test and scanner results: [commands, version and outcome]. List required srclibs, patches, network inputs and binary exceptions, with hashes, sources and licences.
-- Full Android runtime and build dependency licence/provenance inventory: [link]. Include the release wheel URLs and hashes, locally built Pillow record and build log showing Chaquopy resolving from the staged wheels with indexes disabled. Explain the separate Chaquopy Maven/Python artifacts, PDFium wheel, vcpkg bootstrap and traineddata treatment.
-- Fastlane validation and age/eligibility evidence: [results].
-- Known limitations and reviewer questions: [details].
+The recipe builds Tesseract, Pillow and NumPy from source. It uses the pinned PyPI and Maven packages documented in the audit. All four HeOCR model deposits and associated notices match the release hashes. Android pip installs exclusively from the staged wheelhouse. Please review the embedded PDFium and Chaquopy components and the listed host-tool prebuilts under the inclusion policy.
 
-The accompanying YAML is an experimental, disabled placeholder; do not submit it as a working recipe. This draft does not request reproducible upstream-signed binaries. F-Droid's normal signing is assumed pending maintainer decision.
+The proposed initial distribution uses F-Droid signing. The published beta is independently signed upstream. No upstream verification fields are requested. No non-free library or runtime network feature is declared. The audit tracks the remaining verification and eligibility decisions.
+
+## Before opening the MR
+
+- Resolve the build, binary scanner and dependency review gates in the audit. Attach the final honest build, scanner and reproducibility outcomes.
+- Supply an applicable public-development eligibility exception with evidence, or wait for three months of active Android development.
+- Copy the YAML to `metadata/io.github.heocr.heocr_mobile.yml` and add the English and Hebrew `40700.txt` files under the app’s localized metadata. Remove the candidate build’s `disable` field when the maintainer has approved enabling it. Leave automatic updates off until a verified update scheme is agreed.

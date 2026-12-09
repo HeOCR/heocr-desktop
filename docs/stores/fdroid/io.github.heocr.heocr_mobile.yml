@@ -21,7 +21,7 @@ Builds:
     sudo:
       - apt-get -o quiet=0 update
       - apt-get -o quiet=0 install -y python3 python3-venv python3-pip openjdk-21-jdk-headless build-essential cmake ninja-build git curl zip unzip pkg-config
-    ndk: r27c
+    ndk: 30.0.16248370
     build:
       - set -o pipefail
       - python3 -m venv /tmp/heocr-venv

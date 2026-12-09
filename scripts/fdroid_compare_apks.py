@@ -1,8 +1,11 @@
 """Compare APK payloads independently of ZIP metadata and signing."""
 import hashlib
+import re
 import sys
 from pathlib import Path
 from zipfile import ZipFile
+
+SIGNATURE = re.compile(r"META-INF/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC)|SIG-[^/]+)", re.IGNORECASE)
 
 
 def entries(path):
@@ -10,7 +13,7 @@ def entries(path):
         return {
             name: hashlib.sha256(apk.read(name)).hexdigest()
             for name in apk.namelist()
-            if not name.endswith("/") and not name.startswith("META-INF/")
+            if not name.endswith("/") and not SIGNATURE.fullmatch(name)
         }
 
 
