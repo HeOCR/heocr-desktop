@@ -1,0 +1,1 @@
+HeOCR 0.4.7 preserves footnote links inside Word table cells and explicit text direction. For tables recovered beneath a PDF’s OCR text layer, the output record distinguishes empty cells from cells with unread ink.

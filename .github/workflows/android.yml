@@ -8,16 +8,22 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      fdroid:
+        description: Rebuild Android 0.4.7 twice in the F-Droid buildserver image
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.ref }}-${{ inputs.fdroid && 'fdroid' || 'regular' }}
   cancel-in-progress: true
 
 jobs:
   tesseract:
+    if: '!inputs.fdroid'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -70,6 +76,7 @@ jobs:
           path: build/android-wheels
 
   fdroid-metadata:
+    if: '!inputs.fdroid'
     # The draft F-Droid recipe (docs/stores/fdroid/) and the store texts, as fdroidserver reads them.
     runs-on: ubuntu-24.04
     steps:
@@ -300,3 +307,72 @@ jobs:
           name: heocr-android-arm64-debug-apk
           path: dist/HeOCR-android-arm64-debug.apk
           retention-days: 14
+
+  fdroid-buildserver:
+    if: inputs.fdroid
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2]
+    env:
+      FDROID_IMAGE: registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie@sha256:dee12d536b891127ee984a699ce6542486f652b740f9f8ed56a9fa5b9c8a2bf2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build from the release commit and scan the APK
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/fdroid-evidence"
+          {
+            echo "Image: $FDROID_IMAGE"
+            docker run --rm --platform linux/amd64 \
+              --mount "type=bind,src=$PWD,dst=/source,readonly" \
+              --mount "type=bind,src=$RUNNER_TEMP/fdroid-evidence,dst=/evidence" \
+              "$FDROID_IMAGE" bash /source/scripts/fdroid_buildserver.sh
+          } 2>&1 | tee "$RUNNER_TEMP/fdroid-evidence/build.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fdroid-buildserver-${{ matrix.copy }}
+          path: ${{ runner.temp }}/fdroid-evidence/
+          retention-days: 14
+
+  fdroid-reproducibility:
+    if: inputs.fdroid
+    needs: fdroid-buildserver
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fdroid-buildserver-*
+      - name: Compare independent APKs and check the public beta signature
+        shell: bash
+        run: |
+          curl --fail --location --retry 3 --output upstream.apk \
+            https://github.com/HeOCR/heocr-desktop/releases/download/android-v0.4.7/HeOCR-android-0.4.7-arm64.apk
+          echo '4f4f84b7f44f905e2461d2e06cb7b10861862b9902f650f22692d8457e901f6f  upstream.apk' | sha256sum -c
+          python3 -m venv "$RUNNER_TEMP/apk-check"
+          "$RUNNER_TEMP/apk-check/bin/pip" install apksigcopier==1.1.1
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$RUNNER_TEMP/apk-check/bin:$PATH"
+          apksigner verify upstream.apk
+          first=fdroid-buildserver-1/rebuilt.apk
+          second=fdroid-buildserver-2/rebuilt.apk
+          sha256sum "$first" "$second" upstream.apk
+          python3 scripts/fdroid_compare_apks.py "$first" "$second" upstream.apk | tee "$RUNNER_TEMP/apk-comparison.txt"
+          if apksigcopier compare --unsigned upstream.apk "$first"; then
+            echo 'Upstream signature-copy verification passed' | tee -a "$RUNNER_TEMP/apk-comparison.txt"
+          else
+            echo 'Upstream signature-copy verification failed' | tee -a "$RUNNER_TEMP/apk-comparison.txt"
+          fi
+          cmp "$first" "$second"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fdroid-apk-comparison
+          path: ${{ runner.temp }}/apk-comparison.txt
