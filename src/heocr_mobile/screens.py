@@ -473,7 +473,10 @@ def settings(t, lang, choices, model_files, free, saved_size, can_set_locale):
                 f'<span>{hint}</span></div></{element}>')
 
     names = dict(zip(KINDS, (title for title, _ in t["kinds"])))
-    names.update({"heb": t["model_heb"], "eng": t["model_eng"]})
+    names.update({
+        "heb": t["model_heb"], "eng": t["model_eng"],
+        "photo_detector": t["model_photo_detector"], "photo_orientation": t["model_photo_orientation"],
+    })
     available = {key for key, _ in model_files}
     bilingual = choices.language == "heb+eng"
     kinds = "".join(

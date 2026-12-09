@@ -35,9 +35,13 @@ def native_library_dir() -> Path:
 def prepare() -> None:
     """Point the engine at the bundled Tesseract and stock models, and block the network."""
     engine.install_offline_guard()
+    from heocr_mobile import android_onnx
+
     pdf_fonts.configure()
+    native_dir = native_library_dir()
+    android_onnx.install(native_dir / "libncnn.so", RESOURCES / "models" / "photo")
     os.environ["HEOCR_MODELS"] = str(RESOURCES / "models")
-    engine.configure(tesseract=native_library_dir() / EXECUTABLE, tessdata=RESOURCES / "tessdata")
+    engine.configure(tesseract=native_dir / EXECUTABLE, tessdata=RESOURCES / "tessdata")
 
 
 def private_storage() -> Path:
@@ -58,6 +62,11 @@ def model_files():
         path = RESOURCES / "tessdata" / f"{choice}.traineddata"
         if path.is_file():
             rows.append((choice, path.stat().st_size))
+    photo = RESOURCES / "models" / "photo"
+    for key, name in (("photo_detector", "ppocrv5_mobile_det"), ("photo_orientation", "orient-v1")):
+        parts = (bundled_dir() / f"{name}.onnx", photo / f"{name}.param", photo / f"{name}.bin")
+        if all(path.is_file() for path in parts):
+            rows.append((key, sum(path.stat().st_size for path in parts)))
     return rows
 
 

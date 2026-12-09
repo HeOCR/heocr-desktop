@@ -51,7 +51,7 @@ def test_preview_engine_and_modern_hebrew_model():
     assert hashlib.sha256(weights.read_bytes()).hexdigest() == (
         "17b957f3998d334efda3208bdd49e334e7c4d4da760291e73fec7b013d5ca680"
     )
-    assert not list(weights.parent.glob("*.onnx"))
+    assert {path.stem for path in weights.parent.glob("*.onnx")} == {"ppocrv5_mobile_det", "orient-v1"}
     result = engine.convert(FIXTURES / "garden-scan.jpg", model="modern")
     assert result.kind == "ok"
     assert "heocr_modern_measured" in view.ocr_models(result.doc)
@@ -64,10 +64,26 @@ def test_android_refuses_the_network():
 
 
 def test_fixtures_read_as_on_the_desktop():
-    code = smoke.run(str(FIXTURES), resources=device.RESOURCES, learned_photos=False)
+    code = smoke.run(str(FIXTURES), resources=device.RESOURCES, learned_photos=True)
     report = json.loads((FIXTURES / "smoke-report.json").read_text("utf-8"))
     print(json.dumps(report, ensure_ascii=False, indent=2))
     assert code == 0 and report["ok"], report
+
+
+# Byte-for-byte reference from the packaged desktop 0.4.7 engine with Modern print.
+# The three photographs contain only the invented garden fixtures.
+@pytest.mark.parametrize(("name", "expected_sha256"), [
+    ("garden-photo.jpg", "3072dba5bc6cb3ee759b4076a0df4e0feee61e9bae13d1a1d8a32385154e5f12"),
+    ("garden-photo-head.jpg", "83f15d987349ac78e9883e8e641eeb6800edbb999855b0560cfa8dbd43d8d25e"),
+    ("garden-photo-side.jpg", "3fda23bffb6a26b30bce36ce204bd4d4c5fba44a3a75e79970ee28b3e1b4589e"),
+])
+def test_photo_text_matches_desktop(name, expected_sha256):
+    result = engine.convert(FIXTURES / name, model="modern")
+    assert result.kind == "ok"
+    assert "ocr_photo_pieces" in result.doc.pages[0].flags
+    assert "photo_detector:ppocrv5_mobile_det" in result.doc.components
+    assert "orientation:orient-v1.onnx" in result.doc.components
+    assert hashlib.sha256(result.doc.text.encode("utf-8")).hexdigest() == expected_sha256, result.doc.text
 
 
 def test_reads_with_bundled_stock_hebrew():
