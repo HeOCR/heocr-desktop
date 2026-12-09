@@ -11,6 +11,12 @@ mode=$1
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 project="$root/build/mobile/ios/xcode/HeOCR.xcodeproj"
 test -d "$project" || { echo 'Create and stage the Briefcase iOS project first.' >&2; exit 1; }
+team=$(PYTHONPATH="$root/scripts" python3 -c 'from ios_identity import load_identity; print(load_identity().team_id or "")')
+if [[ $mode == --upload ]]; then
+    : "${team:?Set team_id in the iOS identity config before enabling signing.}"
+    env_file="${HEOCR_IOS_ASC_ENV_FILE:?Set HEOCR_IOS_ASC_ENV_FILE to the selected team’s credentials file.}"
+    key_file="${HEOCR_IOS_ASC_KEY_FILE:?Set HEOCR_IOS_ASC_KEY_FILE to the selected team’s private key file.}"
+fi
 mkdir -p "$2"
 output=$(cd "$2" && pwd -P)
 archive="$output/HeOCR.xcarchive"
@@ -25,12 +31,11 @@ from assemble_resources import heocr_wheel
 
 heocr_wheel(pin_key="heocr_ios_wheel")
 PY
+python3 "$root/scripts/ios_patch_xcode.py"
 
 archive_args=(-project "$project" -scheme HeOCR -configuration Release -destination 'generic/platform=iOS'
               -derivedDataPath "$output/DerivedData" -archivePath "$archive")
 if [[ $mode == --upload ]]; then
-    env_file="$HOME/.config/heocr/appstoreconnect.env"
-    key_file="$HOME/.config/heocr/appstoreconnect.p8"
     for path in "$env_file" "$key_file"; do
         if [[ ! -f $path || -L $path || $(stat -f %Lp "$path") != 600 ]]; then
             echo 'App Store Connect signing files must exist with mode 600.' >&2
@@ -60,27 +65,34 @@ for line in sys.stdin:
     print(line, end="", flush=True)
 '
     }
-    team="$HEOCR_IOS_TEAM_ID"
-    xcode_private "${archive_args[@]}" "${auth[@]}" "DEVELOPMENT_TEAM=$team" CODE_SIGN_STYLE=Automatic archive
+    xcode_private "${archive_args[@]}" "${auth[@]}" CODE_SIGN_STYLE=Automatic archive
 else
-    team=DRYRUNONLY
     xcodebuild "${archive_args[@]}" CODE_SIGNING_ALLOWED=NO EXPANDED_CODE_SIGN_IDENTITY=- archive
 fi
 
-python3 - "$root/pyproject.toml" "$archive" "$options" "$team" <<'PY'
+PYTHONPATH="$root/scripts" python3 - "$root/pyproject.toml" "$archive" "$options" <<'PY'
 import plistlib
 import sys
 import tomllib
 from pathlib import Path
 
-project, archive, options, team = sys.argv[1:]
+from ios_identity import load_identity
+
+project, archive, options = sys.argv[1:]
+identity = load_identity()
 app = Path(archive) / "Products/Applications/HeOCR.app"
 with open(project, "rb") as stream:
     version = tomllib.load(stream)["tool"]["briefcase"]["app"]["mobile"]["version"]
 info = plistlib.loads((app / "Info.plist").read_bytes())
 if (info["CFBundleIdentifier"], info["CFBundleShortVersionString"], info["MainModule"]) != (
-        "io.github.heocr.mobile", version, "mobile"):
+        identity.bundle_id, version, "mobile"):
     sys.exit("The archive does not contain the requested release app.")
+share = plistlib.loads((app / "PlugIns/HeOCRShare.appex/Info.plist").read_bytes())
+if (share["CFBundleIdentifier"], share["CFBundleShortVersionString"], share["CFBundleVersion"]) != (
+        identity.share_bundle_id, version, info["CFBundleVersion"]):
+    sys.exit("The archive does not contain the requested Share extension.")
+if info["HeOCRShareGroup"] != identity.app_group or share["HeOCRShareGroup"] != identity.app_group:
+    sys.exit("The archive does not use the configured App Group.")
 if (app / "app/tests").exists():
     sys.exit("The archive contains test sources.")
 if info.get("ITSAppUsesNonExemptEncryption") is not False:
@@ -92,7 +104,7 @@ engine = app / f"app_packages/heocr-{version}.dist-info/METADATA"
 if not engine.is_file():
     sys.exit("The archive does not contain the requested HeOCR engine.")
 with open(options, "wb") as stream:
-    plistlib.dump({"method": "app-store-connect", "destination": "upload", "teamID": team,
+    plistlib.dump({"method": "app-store-connect", "destination": "upload", "teamID": identity.team_id or "DRYRUNONLY",
                    "signingStyle": "automatic", "testFlightInternalTestingOnly": True,
                    "uploadSymbols": False}, stream)
 print(f"Validated {version} device archive and TestFlight export options.")

@@ -60,6 +60,10 @@ def language():
     return "he" if code == "he" else "en"
 
 
+def bundle_id():
+    return str(NSBundle.mainBundle.bundleIdentifier)
+
+
 def apply_strings(text, lang):
     # Android's permission statement does not apply to the iPhone.
     copy = dict(text)

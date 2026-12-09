@@ -902,4 +902,4 @@ class HeOCR(toga.App):
 
 
 def main():
-    return HeOCR("HeOCR", "io.github.heocr.mobile" if IOS else "io.github.heocr.heocr_mobile")
+    return HeOCR("HeOCR", device.bundle_id() if IOS else "io.github.heocr.heocr_mobile")

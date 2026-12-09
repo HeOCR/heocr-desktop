@@ -1,7 +1,7 @@
 # iPhone preview
 
-The Briefcase app `mobile` uses bundle ID `io.github.heocr.mobile`. It shares
-the offline Hebrew and English reader, result screens and saved history with
+The Briefcase app `mobile` shares the offline Hebrew and English reader,
+result screens and saved history with
 Android. Use **Open file** to pick a PDF, Word document or image from Files, or
 **Photo library** to choose an image. The result share menu opens the iOS share
 sheet with plain text, a `.txt` or `.docx` file, or the JSON record.
@@ -10,9 +10,22 @@ From Photos or Files, share one supported file to **HeOCR** and choose **Save
 to HeOCR**. Open or return to HeOCR to read the oldest waiting file. The
 extension stores the input in a private App Group directory excluded from
 backup. The app removes the queued copy after accepting it into its read
-cache. The Share extension uses bundle ID `io.github.heocr.mobile.share`.
-Physical-device signing requires the same `group.io.github.heocr.mobile` App
-Group capability on both App IDs and in both provisioning profiles.
+cache. Physical-device signing requires the configured App Group capability
+on both App IDs and in both provisioning profiles.
+
+## iOS build identity
+
+`ios/identity.json` supplies the simulator defaults. For another Apple team,
+copy that file outside the checkout and set `HEOCR_IOS_CONFIG` to its path.
+Set `team_id`, `bundle_id`, `share_bundle_id` and `app_group` together.
+The Share extension ID must begin with the full app ID followed by a dot.
+Leave `team_id` null for a simulator-only configuration.
+
+Run `python scripts/ios_patch_xcode.py` with the selected config after
+creating or updating the Briefcase project. The patch applies the identifiers
+to both Xcode targets. Keep the same `HEOCR_IOS_CONFIG` when running the
+smoke test or archiving. For a custom bundle ID, launch with `simctl` using
+the app's built `CFBundleIdentifier`.
 
 The app embeds Tesseract 5.5.3 and the same traineddata pins used by the other
 HeOCR apps. The iOS transport runs the released reader's recognition requests
@@ -59,6 +72,7 @@ checks. These commands work without opening Xcode or Simulator.
 
 ```sh
 briefcase update iOS -a mobile --test --no-input
+python scripts/ios_patch_xcode.py
 briefcase build iOS -a mobile --test --no-input
 scripts/ios_smoke.sh build/mobile/ios/xcode/build/Debug-iphonesimulator/HeOCR.app dist/ios-smoke
 briefcase update iOS -a mobile --no-input
@@ -120,15 +134,16 @@ DEVELOPER_DIR="$heocr_xcode" briefcase build iOS -a mobile --no-input
 DEVELOPER_DIR="$heocr_xcode" scripts/ios_testflight.sh --dry-run dist/ios-archive-check
 ```
 
-The dry run builds an arm64 device archive, verifies its release identity and
-privacy manifest, and writes the export options. It requires no signing account.
-With the bundle ID and App Store Connect app record in place, set
-`HEOCR_IOS_TEAM_ID` to the app's Developer team ID and run
-`DEVELOPER_DIR="$heocr_xcode" scripts/ios_testflight.sh --upload dist/ios-internal`. The script uses the
-owner's 0600 `appstoreconnect.env` and `appstoreconnect.p8` files under
-`~/.config/heocr`, enables automatic provisioning, and uploads for internal
-TestFlight. After the build processes, confirm it is assigned to the internal
-group **HeOCR testers**.
+The dry run builds an unsigned arm64 device archive, verifies both targets'
+identity and the privacy manifest, and writes the export options.
+For an authorised internal upload, use the local identity config with the
+selected team's ID, registered App IDs, App Group and App Store Connect app
+record. Set `HEOCR_IOS_ASC_ENV_FILE` and `HEOCR_IOS_ASC_KEY_FILE` to that
+team's 0600 credentials and private-key files outside the repository.
+The credentials file supplies `ASC_KEY_ID` and `ASC_ISSUER_ID`.
+Run `DEVELOPER_DIR="$heocr_xcode" scripts/ios_testflight.sh --upload dist/ios-internal`.
+After the build processes, confirm it is assigned to the internal group
+**HeOCR testers**.
 
 The archive privacy manifest declares on-device file metadata access, elapsed
 time measurement, and the free-space display. The generated iOS `Info.plist`

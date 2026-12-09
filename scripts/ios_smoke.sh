@@ -10,7 +10,21 @@ root=$(cd "$(dirname "$0")/.." && pwd -P)
 info="$app/Info.plist"
 test "$(/usr/libexec/PlistBuddy -c 'Print :MainModule' "$info")" = tests.mobile
 bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$info")
-test "$bundle" = io.github.heocr.mobile
+group=$(/usr/libexec/PlistBuddy -c 'Print :HeOCRShareGroup' "$info")
+PYTHONPATH="$root/scripts" python3 - "$app" <<'PY'
+import plistlib
+import sys
+from pathlib import Path
+
+from ios_identity import load_identity
+
+identity = load_identity()
+app = Path(sys.argv[1])
+for package, bundle in ((app, identity.bundle_id), (app / "PlugIns/HeOCRShare.appex", identity.share_bundle_id)):
+    info = plistlib.loads((package / "Info.plist").read_bytes())
+    if (info["CFBundleIdentifier"], info["HeOCRShareGroup"]) != (bundle, identity.app_group):
+        sys.exit(f"{package.name} does not match the iOS identity config")
+PY
 
 sdk_version=$(xcrun --sdk iphonesimulator --show-sdk-version)
 sim_target=$(xcrun simctl list runtimes available -j | python3 -c '
@@ -52,7 +66,6 @@ xcrun simctl boot "$sim"
 xcrun simctl bootstatus "$sim" -b
 xcrun simctl install "$sim" "$app"
 test -x "$app/PlugIns/HeOCRShare.appex/HeOCRShare"
-group=$(/usr/libexec/PlistBuddy -c 'Print :HeOCRShareGroup' "$info")
 inbox="$(xcrun simctl get_app_container "$sim" "$bundle" "$group")/Shared Documents"
 scratch=$(mktemp -d "$output/.share-smoke.XXXXXX")
 xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios17.0-simulator \
