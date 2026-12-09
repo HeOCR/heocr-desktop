@@ -13,6 +13,7 @@ from rubicon.objc import Block, NSObject, ObjCClass, ObjCInstance, objc_const, o
 from rubicon.objc.runtime import autoreleasepool, load_library
 
 from heocr_desktop import engine
+from heocr_mobile import photo_inference
 from heocr_mobile.device import MAX_BYTES, RESOURCES
 from heocr_mobile.device import model_files as model_files
 from heocr_mobile.device import saved_photo_uri as saved_photo_uri
@@ -40,6 +41,7 @@ def prepare():
     engine.install_offline_guard()
     os.environ["HEOCR_MODELS"] = str(RESOURCES / "models")
     frameworks = Path(str(NSBundle.mainBundle.privateFrameworksPath))
+    photo_inference.install(frameworks / "HeOCRPhoto.framework/HeOCRPhoto", RESOURCES / "models/photo")
     executable = frameworks / "Tesseract.framework/Tesseract"
     install(executable)
     engine.configure(tesseract=executable, tessdata=RESOURCES / "tessdata")

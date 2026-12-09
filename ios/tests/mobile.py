@@ -1,6 +1,7 @@
 """Exercise the iOS app and its native packages using the repository's invented pages."""
 
 import asyncio
+import hashlib
 import json
 import socket
 import traceback
@@ -106,6 +107,22 @@ class SmokeApp(HeOCR):
         if kind is not None:
             assert not path.exists()
 
+    async def photo_text_matches_desktop(self):
+        # Exact UTF-8 from the packaged desktop 0.4.7 app on the invented garden photos.
+        expected = {
+            "garden-photo.jpg": "3072dba5bc6cb3ee759b4076a0df4e0feee61e9bae13d1a1d8a32385154e5f12",
+            "garden-photo-head.jpg": "83f15d987349ac78e9883e8e641eeb6800edbb999855b0560cfa8dbd43d8d25e",
+            "garden-photo-side.jpg": "3fda23bffb6a26b30bce36ce204bd4d4c5fba44a3a75e79970ee28b3e1b4589e",
+        }
+        for name, digest in expected.items():
+            await self.import_file(FIXTURES / name)
+            assert self.last[0].kind == "ok", name
+            assert "ocr_photo_pieces" in self.doc.pages[0].flags, name
+            assert "photo_detector:ppocrv5_mobile_det" in self.doc.components, name
+            assert "orientation:orient-v1.onnx" in self.doc.components, name
+            assert hashlib.sha256(self.doc.text.encode("utf-8")).hexdigest() == digest, (name, self.doc.text)
+        print("HEOCR_IOS_PHOTO_PARITY_OK", flush=True)
+
     async def scan_handoff(self):
         supported = ios_device.scanner_supported()
         print(f"HEOCR_IOS_VISIONKIT_SUPPORTED={supported}", flush=True)
@@ -196,6 +213,7 @@ class SmokeApp(HeOCR):
             await self.import_file()
             assert self.doc is last and not self.ios_importing
             await self.scan_handoff()
+            await self.photo_text_matches_desktop()
             print("HEOCR_IOS_VISIONKIT_HANDOFF_OK", flush=True)
             print("HEOCR_IOS_SMOKE_OK", flush=True)
         except Exception:

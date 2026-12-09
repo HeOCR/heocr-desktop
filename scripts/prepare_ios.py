@@ -13,7 +13,8 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from assemble_resources import MOBILE_RESOURCES, PINS, ROOT, check_heocr_pins, heocr_models, heocr_wheel, model, sha256
-from prepare_android_heocr import stage as stage_heocr
+from build_ios_photo_runtime import build as build_photo_runtime
+from prepare_android_heocr import stage as stage_heocr, stage_photo_models
 
 SOURCES = ROOT / "build/ios-sources"
 WHEELS = ROOT / "build/ios-wheels"
@@ -186,12 +187,16 @@ def main():
         if target.is_dir():
             shutil.rmtree(target)
         shutil.copytree(ROOT / "src" / package, target, ignore=shutil.ignore_patterns("resources", "__pycache__"))
-    stage_resources(SOURCES / "heocr_mobile/resources", wheel, bundled_models=args.bundled_models)
+    resources = SOURCES / "heocr_mobile/resources"
+    stage_resources(resources, wheel, bundled_models=args.bundled_models)
+    stage_photo_models(wheel, resources / "models/photo")
+    shutil.copyfile(ROOT / "third_party/android/ncnn-LICENSE.txt", resources / "licenses/ncnn-LICENSE.txt")
+    build_photo_runtime()
     stage_brand()
     tests = ROOT / "build/ios-tests/tests"
     shutil.copytree(ROOT / "ios/tests", tests, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
     (tests / "fixtures").mkdir(exist_ok=True)
-    for name in ("garden.pdf", "garden-scan.pdf"):
+    for name in ("garden.pdf", "garden-scan.pdf", "garden-photo.jpg", "garden-photo-head.jpg", "garden-photo-side.jpg"):
         shutil.copyfile(ROOT / "tests/fixtures" / name, tests / "fixtures" / name)
 
 

@@ -41,10 +41,10 @@ def stage(output=ROOT / "build" / "android-wheels", *, source=None) -> None:
             if line.startswith(b"Requires-Dist: onnxruntime") and b";" not in line
         ]
         if len(dependencies) != 1:
-            raise ValueError("Review the Android wheel recipe: the ONNX requirement changed")
+            raise ValueError("Review the mobile wheel recipe: the ONNX requirement changed")
         metadata.remove(dependencies[0])
-        # The app runs the detector and classifier using the Android ncnn adapter.
-        # Keep the released code and notices, and rewrite RECORD for the Android package.
+        # Both apps run the detector and classifier using ncnn. Keep the released
+        # code and notices, and rewrite RECORD for the mobile wheel.
         records = io.StringIO(newline="")
         record = csv.writer(records, lineterminator="\n")
         temporary = destination.with_suffix(".tmp")
@@ -79,9 +79,12 @@ def stage_photo_runtime(wheel):
     library.parent.mkdir(parents=True, exist_ok=True)
     library.write_bytes(archive_member(archive, "/arm64-v8a/lib/libncnn.so"))
 
+    stage_photo_models(wheel, MOBILE_RESOURCES / "models/photo")
+
+
+def stage_photo_models(wheel, target):
     converter = PHOTO_RUNTIME["pnnx"][f"{platform.system()}-{platform.machine()}"]
     archive = model(converter["file"], converter)
-    target = MOBILE_RESOURCES / "models" / "photo"
     target.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="photo-models-") as scratch, zipfile.ZipFile(wheel) as original:
         work = Path(scratch)

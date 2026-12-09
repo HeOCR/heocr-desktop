@@ -16,15 +16,16 @@ Group capability on both App IDs and in both provisioning profiles.
 
 The app embeds Tesseract 5.5.3 and the same traineddata pins used by the other
 HeOCR apps. The iOS transport runs the released reader's recognition requests
-in-process through the Tesseract C API. The existing reader still owns model
-selection, page ordering, OCR records and export. The PDFium framework and
-NumPy wheels are pinned for both arm64 platforms. See
+in-process through the Tesseract C API. Photo detection and orientation use
+the released engine's bundled weights with ncnn, as on Android. The existing
+reader still owns model selection, page ordering, OCR records and export.
+The PDFium framework and NumPy wheels are pinned for both arm64 platforms. See
 [third-party licences](../THIRD_PARTY_LICENSES.md#ios-app).
 
 ## Headless simulator build
 
 Use an Apple-silicon Mac with Xcode, a matching iOS simulator runtime,
-Python 3.13 and Briefcase 0.4.7. The Tesseract workflow builds the native input
+CMake, Ninja, Python 3.13 and Briefcase 0.4.7. The Tesseract workflow builds the native input
 on GitHub's `xcode-27` runner using
 `gh workflow run tesseract.yml --ref "$(git branch --show-current)" -f ios=true`. Extract its `ios-tesseract.tar.gz` into `build/ios-frameworks/`.
 On a local build host, `scripts/build_ios_tesseract.py` produces the same two
@@ -35,6 +36,8 @@ unpublished 0.4.7 candidate, also pass `-f rebuild_candidate=true`. The runner
 builds it from the pinned public source and the matching model files in the
 published 0.4.6 wheel, then verifies the 0.4.7 candidate's SHA-256 before staging.
 
+The staging command also builds the ncnn framework from pinned source for
+iPhone and simulator and converts the two photo models from the pinned wheel.
 Use the release model environment when staging uncached models. Credentials
 stay outside the checkout. The command also accepts the previously verified
 Android model cache when present. Apple's simulator runtime can be installed
@@ -68,8 +71,9 @@ briefcase build iOS -a mobile --no-input
 The smoke runs native item providers for an image and a file URL on a fresh
 simulator. The test app exercises the private App Group handoff, Files picker
 selection and cancellation, all four native share payloads, offline DNS
-blocking, Hebrew image OCR, a PDF text layer and OCR of a scanned PDF. The
-providers and picker selections use the invented garden fixtures.
+blocking, Hebrew image OCR, a PDF text layer and OCR of a scanned PDF. It
+compares the result text for three photo orientations with desktop 0.4.7.
+The providers and picker selections use the invented garden fixtures.
 
 ## VisionKit scanner prototype
 

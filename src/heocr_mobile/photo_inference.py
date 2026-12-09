@@ -1,4 +1,4 @@
-"""Run heocr's released photo weights with the Android ncnn CPU runtime."""
+"""Run heocr's released photo weights with the mobile ncnn CPU runtime."""
 
 import ctypes as c
 import hashlib
@@ -78,7 +78,7 @@ class InferenceSession:
     def __init__(self, model, options=None, *, providers):
         name = _MODELS.get(hashlib.sha256(model).hexdigest()) if isinstance(model, bytes) else None
         if providers != ["CPUExecutionProvider"] or name is None:
-            raise ValueError("Android photo OCR requires a bundled CPU model")
+            raise ValueError("Mobile photo OCR requires a bundled CPU model")
         rt = self._rt = _runtime()
         self._net = rt.net_create()
         weakref.finalize(self, rt.net_destroy, self._net)
@@ -95,7 +95,7 @@ class InferenceSession:
             rt.option_destroy(settings)
         if (rt.net_load_param(self._net, os.fsencode(_weights / f"{name}.param"))
                 or rt.net_load_model(self._net, os.fsencode(_weights / f"{name}.bin"))):
-            raise ValueError(f"Unable to load Android photo model {name}")
+            raise ValueError(f"Unable to load mobile photo model {name}")
 
     def get_inputs(self):
         return [SimpleNamespace(name="in0")]
@@ -104,17 +104,17 @@ class InferenceSession:
         import numpy as np
 
         if output_names is not None or feeds.keys() != {"in0"}:
-            raise ValueError("Unexpected Android photo model inputs or outputs")
+            raise ValueError("Unexpected mobile photo model inputs or outputs")
         values = np.ascontiguousarray(feeds["in0"], dtype=np.float32)
         batch, channels, height, width = values.shape
         if batch != 1:
-            raise ValueError("Android photo models take one image at a time")
+            raise ValueError("Mobile photo models take one image at a time")
         rt = self._rt
         mat = rt.mat_create_3d(width, height, channels, None)
         if not mat or not rt.mat_get_data(mat):
             if mat:
                 rt.mat_destroy(mat)
-            raise MemoryError("Unable to allocate Android photo model input")
+            raise MemoryError("Unable to allocate mobile photo model input")
         output = c.c_void_p()
         extractor = rt.extractor_create(self._net)
         try:
@@ -122,7 +122,7 @@ class InferenceSession:
             for channel in range(channels):
                 c.memmove(rt.mat_get_channel_data(mat, channel), values.ctypes.data + channel * plane, plane)
             if rt.extractor_input(extractor, b"in0", mat) or rt.extractor_extract(extractor, b"out0", c.byref(output)):
-                raise ValueError("Android photo inference failed")
+                raise ValueError("Mobile photo inference failed")
             dims = rt.mat_get_dims(output)
             shape = (rt.mat_get_w(output),)
             if dims > 1:
@@ -131,7 +131,7 @@ class InferenceSession:
                 shape = (rt.mat_get_c(output), *shape)
             result = np.empty(shape, dtype=np.float32)
             if dims not in (1, 2, 3) or rt.mat_get_elemsize(output) != result.itemsize:
-                raise ValueError("Unexpected Android photo inference output")
+                raise ValueError("Unexpected mobile photo inference output")
             if dims == 3:
                 plane = result.nbytes // len(result)
                 for channel in range(len(result)):

@@ -94,7 +94,7 @@ jobs:
         if: inputs.verify_preview
         run: |
           python -m pip install briefcase==0.4.7 Pillow==13.0.0
-          python scripts/prepare_ios.py --bundled-models
+          DEVELOPER_DIR="$HEOCR_XCODE" python scripts/prepare_ios.py --bundled-models
           DEVELOPER_DIR="$HEOCR_XCODE" briefcase create iOS -a mobile --no-input
           DEVELOPER_DIR="$HEOCR_XCODE" briefcase update iOS -a mobile --test --no-input
           python scripts/ios_patch_xcode.py
