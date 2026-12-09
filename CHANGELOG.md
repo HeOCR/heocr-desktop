@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.8.3
+
+Built on heocr 0.4.8.3 (the desktop app skipped 0.4.7 and 0.4.8).
+
+- Word files keep footnote links inside table cells and record explicit text direction.
+- In tables recovered under a PDF's OCR text layer, a blank answer is told apart from ink that was not read.
+- PDFs whose broken character map turns letters into question marks can fall back to OCR. Lines missed in image regions are retried, and lines still unread are listed with their place.
+- An image of a single line is read as one line; if no text is found that way, it is read as a page, so images of two or three lines on aged paper are read too. See the [release notes](docs/release-notes/0.4.8.3.md).
+- The Windows installer's version is 0.4.803: Windows compares only three numbers.
+
 ## 0.4.6
 
 Built on heocr 0.4.6.
