@@ -28,7 +28,9 @@ import json
 import shutil
 import subprocess
 import sys
+import tarfile
 import urllib.request
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -37,6 +39,12 @@ MOBILE_RESOURCES = ROOT / "src" / "heocr_mobile" / "resources"
 JNILIBS = ROOT / "build" / "android" / "jniLibs"
 PINS = json.loads((ROOT / "tesseract" / "pins.json").read_text("utf-8"))
 CACHE = ROOT / "build" / "tessdata-cache"
+
+CROSCORE = {
+    "url": "https://commondatastorage.googleapis.com/chromeos-localmirror/distfiles/croscorefonts-1.31.0.tar.bz2",
+    "sha256": "672c3487883ec1ef83d9254240d4327b014212abc823d06d15816095867315e1",
+}
+ARIMO_SHA256 = "a5cb71302ce735698dfc756943c5bbcfbcc734e117ad452ccb3cb036e07dbd36"
 
 
 def sha256(path: Path) -> str:
@@ -55,26 +63,51 @@ def model(name: str, pin: dict) -> Path:
     return cached
 
 
-def heocr_model_table() -> dict:
-    """heocr's released-model table (``heocr.models.MODELS``) from the heocr wheel the app ships.
+def published_heocr_wheel(pin):
+    """Resolve the exact public artifact for a staged wheel's version and digest."""
+    import urllib.error
 
-    That is the pinned PyPI wheel, checked against the sha256 in the pins, or, for a version pinned by
-    commit, the one scripts/prebuild_wheels.py built (run it first). It must be the version the desktop app requires.
-    heocr's models.py uses only the standard library, so it is loaded on its own, without installing heocr
-    into the build job."""
-    import importlib.util
-    import re
-    import zipfile
-
-    pin = PINS["heocr_wheel"]
-    project = (ROOT / "pyproject.toml").read_text("utf-8").split("[tool.briefcase.app.heocr_mobile]")[0]
-    required = set(re.findall(r'"heocr==([^"]+)"', project))
-    if required != {pin["version"]}:
-        sys.exit(f"pyproject.toml requires heocr {sorted(required)}; pins.json heocr_wheel is {pin['version']}")
     name = f"heocr-{pin['version']}-py3-none-any.whl"
+    endpoint = f"https://pypi.org/pypi/heocr/{pin['version']}/json"
+    try:
+        with urllib.request.urlopen(endpoint, timeout=20) as response:  # noqa: S310 - PyPI HTTPS
+            files = json.load(response)["urls"]
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            sys.exit(f"HeOCR {pin['version']} is not published on PyPI. Stage the exact candidate wheel first.")
+        raise
+    for file in files:
+        if file["filename"] == name and file["digests"]["sha256"] == pin["sha256"]:
+            return {"url": file["url"], "sha256": pin["sha256"]}
+    sys.exit(f"The published {name} does not match the staged candidate")
+
+
+def heocr_wheel(*, mobile: bool = False, pin_key: str | None = None) -> Path:
+    """Resolve the hash-pinned release wheel or the source-pinned rehearsal build."""
+    import re
+
+    key = pin_key or ("heocr_mobile_wheel" if mobile else "heocr_wheel")
+    pin = PINS[key]
+    name = f"heocr-{pin['version']}-py3-none-any.whl"
+    if key == "heocr_wheel":
+        project = (ROOT / "pyproject.toml").read_text("utf-8").split("[tool.briefcase.app.heocr_mobile]")[0]
+        required = set(re.findall(r'"heocr==([^"]+)"', project))
+        if required != {pin["version"]}:
+            sys.exit(f"pyproject.toml requires heocr {sorted(required)}; pins.json {key} is {pin['version']}")
     wheel = ROOT / "build" / "wheels" / name if "commit" in pin else model(name, pin)
+    if not wheel.is_file() and key == "heocr_ios_wheel":
+        return model(name, published_heocr_wheel(pin))
     if not wheel.is_file():
         sys.exit(f"{wheel} is missing: run scripts/prebuild_wheels.py first")
+    if "sha256" in pin and sha256(wheel) != pin["sha256"]:
+        sys.exit(f"{wheel.name} differs from the {key} hash")
+    return wheel
+
+
+def heocr_model_table(wheel: Path) -> dict:
+    """Load the release pins without installing the engine in the build job."""
+    import importlib.util
+
     CACHE.mkdir(parents=True, exist_ok=True)
     source = CACHE / f"heocr-models-{sha256(wheel)[:16]}.py"
     with zipfile.ZipFile(wheel) as archive:
@@ -83,35 +116,93 @@ def heocr_model_table() -> dict:
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module  # dataclasses look the module up while the class is built
     spec.loader.exec_module(module)
-    return module.MODELS
+    return {**module.MODELS, **module.other_files()}
 
 
-def check_heocr_pins() -> dict:
+def check_heocr_pins(wheel: Path, files: dict) -> dict:
     """The app's model pins must be heocr's own: heocr checks each file's sha256 when it loads it."""
-    MODELS = heocr_model_table()
-    for key, pin in PINS["heocr_models"]["files"].items():
+    MODELS = heocr_model_table(wheel)
+    for key, pin in files.items():
         released = MODELS.get(pin["heocr_name"])
         if released is None or released.sha256 != pin["sha256"] or released.hf_revision != pin["revision"]:
             sys.exit(f"pins.json heocr_models.{key} differs from heocr's {pin['heocr_name']}")
     return MODELS
 
 
-def heocr_models(resources: Path) -> None:
+def line_readers(folder: Path, licences: Path, wheel: Path, table: dict) -> None:
+    with zipfile.ZipFile(wheel) as archive:
+        for name, pin in PINS["heocr_line_readers"].items():
+            released = table[name]
+            expected = (pin["revision"], pin["sha256"], pin["size"], pin["url"], pin["bundled"], pin["licence"])
+            actual = (released.hf_revision, released.sha256, released.size, released.url, released.bundled, released.licence)
+            if actual != expected:
+                sys.exit(f"pins.json heocr_line_readers.{name} differs from the heocr wheel")
+            filename = f"{name}.onnx"
+            if released.bundled:
+                data = archive.read(f"heocr/models_data/{filename}")
+                if len(data) != released.size or hashlib.sha256(data).hexdigest() != released.sha256:
+                    sys.exit(f"Bundled reader {filename} differs from its pin")
+            else:
+                source = model(filename, pin)
+                if source.stat().st_size != released.size:
+                    sys.exit(f"Incorrect size for {filename}")
+                shutil.copy2(source, folder / filename)
+            for part in ("license", "notice", "credits"):
+                attribution = pin[part]
+                target = licences / f"{name}-{part.upper()}.txt"
+                if "file" in attribution:
+                    text = archive.read(f"heocr/models_data/{attribution['file']}")
+                    if hashlib.sha256(text).hexdigest() != attribution["sha256"]:
+                        sys.exit(f"Incorrect {part} for {name}")
+                    target.write_bytes(text)
+                else:
+                    shutil.copy2(model(target.name, attribution), target)
+            print(f"Line reader {name}: {released.size} bytes, SHA-256 verified")
+
+
+def heocr_models(resources: Path, *, include_line_readers: bool = True, mobile: bool = False,
+                 wheel: Path | None = None) -> None:
     """The four HeOCR models with their NOTICE and LICENSE, into ``resources/models`` and ``licenses``.
 
     Each file is saved under heocr's model name, so heocr finds it when the app sets ``HEOCR_MODELS``
     to that folder (``heocr_desktop.models``). A model heocr's own wheel holds (``bundled``) is not copied
     a second time: heocr looks in its package after that folder."""
-    table = check_heocr_pins()
+    wheel = wheel or heocr_wheel(mobile=mobile)
+    model_pins = PINS["heocr_models"]
+    # The released desktop and Android wheels now use the same model revisions.
+    refs = PINS["desktop_heocr_model_refs"]
+    files = {key: {**pin, **refs[key]} for key, pin in model_pins["files"].items()}
+    model_pins = {**model_pins, "files": files}
+    table = check_heocr_pins(wheel, model_pins["files"])
     folder = resources / "models"
     folder.mkdir()
-    for key, pin in PINS["heocr_models"]["files"].items():
+    for key, pin in model_pins["files"].items():
         if not table[pin["heocr_name"]].bundled:
             shutil.copy2(model(pin["file"], pin), folder / f"{pin['heocr_name']}.traineddata")
         for part in ("notice", "license"):
             text = model(f"{key}-{part.upper()}", pin[part])
             shutil.copy2(text, resources / "licenses" / f"heocr-model-{key}-{part.upper()}.txt")
-    (folder / "models.json").write_text(json.dumps(PINS["heocr_models"], indent=2) + "\n", "utf-8")
+    (folder / "models.json").write_text(json.dumps(model_pins, indent=2) + "\n", "utf-8")
+    if include_line_readers:
+        line_readers(folder, resources / "licenses", wheel, table)
+
+
+def android_pdf_font(resources: Path) -> None:
+    archive = model("croscorefonts-1.31.0.tar.bz2", CROSCORE)
+    with tarfile.open(archive) as package:
+        with package.extractfile("croscorefonts-1.31.0/Arimo-Regular.ttf") as font:
+            data = font.read()
+    if hashlib.sha256(data).hexdigest() != ARIMO_SHA256:
+        sys.exit("Arimo font differs from the pinned ChromeOS font")
+    folder = resources / "pdf-fonts"
+    folder.mkdir()
+    (folder / "Arimo-Regular.ttf").write_bytes(data)
+    shutil.copy2(ROOT / "LICENSE", resources / "licenses" / "Arimo-LICENSE.txt")
+    (resources / "licenses" / "Arimo-NOTICE.txt").write_text(
+        "Arimo Regular, version 1.31. Copyright 2010-2014 Google Inc.\n"
+        "Original unmodified font from ChromeOS Croscore Fonts. Apache License 2.0.\n"
+        f"{CROSCORE['url']}\n", encoding="utf-8",
+    )
 
 
 def main(dirs: list[str]) -> None:
@@ -151,18 +242,19 @@ def main(dirs: list[str]) -> None:
         shutil.copy2(model(name, pin), resources / "tessdata" / name)
     shutil.copytree(builds[0] / "licenses", resources / "licenses")
     # Licence texts the bundled wheels do not carry themselves (third_party/<name>/). WebView2 is
-    # Windows-only, so the Android app leaves it out.
+    # Windows-only, and the NDK notice belongs only to Android.
     for folder in sorted((ROOT / "third_party").iterdir()):
-        if android and folder.name == "webview2":
+        if folder.name == ("webview2" if android else "android"):
             continue
         for text in sorted(folder.glob("*.txt")):
             shutil.copy2(text, resources / "licenses" / f"{folder.name}-{text.name}")
     info = [json.loads((b / "BUILD_INFO.json").read_text("utf-8")) for b in builds]
     (resources / "BUILD_INFO.json").write_text(json.dumps({"tesseract_builds": info, "tessdata": PINS["tessdata"]}, indent=2) + "\n", "utf-8")
     if with_models:
-        heocr_models(resources)
+        heocr_models(resources, include_line_readers=not android, mobile=android)
     shutil.copy2(ROOT / "THIRD_PARTY_LICENSES.md", resources / "THIRD_PARTY_LICENSES.md")
     if android:
+        android_pdf_font(resources)
         # An invented sample page for the app's "Try a sample" button (the CI fixture, invented text).
         (resources / "sample").mkdir()
         shutil.copy2(ROOT / "tests" / "fixtures" / "garden-scan.png", resources / "sample" / "sample.png")

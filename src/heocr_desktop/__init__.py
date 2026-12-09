@@ -1,3 +1,3 @@
 """HeOCR desktop: drag a document in, get its Hebrew text and structure out. Offline."""
 
-__version__ = "0.4.1"
+__version__ = "0.4.6"

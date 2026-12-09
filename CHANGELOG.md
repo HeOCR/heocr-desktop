@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.4.6
+
+Built on heocr 0.4.6.
+
+- Automatic OCR can use the line reader for the selected model. The record identifies the requested and effective OCR models when they differ.
+- OCR keeps signs before numbers in logical order and preserves a sign already seen when a later read omits it.
+- Searchable PDFs can include text read from embedded images. Unread areas are reported with their locations.
+- Faint rulings and ruled tables under an OCR text layer can be recovered. See the [release notes](docs/release-notes/0.4.6.md).
+
+## 0.4.5
+
+Built on heocr 0.4.5.
+
+- On scans and photos, a small network in heocr now puts the lines of a page in order; where it is unsure, heocr's rules still do. On forms with fields side by side, each field comes on its own line with its value, one column of fields after the other. PDFs with a text layer keep the order they had.
+- Known limits are those of 0.4.4: a figure misread in a ruled table is shaded, not corrected. See the [release notes](docs/release-notes/0.4.5.md).
+
+## 0.4.4
+
+Built on heocr 0.4.4.
+
+- In a ruled table on a faint scan, a plus is no longer read as a minus without a word: when a cell's readings disagree on the sign, the mark on the page is checked, and a cell it doesn't settle is shaded.
+- Only table cells whose reading heocr warns about are shaded (`table_cell_garbled`, `table_cell_not_a_number`, `table_cell_unconfirmed`, `table_cell_sign_unconfirmed`, `table_cell_figures_differ`). Flags that only say how a cell was read no longer shade it.
+- A centred title over two columns comes before the columns again, and lines in faint or thin print are no longer lost on photos and old books given as JPEG files without a resolution.
+- Known limits: a figure misread in a ruled table is shaded, not corrected (for example +1.75 as 1.157). See the [release notes](docs/release-notes/0.4.4.md).
+
+## 0.4.3
+
+Built on heocr 0.4.3.
+
+- A curled, folded or steeply photographed sheet is also read flattened, and the surer reading is kept. The small flattening network (UVDoc, MIT licence) comes inside heocr and runs offline.
+- Ruled tables on photos are read cell by cell, and ruled tables on scans keep their rows and cells in more cases. A page number far above or below one column of a digital two-column page no longer makes the app read across both columns.
+- Known limits: in a ruled table on a faint scan a plus sign can be read as a minus (for example +2.25 as -2.25 in an eye prescription), and a centred title over two columns can come after the first lines. See the [release notes](docs/release-notes/0.4.3.md).
+
+## 0.4.2
+
+- Ordinary modern scans use the bundled line reader. Named old, literary and pointed print use a second bundled reader shared by those three modes.
+- Close columns, tables and form fields stay in reading order more often. A PDF page that fails to render is reported unread and HeOCR continues with the document.
+- See the [release notes](docs/release-notes/0.4.2.md) for current limits on signs and other marks.
+
 ## 0.4.1 (2026-12-03)
 
 Built on heocr 0.4.1.
@@ -15,7 +54,8 @@ Built on heocr 0.4.1.
 - **Digital PDFs:** formulas inside Hebrew sentences are read in order, and fonts with tall letter boxes no
   longer mix columns or run words together.
 - **"<" and ">"** no longer come out reversed in PDFs, scans and photos, as they sometimes did in 0.4.0.
-- Check against the page: amounts on forms scanned slightly askew and filled-in fields (a value can come out
+- Check against the page: pages in two columns on old or unevenly lit paper and in some PDFs (the columns can
+  be mixed line by line), amounts on forms scanned slightly askew and filled-in fields (a value can come out
   away from its label), verse set in two halves per row (read column by column), figures that matter, short numbers written one
   digit to a box, and photos blurred by motion.
 

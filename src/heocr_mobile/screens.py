@@ -18,11 +18,12 @@ from html import escape
 from pathlib import Path
 
 from heocr_desktop import i18n, render
+from heocr_mobile import result_image
 
 HERE = Path(__file__).resolve().parent
 # design/android/css/app-standalone.css: tokens, the embedded fonts, the result view and every screen.
 CSS = (HERE / "app.css").read_text("utf-8")
-CSP = "default-src 'none'; style-src 'unsafe-inline'; font-src data:"
+CSP = "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"
 UI = json.loads((HERE / "ui_strings.json").read_text("utf-8"))
 
 # ------------------------------------------------------------------ icons (design/android/icons/in-app)
@@ -45,6 +46,15 @@ ICONS = {
     "private": ('<rect x="5" y="10" width="14" height="10"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>', False),
     "image-file": ('<rect x="3.5" y="4.5" width="17" height="15"/><path d="M3.5 16l5-5 4 4 3-3 5 5"/><rect x="14" y="7.5" width="3" height="3"/>', False),
     "chevron": ('<path d="M9 5l7 7-7 7"/>', True),
+    "settings": ('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><rect x="13" y="4.5" width="4" height="5"/>'
+                 '<rect x="7" y="14.5" width="4" height="5"/>', False),
+    "split": ('<rect x="3.5" y="3.5" width="17" height="17"/><path d="M3.5 12h17M7 7.5h4M7 16h10"/>', False),
+    "next-page": ('<path d="M4 12h15M13 6l6 6-6 6"/>', True),
+    "text-lines": ('<path d="M4 6h16M4 12h16M4 18h11"/>', False),
+    "json": ('<path d="M9 4H7v6l-2 2 2 2v6h2m6-16h2v6l2 2-2 2v6h-2"/>', False),
+    "sun-low": ('<path d="M3 18h18M6 15a6 6 0 0 1 12 0M12 3v3m-7 2 2 2m10 0 2-2"/>', False),
+    "blur": ('<path d="M5 4h14v16H5zM9 9h6m-7 3h8m-7 3h6"/>', False),
+    "lightbulb": ('<path d="M9 17h6m-5 4h4M9 15a5 5 0 1 1 6 0v2H9z"/>', False),
     "retry": ('<path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4v5h-5"/>', False),
 }
 
@@ -72,24 +82,26 @@ VIEWPORT_FIXED = "width=device-width, initial-scale=1, minimum-scale=1, maximum-
 VIEWPORT_ZOOM = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5"
 
 
-def html(lang: str, body: str, zoom: bool = False) -> str:
+def html(lang: str, body: str, zoom: bool = False, body_class: str = "") -> str:
     direction = "rtl" if lang == "he" else "ltr"
     return (
         f'<!doctype html><html lang="{lang}" dir="{direction}"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="{VIEWPORT_ZOOM if zoom else VIEWPORT_FIXED}">'
         f'<meta http-equiv="Content-Security-Policy" content="{CSP}">'
-        f'<style>{CSS}</style></head><body class="app">{body}</body></html>'
+        f'<style>{CSS}</style></head><body class="app {body_class}">{body}</body></html>'
     )
 
 
 # ------------------------------------------------------------------ pieces
 def appbar_home(t: dict) -> str:
     return (f'<header class="appbar"><a class="lockup" href="heocr:home" role="button" aria-label="HeOCR">{MARK}<span class="ltr">He<b>OCR</b></span></a>'
-            f'<span class="spacer"></span><a class="iconbtn" href="heocr:about" role="button" aria-label="{t["about"]}">{ico("info")}</a></header>')
+            f'<span class="spacer"></span><a class="iconbtn" href="heocr:settings" role="button" aria-label="{t["settings"]}">{ico("settings")}</a></header>')
 
 
-def appbar_back(t: dict, title: str, file: bool = False, about: bool = True, back: str = "home") -> str:
+def appbar_back(t: dict, title: str, file: bool = False, about: bool = True, back: str = "home", settings: bool = False) -> str:
     end = f'<a class="iconbtn" href="heocr:about" role="button" aria-label="{t["about"]}">{ico("info")}</a>' if about else ""
+    if settings:
+        end = f'<a class="iconbtn" href="heocr:settings" role="button" aria-label="{t["settings"]}">{ico("settings")}</a>'
     cls = "title fname" if file else "title"
     return (f'<header class="appbar"><a class="iconbtn" href="heocr:{back}" role="button" aria-label="{t["back"]}">{ico("back")}</a>'
             f'<span class="{cls}"><bdi>{title}</bdi></span>{end}</header>')
@@ -128,18 +140,32 @@ def elapsed_text(seconds: float) -> str:
 
 
 # ------------------------------------------------------------------ screens
-def home(t: dict, lang: str, word: bool) -> str:
-    """1 Home. The lede promises a Word file only when the app can write one."""
-    lede = t["home_lede"] if word else t["home_lede_now"]
+def home(t: dict, lang: str, recent=()) -> str:
+    """Start screen with the camera, pickers and any locally saved readings."""
+    if recent:
+        rows = "".join(
+            f'<a class="row" href="heocr:view-saved?value={item.id}-{"text" if item.text else "photo"}" role="button">'
+            f'{ico("image-file" if item.photo else "text-file")}<div><strong dir="auto">{escape(item.name)}</strong></div>'
+            f'{ico("chevron")}</a>' for item in recent
+        )
+        history = (f'<section><h2 class="sectionhead">{t["recent"]}</h2><div class="rows">{rows}</div>'
+                   f'<a class="btn quiet" href="heocr:saved-readings" role="button">{t["s_saved_results"]}</a></section>')
+    else:
+        history = f'<p class="muted">{t["first_run"]}</p>'
     return html(lang, appbar_home(t) + f'''
-<main class="screen">
-<div class="band"><h1><span class="bb">{t["tagline"]}</span></h1><p class="lede">{lede}</p></div>
-<a class="hero capture" href="heocr:photo" role="button">{ico("camera", "lg")}<strong>{t["capture"]}</strong><span>{t["capture_sub"]}</span></a>
-<div class="ways"><a class="btn secondary" href="heocr:open" role="button">{ico("open-file")}{t["open"]}</a><a class="btn secondary" href="heocr:sample" role="button">{ico("sample")}{t["sample"]}</a></div>
+<main class="screen start">
+<div class="band"><h1><span class="bb">{t["tagline"]}</span></h1><p class="lede">{t["lede"]}</p></div>
+<a class="hero capture" href="heocr:photo" role="button">{ico("camera", "lg")}<strong>{t["shoot"]}</strong></a>
+<div class="ways">
+<a class="btn secondary" href="heocr:gallery" role="button">{ico("image-file")}{t["gallery"]}</a>
+<a class="btn secondary" href="heocr:open" role="button">{ico("open-file")}{t["openfile"]}</a>
+</div>
+<p class="start-privacy">{ico("private")}<span><strong>{t["private_a"]}</strong> {t["private_b"]}</span></p>
 <div class="facts">
-<div class="fact">{ico("private")}<p><strong>{t["offline_a"]}</strong><span>{t["offline_b"]}</span></p></div>
 <div class="fact">{ico("text-file")}<p><strong>{t["reads_a"]}</strong><span>{t["reads_b"]}</span></p></div>
 </div>
+<a class="btn quiet sample" href="heocr:sample" role="button">{ico("sample")}{t["sample"]}</a>
+{history}
 </main>''')
 
 
@@ -177,9 +203,9 @@ def reading(t: dict, d: dict, lang: str, name: str, size: int | None, shared: bo
 _PLACEHOLDER = re.compile(r'(<(\w+)[^>]*?data-i18n="(\w+)"(?: data-n="(\d+)")?[^>]*>)(</\2>)')
 
 
-def document(doc, d: dict, ocr_note: str | None) -> str:
+def document(doc, d: dict, ocr_note: str | None, annotations=None) -> str:
     """The rendered document, with the desktop's ``data-i18n`` labels filled in."""
-    body = render.document_html(doc)
+    body = render.document_html(doc, annotations)
 
     def fill(match: re.Match) -> str:
         text = d.get(match.group(3), "")
@@ -196,7 +222,9 @@ def more_sheet(t: dict, formats: list[str]) -> str:
     def row(icon, a, b, href):
         return f'<a class="row" href="heocr:{href}" role="button">{ico(icon)}<div><strong>{a}</strong><span>{b}</span></div></a>'
 
-    rows = row("text-file", t["save_txt"], t["save_txt_sub"], "save-txt") if "txt" in formats else ""
+    rows = row("word-doc", t["save_word"], t["sh_docx_sub"], "save-docx") if "docx" in formats else ""
+    if "txt" in formats:
+        rows += row("text-file", t["save_txt"], t["save_txt_sub"], "save-txt")
     return (f'<section class="sheet" id="more" role="dialog" aria-label="{t["sheet_title"]}">'
             f'<div class="grip"></div><h2>{t["sheet_title"]}</h2>'
             + rows
@@ -205,30 +233,96 @@ def more_sheet(t: dict, formats: list[str]) -> str:
             f'<a class="scrim" href="heocr:dismiss" role="button" aria-label="{t["close"]}"></a>')
 
 
-def result(t: dict, d: dict, lang: str, doc, name: str, pages: int, seconds: float, ocr: bool, formats: list[str]) -> str:
-    """4 Result: chips, the document, the action bar and the (hidden) More sheet.
+def share_sheet(t, formats):
+    rows = [("share-text", "text-lines", "sh_text", "")]
+    for kind, icon in (("txt", "text-file"), ("docx", "word-doc"), ("json", "json")):
+        if kind in formats:
+            rows.append((f"share-{kind}", icon, f"sh_{kind}", f'<span class="format">.{kind}</span>'))
+    content = "".join(
+        f'<a class="row" href="heocr:{action}" role="button">{ico(icon)}'
+        f'<div><strong>{t[key]}</strong><span>{t[key + "_sub"]}</span></div>{tag}</a>'
+        for action, icon, key, tag in rows
+    )
+    return (f'<section class="sheet" id="share" role="dialog" aria-label="{t["share_t"]}">'
+            f'<div class="grip"></div><h2>{t["share_t"]}</h2>{content}'
+            f'<p class="share-note">{t["sh_note"]}</p></section>'
+            f'<a class="scrim" href="heocr:dismiss" role="button" aria-label="{t["close"]}"></a>')
 
-    Save as Word leads when heocr can write Word files; until then Copy is the primary button
-    (the design's interim bar, 04b). Share arrives with its own change (design step 3)."""
+
+def result_actions(t, with_image=False, side=False):
+    compare = (f'<a class="iconlabel" href="heocr:side" role="button" aria-pressed="{str(side).lower()}">'
+               f'{ico("split")}{t["side"]}</a>') if with_image else ""
+    return (f'<footer class="actionbar result-actions"><a class="btn" href="heocr:copy" role="button">'
+            f'{ico("copy")}{t["copy_all"]}</a><div class="result-tools">'
+            f'<a class="iconlabel" href="heocr:share" role="button">{ico("share")}{t["share"]}</a>{compare}'
+            f'<a class="iconbtn framed" href="heocr:more" role="button" aria-label="{t["more"]}">{ico("more")}</a>'
+            '</div></footer>')
+
+
+def result(t, d, lang, doc, name, pages, ocr, formats, annotations, model=None, automatic=False):
     chips = []
-    if pages > 1:
-        chips.append(escape(d["pages"].format(n=pages)))
-    chips.append(f'<span class="num">{escape(d["seconds"].format(s=round(seconds, 1)))}</span>')
+    if pages:
+        chips.append(t["pages_1"] if pages == 1 else t["pages_n"].format(n=pages))
+    if model:
+        chips.append(escape(model) + (f' · {t["automatic_used"]}' if automatic else ""))
     if ocr:
         chips.append("OCR")
     chips_html = "".join(f'<span class="chip">{c}</span>' for c in chips)
-    if "docx" in formats:
-        lead = f'<a class="btn" href="heocr:save-docx" role="button">{ico("word-doc")}{t["save_word"]}</a><a class="iconbtn framed" href="heocr:copy" role="button" aria-label="{t["copy"]}">{ico("copy")}</a>'
-    else:
-        lead = f'<a class="btn" href="heocr:copy" role="button">{ico("copy")}{t["copy"]}</a>'
-    share = f'<a class="iconbtn framed" href="heocr:share" role="button" aria-label="{t["share"]}">{ico("share")}</a>'
-    bar = f'<footer class="actionbar">{lead}{share}<a class="iconbtn framed" href="heocr:more" role="button" aria-label="{t["more"]}">{ico("more")}</a></footer>'
-    return html(lang, appbar_back(t, escape(name), file=True) + f'''
+    article = document(doc, d, None, annotations)
+    note = f'<p class="unsure-note">{t["unsure_note"]}</p>' if annotations.marks else ""
+    return html(lang, appbar_back(t, escape(name), file=True, settings=True) + f'''
 <main class="screen result">
 <div class="chips">{chips_html}</div>
-{document(doc, d, t["ocr_note"] if ocr else None)}
+{note}{article}
 </main>
-{bar}{more_sheet(t, formats)}''', zoom=True)
+{result_actions(t, bool(result_image.pages_for(doc)))}{share_sheet(t, formats)}{more_sheet(t, formats)}''', zoom=True)
+
+
+def box_style(box):
+    x, y, width, height = box
+    return f"left:{x:.4f}%;top:{y:.4f}%;width:{width:.4f}%;height:{height:.4f}%"
+
+
+def unsure_sheet(t, mark, index, picture, can_compare):
+    crop = (f'<figure class="unsure-crop"><img alt="{t["side_source"]}" src="{picture[0]}">'
+            f'<span class="line-box active" style="{box_style(picture[1])}"></span></figure>') if picture else ""
+    link = (f'<a class="btn" href="heocr:side?mark={index}" role="button">{t["show_in_img"]}</a>'
+            if can_compare else "")
+    return (f'<section class="sheet open" id="explanation" role="dialog" aria-label="{t["why_t"]}">'
+            f'<div class="grip"></div><h2>{t["why_t"]}</h2><div class="why">{crop}'
+            f'<p>{t["read_as"]} <strong><bdi>{escape(mark.text)}</bdi></strong></p>'
+            f'<p>{t[mark.reason]} {t["why_check"] if picture else ""}</p><div class="why-actions">{link}'
+            f'<a class="btn secondary" href="heocr:dismiss" role="button">{t["got_it"]}</a></div></div></section>'
+            f'<a class="scrim" href="heocr:dismiss" role="button" aria-label="{t["close"]}"></a>')
+
+
+def side(t, lang, name, formats, pages, page, image, lines, selected):
+    position = pages.index(page) if page in pages else 0
+    pager = []
+    for delta, label, icon in ((-1, "side_prev", "back"), (1, "side_next", "next-page")):
+        if 0 <= position + delta < len(pages):
+            pager.append(f'<a class="iconbtn" href="heocr:side?page={position + delta}" role="button" '
+                         f'aria-label="{t[label]}">{ico(icon)}</a>')
+        else:
+            pager.append("")
+    count = t["side_page"].format(page=page.index + 1, total=max(p.index for p in pages) + 1)
+    header = (f'<header class="appbar"><a class="iconbtn" href="heocr:back" role="button" '
+              f'aria-label="{t["back"]}">{ico("back")}</a><span class="title fname"><bdi>{escape(name)}</bdi></span>'
+              f'<div class="pager">{pager[0]}<bdi>{count}</bdi>{pager[1]}</div></header>')
+    boxes = "".join(f'<span class="line-box" data-line="{index}" style="{box_style(line.box)}"></span>'
+                    for index, line in enumerate(lines) if line.box)
+    rows = "".join(f'<p dir="auto" class="side-line" data-line="{index}">{escape(line.text)}</p>'
+                   for index, line in enumerate(lines))
+    source = (f'<div id="page-image" style="aspect-ratio:{image.width}/{image.height}">'
+              f'<img alt="{t["side_source"]}" src="{result_image.image_uri(image)}">{boxes}</div>'
+              if image else f'<p class="side-unavailable">{t["side_unavailable"]}</p>')
+    return html(lang, header + f'''
+<main class="side-view" data-selected="{selected}">
+<section id="image-pane" aria-label="{t["side_source"]}">{source}</section>
+<div id="split-control" role="separator" tabindex="0" aria-label="{t["side_split"]}"
+     aria-valuemin="20" aria-valuemax="75" aria-valuenow="44"></div>
+<section id="text-pane" tabindex="0" aria-label="{t["side_text"]}">{rows}</section>
+</main>{result_actions(t, True, side=True)}{share_sheet(t, formats)}{more_sheet(t, formats)}''', body_class="side-screen")
 
 
 def toast(text: str, sub: str = "", low: bool = False, action: tuple[str, str] | None = None) -> str:
@@ -248,38 +342,46 @@ def desktop_copy(d: dict, lang: str, key: str) -> str:
 
 
 # Problem states (8.11): engine kind -> (strings, icon, primary, secondary).
-def problem(t: dict, d: dict, lang: str, kind: str, photo: bool = False, body: str | None = None) -> str:
+def problem(t, d, lang, kind, photo=False, body=None, *, file=None, picture=None, image=False):
+    home_action = ("home", "back", t["home_btn"])
+    pick_file = ("open", "open-file", t["uf_a"])
+    pick_picture = ("gallery", "image-file", t["nt_s"])
+    retake = ("photo", "camera", t["retake_one"]) if photo else pick_picture
     if kind == "needs_converter":
-        n, icon, primary = 2, "word-doc", ("open", "open-file", t["p2_a"])
-        secondary = (t["home_btn"], "home", None)
+        title, text, icon = t["p2_t"], t["p2_b"], "word-doc"
+        hint, primary, secondary = t["p2_h"], pick_file, home_action
     elif kind == "empty":
-        n, icon = 3, "camera" if photo else "text-file"
-        primary = ("photo", "camera", t["p3_a"]) if photo else ("open", "open-file", t["p1_a"])
-        secondary = (t["open"], "open", "open-file") if photo else (t["home_btn"], "home", None)
-    else:  # unreadable, an incomplete copy, or an error while reading
-        n, icon, primary = 1, "warning", ("open", "open-file", t["p1_a"])
-        secondary = (t["home_btn"], "home", None)
-    title = t[f"p{n}_t"]
-    text = t[f"p{n}_b"] if photo or n != 3 else escape(d["empty"])
-    if kind == "unsupported":
-        title = desktop_copy(d, lang, "unsupported_title")
-        text = desktop_copy(d, lang, "unsupported")
-    elif kind in ("unreadable", "error"):
-        text = desktop_copy(d, lang, kind)
-    if body is not None:
-        text = body
-    hint = t[f"p{n}_h"] if photo or n != 3 else ""
-    sec = f'<a class="btn secondary block" href="heocr:{secondary[1]}" role="button">{ico(secondary[2]) if secondary[2] else ""}{secondary[0]}</a>'
+        title, icon = t["nt_t"], "camera" if image or photo else "text-file"
+        text = t["nt_b"] if image or photo else desktop_copy(d, lang, "empty")
+        hint = t["nt_h"] if image or photo else ""
+        primary = ("photo", "camera", t["nt_a"]) if image or photo else pick_file
+        secondary = pick_picture if image or photo else home_action
+    elif kind in ("dark", "blurred"):
+        if kind == "dark":
+            title, text, hint, icon = t["dk_t"], t["dk_body"], t["dk_tip"], "sun-low"
+        else:
+            title, text, hint, icon = t["bl_t"], t["bl_body"], t["bl_hint"], "blur"
+        primary, secondary = retake, ("read-anyway", "text-file", t["dk_s"])
+    else:
+        title, text, icon = t["uf_t"], (body if body else t["uf_b"]), "warning"
+        hint, primary, secondary = t["uf_h"], pick_file, home_action
+
+    def button(entry, secondary=False):
+        action, name, label = entry
+        css = "btn secondary block" if secondary else "btn block"
+        return f'<a class="{css}" href="heocr:{action}" role="button">{ico(name)}{label}</a>'
+
+    shot = (f'<img class="problem-photo" src="{picture}" alt="{t["photo_hint"]}">' if picture
+            else f'<div class="mark">{ico(icon)}</div>')
+    card = file_card(*file) if file and kind in ("unreadable", "unsupported", "error", "needs_converter") else ""
+    tip = (f'<aside class="photo-tip">{ico("lightbulb")}<div><strong>{t["dk_tip_t"]}</strong><p>{hint}</p></div></aside>'
+           if hint and kind in ("dark", "blurred") else f'<p class="hint">{hint}</p>' if hint else "")
     return html(lang, appbar_home(t) + f'''
-<main class="screen">
-<div class="problem">
-<div class="mark">{ico(icon)}</div>
-<h2 role="alert">{title}</h2>
-<p>{text}</p>
-{f'<p class="hint">{hint}</p>' if hint else ""}
-<div class="stack"><a class="btn block" href="heocr:{primary[0]}" role="button">{ico(primary[1])}{primary[2]}</a>{sec}</div>
-</div>
+<main class="screen problem">
+{shot}<h2 role="alert">{title}</h2><p>{text}</p>{card}{tip}
+<div class="stack">{button(primary)}{button(secondary, secondary=True)}</div>
 </main>''')
+
 
 
 MODEL_DOIS = ("10.5281/zenodo.24372349", "10.5281/zenodo.24372352")
@@ -292,6 +394,8 @@ def about(t: dict, lang: str, versions: dict[str, str], back: str = "home") -> s
         return f'<div class="row"><div><strong>{a}</strong>{s}</div><span class="end"><bdi dir="ltr">{b}</bdi></span></div>'
 
     items = "".join(f"<li>{x}</li>" for x in t["what_items"])
+    policy_url = "https://heocr.org/privacy" if lang == "he" else "https://heocr.org/en/privacy"
+    policy_label = "מדיניות הפרטיות" if lang == "he" else "Privacy policy"
     dois = " · ".join(f'<bdi dir="ltr">{x}</bdi>' for x in MODEL_DOIS)
     kv = (f'<dt>{t["v_app"]}</dt><dd><bdi dir="ltr">{escape(versions["app"])}</bdi></dd>'
           f'<dt><bdi dir="ltr">heocr</bdi></dt><dd><bdi dir="ltr">{escape(versions["heocr"])}</bdi></dd>'
@@ -301,6 +405,7 @@ def about(t: dict, lang: str, versions: dict[str, str], back: str = "home") -> s
 <div class="band"><h1><span class="bb">{t["about_title"]}</span></h1><p class="lede">{t["about_body"]}</p></div>
 <p class="sectionhead">{t["privacy_h"]}</p>
 <div class="fact" style="border: 0; padding: 0">{ico("private")}<p>{t["privacy"]}</p></div>
+<a class="row" href="{policy_url}">{ico("external")}<div><strong>{policy_label}</strong></div></a>
 <p class="sectionhead">{t["accuracy_h"]}</p>
 <p>{t["accuracy"]}</p>
 <p class="sectionhead">{t["version_h"]}</p>
@@ -316,7 +421,7 @@ def about(t: dict, lang: str, versions: dict[str, str], back: str = "home") -> s
 <p class="sectionhead">{t["help_h"]}</p>
 <div class="rows">
 <a class="row" href="https://heocr.github.io">{ico("external")}<div><strong><bdi dir="ltr">heocr.github.io</bdi></strong><span>{t["site_sub"]}</span></div></a>
-<a class="row" href="heocr:diagnostics" role="button">{ico("diagnostics")}<div><strong>{t["diag"]}</strong><span>{t["diag_sub"]}</span></div></a>
+<a id="copy-technical-details" class="row" href="heocr:diagnostics" role="button">{ico("diagnostics")}<div><strong>{t["diag"]}</strong><span>{t["diag_sub"]}</span></div></a>
 </div>
 <details class="what"><summary>{t["what"]}</summary><ul>{items}</ul><p>{t["what_not"]}</p></details>
 </main>''')
@@ -355,3 +460,85 @@ def licences(t: dict, lang: str, markdown: str) -> str:
             para.append(line.replace("|", " "))
     flush()
     return html(lang, appbar_back(t, t["lic_all"], about=False, back="about") + f'<main class="screen result"><article class="doc" dir="ltr">{"".join(out)}</article></main>', zoom=True)
+
+
+def settings(t, lang, choices, model_files, free, saved_size, can_set_locale):
+    from heocr_mobile.preferences import KINDS, LANGS
+
+    def radio(action, value, title, hint, checked, enabled=True):
+        element = "a" if enabled else "div"
+        attrs = f' href="heocr:{action}?value={value}"' if enabled else ' aria-disabled="true"'
+        return (f'<{element} class="choice"{attrs} role="radio" aria-checked="{str(checked).lower()}">'
+                f'<span class="radio" aria-hidden="true"></span><div><strong>{title}</strong>'
+                f'<span>{hint}</span></div></{element}>')
+
+    names = dict(zip(KINDS, (title for title, _ in t["kinds"])))
+    names.update({
+        "heb": t["model_heb"], "eng": t["model_eng"],
+        "photo_detector": t["model_photo_detector"], "photo_orientation": t["model_photo_orientation"],
+    })
+    available = {key for key, _ in model_files}
+    bilingual = choices.language == "heb+eng"
+    kinds = "".join(
+        radio("set-kind", key, title, hint if key in available or key == "auto" else t["model_missing"],
+              choices.kind == key, not bilingual and (key in available or key == "auto"))
+        for key, (title, hint) in zip(KINDS, t["kinds"])
+    )
+    languages = "".join(
+        radio("set-reading-language", key, title, hint, choices.language == key)
+        for key, (title, hint) in zip(LANGS, t["langs"])
+    )
+    models = "".join(
+        f'<div class="model"><div><strong>{names[key]}</strong><span>Apache-2.0 · {t["model_bundled"]}</span>'
+        f'</div><bdi dir="ltr">{size_text(size)}</bdi></div>' for key, size in model_files
+    )
+    locale = (f'<a class="row" href="heocr:app-language" role="button"><div><strong>{t["app_lang"]}</strong>'
+              f'<span>{t["app_lang_sub"]}</span></div>{ico("chevron")}</a>') if can_set_locale else ""
+    summary = t["saved_results_summary"].format(size=f'<bdi dir="ltr">{size_text(saved_size) or "0 KB"}</bdi>')
+    mode = f'<p class="muted">{t["stock_mode"]}</p>' if bilingual else ""
+    return html(lang, appbar_back(t, t["settings"], about=False, back="back") + f'''
+<main class="screen settings">
+<section role="radiogroup" aria-labelledby="kind-label"><h2 class="sectionhead" id="kind-label">{t["s_kind"]}</h2>{kinds}{mode}</section>
+<section role="radiogroup" aria-labelledby="language-label"><h2 class="sectionhead" id="language-label">{t["s_lang"]}</h2>{languages}</section>
+<section><h2 class="sectionhead">{t["s_models"]}</h2>{models}
+<p class="storage">{t["storage"]}<bdi dir="ltr">{size_text(free) or "0 KB"}</bdi></p></section>
+<section><h2 class="sectionhead">{t["s_app"]}</h2><div class="rows">
+<a class="row" href="heocr:saved-readings" role="button"><div><strong>{t["s_saved_results"]}</strong><span>{summary}</span></div>{ico("chevron")}</a>
+{locale}<a class="row" href="heocr:about" role="button"><div><strong>{t["about_row"]}</strong>
+<span>{t["about_row_sub"]}</span></div>{ico("chevron")}</a></div></section>
+</main>''')
+
+
+def saved_readings(t, lang, readings, confirm=False):
+    cards = []
+    for item in readings:
+        actions = []
+        for part, exists in (("text", item.text), ("photo", item.photo)):
+            if exists:
+                actions.append(f'<a class="btn quiet" href="heocr:view-saved?value={item.id}-{part}" role="button">'
+                               f'{t["saved_" + part]}</a>')
+                actions.append(f'<a class="btn quiet" href="heocr:delete-saved?value={item.id}-{part}" role="button">'
+                               f'{t["delete_" + part]}</a>')
+        cards.append(f'<article class="saved-reading"><h2 dir="auto">{escape(item.name)}</h2>'
+                     f'<div class="stack">{"".join(actions)}</div></article>')
+    if confirm:
+        controls = (f'<p role="alert">{t["delete_confirm"]}</p><div class="stack">'
+                    f'<a class="btn" href="heocr:clear-saved" role="button">{t["delete_all"]}</a>'
+                    f'<a class="btn secondary" href="heocr:saved-readings" role="button">{t["cancel"]}</a></div>')
+    elif cards:
+        controls = f'<a class="btn secondary" href="heocr:confirm-clear-saved" role="button">{t["delete_all"]}</a>'
+    else:
+        controls = f'<p>{t["saved_empty"]}</p>'
+    return html(lang, appbar_back(t, t["s_saved_results"], about=False, back="back")
+                + f'<main class="screen settings">{controls}{"".join(cards) if not confirm else ""}</main>')
+
+
+def saved_reading(t, lang, name, *, text=None, photo=None):
+    if text is not None:
+        content = f'<p class="saved-text" dir="auto">{escape(text)}</p>'
+    elif photo:
+        content = f'<img class="saved-photo" alt="{t["saved_photo"]}" src="{photo}">'
+    else:
+        content = f'<p>{t["photo_unavailable"]}</p>'
+    return html(lang, appbar_back(t, escape(name), file=True, about=False, back="back")
+                + f'<main class="screen settings">{content}</main>')

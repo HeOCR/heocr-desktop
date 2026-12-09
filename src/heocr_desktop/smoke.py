@@ -138,6 +138,8 @@ def _runtime_problems() -> list[str]:
 
 def _menu_checks(base: Path, expect: dict) -> dict:
     """Read one OCR fixture with each model-menu choice and check which model heocr used."""
+    from heocr.models import LINE_READERS
+
     name = next(name for name, want in sorted(expect.items()) if want.get("route") == "ocr" and not want.get("photo"))
     checks = {}
     for choice in menu.CHOICES:
@@ -158,6 +160,12 @@ def _menu_checks(base: Path, expect: dict) -> dict:
                 problems.append(f"{choice} read with {used['model']}")
             elif not str(components.get(f"tesseract:{used['model']}.traineddata", "")).startswith("sha256:"):
                 problems.append("no sha256 for the model in the record")
+            if choice != menu.AUTO:
+                reader, _ = LINE_READERS[menu.HEOCR_NAME[choice]]
+                reader_digest = components.get(f"line_reader:{reader.name}")
+                entry["line_reader"] = reader_digest
+                if reader_digest != f"sha256:{reader.sha256}":
+                    problems.append(f"missing pinned line reader {reader.name}")
             entry["problems"] = problems
         except Exception as exc:  # noqa: BLE001
             entry["problems"] = [f"{type(exc).__name__}: {exc}"]
@@ -167,7 +175,7 @@ def _menu_checks(base: Path, expect: dict) -> dict:
     return checks
 
 
-def run(folder: str, *, resources: Path | None = None) -> int:
+def run(folder: str, *, resources: Path | None = None, learned_photos: bool = True) -> int:
     """Run fixture and font licence checks using the packaged app's resources."""
     if resources is None:
         resources = engine.RESOURCES
@@ -205,9 +213,9 @@ def run(folder: str, *, resources: Path | None = None) -> int:
             problems = []
             if "bundled_model_unavailable" in flags:
                 problems.append("bundled_model_unavailable")
-            if "photo_detector_unavailable" in flags:
+            if learned_photos and "photo_detector_unavailable" in flags:
                 problems.append("photo_detector_unavailable")
-            if photo and not any("ocr_photo_pieces" in (page.flags or []) for page in result.doc.pages):
+            if learned_photos and photo and not any("ocr_photo_pieces" in (page.flags or []) for page in result.doc.pages):
                 problems.append("not read as a photo")
             if unexpected := set(used) - expected:
                 problems.append(f"unexpected OCR model: {sorted(unexpected)}")

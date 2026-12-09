@@ -60,6 +60,18 @@ def test_the_pane_keeps_lines_that_heocr_keeps():
 
 
 def test_an_english_line_in_a_hebrew_block_keeps_its_direction():
-    assert render._lines("שלום לכולם.\nSee you on Friday.\nA-104 שולחן") == (
+    assert render.line_breaks("שלום לכולם.\nSee you on Friday.\nA-104 שולחן") == (
         'שלום לכולם.<br><bdi dir="ltr">See you on Friday.</bdi><br>A-104 שולחן')
-    assert render._lines("See you on Friday.") == "See you on Friday."  # the block's own direction rules
+    assert render.line_breaks("See you on Friday.") == "See you on Friday."  # the block's own direction rules
+
+
+def test_only_cells_with_a_warning_are_shaded():
+    from heocr.contract import Block, Cell, Document
+
+    doc = Document(format="image", sha256="0" * 64, size=1, format_evidence=[])
+    row = [Cell(text="ימין", flags=["crnn_cell_read"]), Cell(text="+2.25", flags=["crnn_cell_read", "table_cell_sign_checked"]),
+           Cell(text="-1.00", flags=["crnn_cell_read", "table_cell_sign_checked", "table_cell_sign_unconfirmed"]),
+           Cell(text="1.157", flags=["table_cell_figures_differ"]), Cell(text="22")]
+    doc.blocks = [Block(kind="table", source="ocr", page=0, cells=[row])]
+    html = render.document_html(doc)
+    assert html.count('class="cell flagged"') == 2 and html.count('class="cell"') == 3

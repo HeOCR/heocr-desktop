@@ -14,24 +14,43 @@ import asyncio
 import functools
 import threading
 import json
+import shutil
+import sys
 import time
 import traceback
+from functools import partial
+from dataclasses import replace
 from html import escape
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import parse_qs
 
 import toga
 from toga.style import Pack
 
-from heocr_desktop import diagnostics, engine, exports, i18n
-from heocr_mobile import __version__, back, device, screens, view
+from heocr_desktop import diagnostics, engine, exports, i18n, models
+from heocr_mobile import __version__, back, camera, photo_quality, preferences, result_image, screens, unsure, view
+
+IOS = sys.platform == "ios"
+if IOS:
+    from heocr_mobile import ios_device as device
+else:
+    from heocr_mobile import device
 
 # heocr:<action> -> the HeOCR method that runs it (design/android/SPEC.md, section 9).
 ACTIONS = {
-    "photo": "take_photo", "open": "open_file", "sample": "read_sample", "cancel": "cancel",
+    "photo": "take_photo", "gallery": "pick_picture", "open": "open_file",
+    "sample": "read_sample", "cancel": "cancel",
     "home": "go_home", "back": "on_back", "about": "show_about", "save-docx": "save_docx", "save-txt": "save_txt",
     "copy": "copy", "diagnostics": "copy_diagnostics", "licences": "show_licences",
     "more": "open_sheet", "dismiss": "close_sheet", "next": "next_step",
-    "share": "share", "open-saved": "open_saved", "retry": "retry",
+    "share": "open_share_sheet", "share-text": "share", "share-txt": "share_txt",
+    "share-docx": "share_docx", "share-json": "share_json",
+    "side": "show_side", "unsure": "show_unsure", "open-saved": "open_saved", "retry": "retry",
+    "settings": "show_settings", "set-kind": "set_kind", "set-reading-language": "set_reading_language",
+    "app-language": "open_app_language", "saved-readings": "show_saved_readings", "view-saved": "view_saved_reading",
+    "delete-saved": "delete_saved_part", "confirm-clear-saved": "confirm_clear_saved", "clear-saved": "clear_saved",
+    "read-anyway": "read_anyway",
 }
 TOAST_SECONDS = 4
 TOAST_ACTION_SECONDS = 8  # a toast with an action (Open) stays longer (SPEC 8.10)
@@ -57,45 +76,74 @@ def guarded(handler):
 class HeOCR(toga.App):
     def startup(self):
         device.prepare()
+        camera.clear_abandoned_sessions(Path(self.paths.cache))
+        self.private_storage = device.private_storage()
+        self.choices = preferences.read_choices(self.private_storage)
+        self.saved_readings = preferences.SavedReadings(self.private_storage)
+        self.active_saved_id = None
+        self.before_settings = "home"
+        self.before_saved = "settings"
+        self.before_saved_item = "saved"
+
         self.lang = device.language()
         self.t = screens.strings(self.lang)  # the design's approved strings
+        if IOS:
+            self.t = device.apply_strings(self.t, self.lang)
         self.d = i18n.STRINGS[self.lang]  # the desktop's: counts, times, document labels
         self.doc = None
         self.name = "heocr"
         self.source = None  # (path, name, photo) of the last reading, for "next" on a problem screen
         self.problem_kind = ""
+        self.problem_file = None
         self.reading = None  # a token for the reading in progress; Cancel drops it
         self.refresh_reading = None
+        self.camera_active = False
+        if IOS:
+            self.ios_importing = False
         self.last = None  # (engine result, input bytes, declared bytes) of the last reading, for diagnostics
         self.last_error = None
         self.screen = "home"
         self.before_about = "home"
-        self.sheet = False
+        self.sheet = ""
+        self.document_io = asyncio.Lock()
+        self.annotations = unsure.Annotations()
+        self.side_position = 0
+        self.image_request = None
+        self.result_name = ""
         self.result_page = ""
         self.toast_id = 0
         self.saved = None  # (address, MIME type) of the last saved file, for Open
         self.stop = None  # the threading.Event that stops the reading in progress
-        self.webview = toga.WebView(style=Pack(flex=1), on_navigation_starting=self.navigate, on_webview_load=self.loaded)
-        self.main_window = toga.MainWindow(title=self.formal_name, on_gain_focus=self.on_focus)
+        initial_page = {"content": self.home_html()} if IOS else {}
+        self.webview = toga.WebView(style=Pack(flex=1), on_navigation_starting=self.navigate,
+                                   on_webview_load=self.loaded, **initial_page)
+        window = toga.Window if IOS else toga.MainWindow
+        self.main_window = window(title=self.formal_name, on_gain_focus=self.on_focus)
         self.main_window.content = self.webview
         back.handler = self.on_back
         activity = self._impl.native
         # Before the first page: the WebView's scale and text size (SPEC 3.7).
         zoom = device.configure_webview(self.webview._impl.native, activity)
-        self.go_home_now()
+        if not IOS:
+            self.go_home_now()
         self.main_window.show()
+        if IOS:
+            self.ios_activation = device.on_activation(self, self.check_ios_share)
+            self.check_ios_share()
         # The design draws its own app bar (SPEC 6.1): hide the Material one, colour the system bars.
-        bar = activity.getSupportActionBar()
-        if bar is not None:
-            bar.hide()
-        device.style_system_bars(activity)
+        if not IOS:
+            bar = activity.getSupportActionBar()
+            if bar is not None:
+                bar.hide()
+            device.style_system_bars(activity)
         print(f"HeOCR screen: night={device.night(activity)} text_zoom={zoom}", flush=True)
 
     # -- the page and its links --------------------------------------------------------------
 
     def show(self, page: str, screen: str):
         self.screen = screen
-        self.sheet = False
+        self.sheet = ""
+        self.image_request = None
         # The reading can be pinch-zoomed (a document to read closely); the app's screens cannot.
         device.allow_zoom(self.webview._impl.native, screen in ("result", "licences"))
         self.webview.set_content("about:blank", page)
@@ -111,6 +159,8 @@ class HeOCR(toga.App):
         try:
             if screen == "reading" and self.refresh_reading is not None:
                 self.refresh_reading()
+            if screen == "side":
+                self.js((screens.HERE / "side.js").read_text("utf-8"))
             self.webview.evaluate_javascript(
                 "'zoom=' + (window.visualViewport ? visualViewport.scale : 0) + ' width=' + innerWidth + ' dpr=' + devicePixelRatio",
                 on_result=report,
@@ -126,11 +176,20 @@ class HeOCR(toga.App):
         """Every tap on a link: run the app action, open a website in the browser, never navigate."""
         url = str(url)
         if url.startswith("heocr:"):
-            action = url[len("heocr:"):].split("?")[0]
+            action, _, query = url[len("heocr:"):].partition("?")
             name = ACTIONS.get(action)
             print(f"HeOCR action {action}", flush=True)
             if name is not None:
-                result = getattr(self, name)()
+                args = parse_qs(query, max_num_fields=2) if query else {}
+                if action in ("side", "unsure"):
+                    result = getattr(self, name)(**{key: int(values[0]) for key, values in args.items()
+                                                   if key in ("mark", "page") and values[0].isascii()
+                                                   and values[0].isdigit() and len(values[0]) <= 8
+                                                   and (action == "side" or key == "mark")})
+                elif action in ("set-kind", "set-reading-language", "view-saved", "delete-saved"):
+                    result = getattr(self, name)(args.get("value", [""])[0])
+                else:
+                    result = getattr(self, name)()
                 if asyncio.iscoroutine(result):
                     asyncio.get_running_loop().create_task(result)
         elif url.startswith("https://"):
@@ -144,8 +203,23 @@ class HeOCR(toga.App):
             self.close_sheet()
         elif self.screen == "reading":
             self.cancel()
+        elif self.screen == "side":
+            self.show(self.result_page, "result")
         elif self.screen == "licences":
             self.show_about()
+        elif self.screen == "about" and self.before_about == "settings":
+            self.show_settings()
+        elif self.screen == "settings" and self.before_settings == "result" and self.result_page:
+            self.show(self.result_page, "result")
+        elif self.screen == "saved":
+            if self.before_saved == "home":
+                self.go_home()
+            else:
+                self.show_settings()
+        elif self.screen == "saved-item" and self.before_saved_item == "home":
+            self.go_home()
+        elif self.screen in ("saved-item", "confirm-saved"):
+            self.show_saved_readings()
         elif self.screen == "about" and self.before_about == "result" and self.result_page:
             self.show(self.result_page, "result")
         elif self.screen != "home":
@@ -182,36 +256,209 @@ class HeOCR(toga.App):
     # -- screens -------------------------------------------------------------------------------
 
     def go_home_now(self):
-        self.show(screens.home(self.t, self.lang, "docx" in exports.formats()), "home")
+        self.show(self.home_html(), "home")
+
+    def home_html(self):
+        return screens.home(self.t, self.lang, self.saved_readings.entries()[:5])
 
     def go_home(self):
         self.reading = None
         self.go_home_now()
 
-    def show_about(self):
+    def show_settings(self):
         if self.screen in ("home", "result"):
+            self.before_settings = self.screen
+        self.show(screens.settings(
+            self.t, self.lang, self.choices, device.model_files(), shutil.disk_usage(self.private_storage).free,
+            self.saved_readings.size(), device.app_locale_available(),
+        ), "settings")
+
+    def set_kind(self, value=""):
+        installed = {key for key, _ in device.model_files()}
+        if self.screen == "settings" and self.choices.language == "heb" and value in preferences.KINDS:
+            if value == "auto" or value in installed:
+                self.choices = replace(self.choices, kind=value)
+                preferences.save_choices(self.private_storage, self.choices)
+                self.show_settings()
+
+    def set_reading_language(self, value=""):
+        if self.screen == "settings" and value in preferences.LANGS:
+            self.choices = replace(self.choices, language=value)
+            preferences.save_choices(self.private_storage, self.choices)
+            self.show_settings()
+
+    def open_app_language(self):
+        if self.screen == "settings" and device.app_locale_available():
+            device.open_app_locale(self._impl.native)
+
+    def show_saved_readings(self):
+        if self.screen in ("home", "settings"):
+            self.before_saved = self.screen
+        self.show(screens.saved_readings(self.t, self.lang, self.saved_readings.entries()), "saved")
+
+    def confirm_clear_saved(self):
+        if self.screen == "saved":
+            self.show(screens.saved_readings(self.t, self.lang, self.saved_readings.entries(), confirm=True),
+                      "confirm-saved")
+
+    def forget_current_reading(self):
+        if self.active_saved_id is None:
+            return
+        self.active_saved_id = self.doc = self.last = None
+        self.result_page = ""
+        self.before_settings = "home"
+        if self.source is not None:
+            path = self.source[0]
+            cache = Path(self.paths.cache)
+            if path in (cache / "photo.jpg", cache / "photo.png", cache / camera.DOCUMENT_NAME, cache / "incoming" / "incoming"):
+                path.unlink(missing_ok=True)
+        self.source = None
+
+    def clear_saved(self):
+        if self.screen == "confirm-saved":
+            self.saved_readings.clear()
+            self.forget_current_reading()
+            self.show_saved_readings()
+
+    def delete_saved_part(self, value=""):
+        key, _, part = value.partition("-")
+        if self.screen == "saved" and preferences.RESULT_ID.fullmatch(key) and part in ("text", "photo"):
+            self.saved_readings.delete(key, part)
+            if key == self.active_saved_id:
+                self.forget_current_reading()
+            self.show_saved_readings()
+
+    @guarded
+    async def view_saved_reading(self, value=""):
+        key, _, part = value.partition("-")
+        origin = self.screen
+        if origin not in ("home", "saved") or not preferences.RESULT_ID.fullmatch(key) or part not in ("text", "photo"):
+            return
+        item = self.saved_readings.get(key)
+        if item is None or not getattr(item, part):
+            return
+        folder = self.saved_readings.folder(key)
+        if part == "text":
+            page = screens.saved_reading(self.t, self.lang, item.name, text=(folder / "text.txt").read_text("utf-8"))
+        else:
+            photo = await asyncio.to_thread(device.saved_photo_uri, folder / "photo")
+            if self.screen != origin or self.saved_readings.get(key) != item:
+                return
+            page = screens.saved_reading(self.t, self.lang, item.name, photo=photo)
+        self.before_saved_item = origin
+        self.show(page, "saved-item")
+
+    def show_about(self):
+        if self.screen in ("home", "result", "settings"):
             self.before_about = self.screen
-        back_to = "back" if self.before_about == "result" else "home"
+        back_to = "back" if self.before_about in ("result", "settings") else "home"
         self.show(screens.about(self.t, self.lang, self.versions(), back=back_to), "about")
 
     def show_licences(self):
         text = (device.RESOURCES / "THIRD_PARTY_LICENSES.md").read_text("utf-8")
         self.show(screens.licences(self.t, self.lang, text), "licences")
 
-    def open_sheet(self):
-        self.sheet = True
-        self.js("document.getElementById('more').classList.add('open')")
+    def open_sheet(self, sheet="more"):
+        self.close_sheet()
+        self.sheet = sheet
+        self.js(f"document.getElementById('{sheet}').classList.add('open')")
+
+    def open_share_sheet(self):
+        self.open_sheet("share")
 
     def close_sheet(self):
+        self.image_request = None
         if self.sheet:
-            self.sheet = False
-            self.js("document.getElementById('more').classList.remove('open')")
+            self.sheet = ""
+            self.js("""document.querySelectorAll('.sheet.open, .unsure.active').forEach(el => el.classList.remove('open', 'active'));
+                       document.getElementById('dynamic-sheet')?.remove();""")
 
-    def problem(self, kind: str, body: str | None = None):
+    async def page_raster(self, page, doc):
+        # PDFium calls must not overlap a reading of a newly shared document.
+        path = self.source[0]
+        async with self.document_io:
+            try:
+                return await asyncio.to_thread(result_image.raster, path, page, doc.format)
+            except (OSError, ValueError, IndexError, RuntimeError):
+                return None
+
+    @guarded
+    async def show_unsure(self, mark=-1):
+        if self.screen != "result" or not 0 <= mark < len(self.annotations.marks):
+            return
+        annotation = self.annotations.marks[mark]
+        doc = self.doc
+        page = next((p for p in result_image.pages_for(doc) if p.index == annotation.page), None)
+        box = result_image.box_on_page(annotation.box, page)
+        self.close_sheet()
+        request = self.image_request = object()
+        preview = await self.page_raster(page, doc) if box else None
+        if self.image_request is not request:
+            if preview:
+                preview.close()
+            return
+        picture = None
+        if preview is not None:
+            with preview:
+                cropped, translated = result_image.crop(preview, box)
+                with cropped:
+                    picture = (result_image.image_uri(cropped), translated)
+        self.sheet = "explanation"
+        markup = json.dumps(screens.unsure_sheet(self.t, annotation, mark, picture, page is not None))
+        self.js(f"""document.getElementById('unsure-{mark}')?.classList.add('active');
+                    document.body.insertAdjacentHTML('beforeend', '<div id="dynamic-sheet"></div>');
+                    document.getElementById('dynamic-sheet').innerHTML = {markup};
+                    document.getElementById('explanation').querySelector('.why-actions a').focus();""")
+
+    @guarded
+    async def show_side(self, page=None, mark=None):
+        if self.screen not in ("result", "side"):
+            return
+        origin = self.screen
+        if origin == "side" and page is None and mark is None:
+            self.show(self.result_page, "result")
+            return
+        doc = self.doc
+        pages = result_image.pages_for(doc)
+        if not pages:
+            return
+        position = self.side_position if page is None else page
+        annotation = self.annotations.marks[mark] if mark is not None and 0 <= mark < len(self.annotations.marks) else None
+        if annotation:
+            position = next((i for i, p in enumerate(pages) if p.index == annotation.page), position)
+        if not 0 <= position < len(pages):
+            return
+        record_page = pages[position]
+        lines = list(result_image.lines_on_page(doc, record_page))
+        selected = result_image.nearest_line(lines, result_image.box_on_page(annotation.box, record_page)) if annotation else 0
+        self.close_sheet()
+        request = self.image_request = object()
+        image = await self.page_raster(record_page, doc)
+        if self.image_request is not request:
+            if image:
+                image.close()
+            return
+        try:
+            markup = screens.side(self.t, self.lang, self.result_name, exports.formats(),
+                                  pages, record_page, image, lines, selected)
+        finally:
+            if image:
+                image.close()
+        self.side_position = position
+        self.show(markup, "side")
+
+    def problem(self, kind: str, body: str | None = None, *, picture=None, image=False):
         self.reading = None
         self.problem_kind = kind
         photo = bool(self.source and self.source[2])
-        self.show(screens.problem(self.t, self.d, self.lang, kind, photo=photo, body=body), "problem")
+        self.show(screens.problem(self.t, self.d, self.lang, kind, photo=photo, body=body,
+                                  file=self.problem_file, picture=picture, image=image), "problem")
+
+    @guarded
+    async def read_anyway(self):
+        if self.screen == "problem" and self.problem_kind in ("dark", "blurred") and self.source:
+            path, name, photo = self.source
+            await self.read(path, name, photo=photo, check_quality=False)
 
     def next_step(self):
         """The primary button of a problem screen: take the photo again, or choose another file."""
@@ -228,12 +475,14 @@ class HeOCR(toga.App):
             tesseract = str(info["tesseract_builds"][0].get("tesseract", "unknown"))
         except (OSError, ValueError, KeyError, IndexError):
             pass
-        return {"app": __version__, "heocr": getattr(heocr, "__version__", "unknown"), "tesseract": tesseract}
+        return {"app": self.version or __version__, "heocr": getattr(heocr, "__version__", "unknown"), "tesseract": tesseract}
 
     # -- where documents come from ---------------------------------------------------------
 
     def on_focus(self, window, **kwargs):
         """A document shared to HeOCR, or opened with it: at launch, or while the app was open."""
+        if IOS:
+            return
         activity = self._impl.native
         uri = device.incoming_uri(activity.getIntent())
         if uri is None:
@@ -242,26 +491,146 @@ class HeOCR(toga.App):
         activity.setIntent(device._jclass("android.content.Intent")())
         asyncio.get_running_loop().create_task(self.read_uri(uri, shared=True))
 
+    def pick_picture(self):
+        return self.open_file(picture=True)
+
     @guarded
-    async def open_file(self):
+    async def open_file(self, *, picture=False):
+        if IOS:
+            await self.open_ios_file(picture=picture)
+            return
+        intent = device.pick_picture_intent() if picture else device.open_document_intent()
         done = asyncio.get_running_loop().create_future()
-        self._impl.start_activity(device.open_document_intent(), on_complete=lambda code, data: done.set_result(data))
+        self._impl.start_activity(intent, on_complete=lambda code, data: done.set_result(data))
         data = await done
         uri = data.getData() if data is not None else None
         if uri is not None:
             await self.read_uri(uri)
 
+    async def open_ios_file(self, *, picture):
+        if self.ios_importing or self.reading is not None or device.controller(self).presentedViewController is not None:
+            return
+        self.ios_importing = True
+        try:
+            cache = Path(self.paths.cache)
+            cache.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(prefix="heocr-import-", dir=cache) as work:
+                selected = await device.pick_file(self, Path(work), picture=picture)
+                if selected is not None:
+                    await self.read_ios_document(selected)
+        finally:
+            self.ios_importing = False
+
+    def check_ios_share(self):
+        self.loop.create_task(self.read_ios_share())
+
+    @guarded
+    async def read_ios_share(self):
+        if (self.ios_importing or self.camera_active or self.reading is not None
+                or device.controller(self).presentedViewController is not None):
+            return
+        self.ios_importing = True
+        try:
+            cache = Path(self.paths.cache)
+            cache.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(prefix="heocr-import-", dir=cache) as work:
+                document = await asyncio.to_thread(device.receive_shared_document, Path(work))
+                if document is not None:
+                    selected, receipt = document
+                    await self.read_ios_document(selected, receipt=receipt)
+        finally:
+            self.ios_importing = False
+
+    async def read_ios_document(self, selected, *, receipt=None):
+        cache = Path(self.paths.cache)
+        target = cache / "incoming" / "incoming"
+        # A cancelled read can still be using the previous cached input.
+        async with self.document_io:
+            if self.reading is not None:
+                return
+            target.parent.mkdir(exist_ok=True)
+            selected.replace(target)
+            if receipt is not None:
+                receipt.unlink()
+                receipt.parent.rmdir()
+        await self.read(target, selected.name, shared=receipt is not None)
+
     @guarded
     async def take_photo(self):
-        if not self.camera.has_permission:
-            await self.camera.request_permission()
-        photo = await self.camera.take_photo()
-        if photo is None:
+        if self.camera_active or self.reading is not None:
             return
-        path = Path(self.paths.cache) / "photo.jpg"
+        self.camera_active = True
+        try:
+            if IOS:
+                await self.take_ios_photo()
+                return
+            if not self.camera.has_permission and not await self.camera.request_permission():
+                await self.open_standalone_camera()
+                return
+            cache = Path(self.paths.cache)
+            cache.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(prefix=camera.SESSION_PREFIX, dir=cache) as temporary:
+                session = Path(temporary)
+                intent = camera.scan_intent(self._impl.native, session, self.t["camera"], rtl=self.lang == "he")
+                result = asyncio.get_running_loop().create_future()
+                self._impl.start_activity(intent, on_complete=lambda code, data: result.set_result((code, data)))
+                code, data = await result
+                if code == camera.RESULT_OK and data is not None:
+                    count = data.getIntExtra("count", 0)
+                    if count > 0 and self.reading is None:
+                        output = cache / camera.DOCUMENT_NAME
+                        await asyncio.to_thread(camera.write_document, session, count, output)
+                        await self.read(output, output.name, photo=True)
+                elif code == camera.RESULT_FALLBACK:
+                    await self.take_system_photo()
+        finally:
+            self.camera_active = False
+
+    async def take_ios_photo(self):
+        if not self.camera.devices:
+            await self.open_ios_file(picture=True)
+            return
+        if not self.camera.has_permission and not await self.camera.request_permission():
+            return
+        choice = await device.camera_choice(self) if device.scanner_supported() else "photo"
+        if choice == "photo":
+            await self.read_system_photo(await self.camera.take_photo())
+        elif choice == "scan":
+            cache = Path(self.paths.cache)
+            cache.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(prefix=camera.SESSION_PREFIX, dir=cache) as work:
+                session = Path(work)
+                count = await device.scan_document(self, session)
+                if count and self.reading is None:
+                    output = cache / camera.DOCUMENT_NAME
+                    await asyncio.to_thread(camera.write_document, session, count, output, suffix=".png")
+                    name = "דפים סרוקים.tiff" if self.lang == "he" else "Scanned pages.tiff"
+                    await self.read(output, name, photo=True)
+
+    async def open_standalone_camera(self):
+        text = self.t["camera"]
+        if not await self.main_window.dialog(toga.ConfirmDialog(text["system"], text["permission_help"])):
+            return
+        try:
+            self._impl.native.startActivity(camera.standalone_camera_intent())
+        except device._jclass("android.content.ActivityNotFoundException"):
+            await self.open_file(picture=True)
+
+    async def take_system_photo(self):
+        try:
+            photo = await self.camera.take_photo()
+        except device._jclass("android.content.ActivityNotFoundException"):
+            await self.open_file(picture=True)
+            return
+        await self.read_system_photo(photo)
+
+    async def read_system_photo(self, photo):
+        if photo is None or self.reading is not None:
+            return
+        path = Path(self.paths.cache) / ("photo.png" if IOS else "photo.jpg")
         path.parent.mkdir(parents=True, exist_ok=True)
         photo.save(path)
-        await self.read(path, "photo.jpg", photo=True)
+        await self.read(path, path.name, photo=True)
 
     @guarded
     async def read_sample(self):
@@ -269,9 +638,14 @@ class HeOCR(toga.App):
 
     @guarded
     async def read_uri(self, uri, shared: bool = False):
+        if self.reading is not None:
+            return
+        self.problem_file = None
         try:
             name = device.display_name(uri)
+            self.problem_file = (name, None)
             declared = device.declared_size(uri)
+            self.problem_file = (name, declared)
             path, copied = device.copy_to(uri, Path(self.paths.cache) / "incoming")
         except Exception as exc:  # noqa: BLE001 - shown to the user; details stay on the phone
             self.last_error = f"incoming:{type(exc).__name__}"
@@ -304,15 +678,27 @@ class HeOCR(toga.App):
         return self.read(path, name, photo=photo)
 
     async def read(self, path: Path, name: str, copied: int | None = None, declared: int | None = None,
-                   shared: bool = False, photo: bool = False):
+                   shared: bool = False, photo: bool = False, *, check_quality=True):
         if self.reading is not None:
             return
+        camera_cache = Path(self.paths.cache) / camera.DOCUMENT_NAME
+        if self.source and self.source[0] == camera_cache and path != camera_cache:
+            camera_cache.unlink(missing_ok=True)
         token = self.reading = object()
         stop = self.stop = threading.Event()
+        self.active_saved_id = None
         self.source = (path, name, photo)
         self.last_error = None
         loop = asyncio.get_running_loop()
         size = copied if copied is not None else path.stat().st_size
+        self.problem_file = (name, size)
+        if check_quality and path != device.RESOURCES / "sample" / "sample.png":
+            warning = await asyncio.to_thread(photo_quality.assess, path)
+            if self.reading is not token:
+                return
+            if warning:
+                self.problem(warning.kind, picture=warning.thumbnail, image=True)
+                return
         started = time.monotonic()
         current = engine.Progress()
 
@@ -357,7 +743,10 @@ class HeOCR(toga.App):
         self.show(screens.reading(self.t, self.d, self.lang, name, size, shared), "reading")
         ticker = loop.create_task(tick())
         try:
-            result = await loop.run_in_executor(None, engine.convert, path, report, stop)
+            async with self.document_io:
+                if self.reading is not token:
+                    return
+                result = await loop.run_in_executor(None, partial(engine.convert, path, report, stop, **self.choices.engine_options()))
         except engine.Cancelled:
             return  # the user is already at Home
         except Exception as exc:  # noqa: BLE001 - shown to the user; details stay on the phone
@@ -372,19 +761,41 @@ class HeOCR(toga.App):
                 self.refresh_reading = None
         if self.reading is not token:
             return  # cancelled: the user is already elsewhere
-        self.reading = None
         self.last = (result, size, declared)
         # One line in the device log per reading (the file's name, never its text), for CI and bug reports.
-        models = sorted({str(m) for m in view.ocr_models(result.doc)}) if result.doc is not None else []
-        print(f"HeOCR read {name}: {result.kind} routes={result.routes} models={models} seconds={result.seconds:.1f}", flush=True)
+        used_models = sorted({str(m) for m in view.ocr_models(result.doc)}) if result.doc is not None else []
+        print(f"HeOCR read {name}: {result.kind} routes={result.routes} models={used_models} seconds={result.seconds:.1f}", flush=True)
+        from heocr.api import IMAGE_FORMATS
+
+        image = result.format in IMAGE_FORMATS
         if result.kind != "ok":
-            self.problem(result.kind)
+            picture = await asyncio.to_thread(photo_quality.preview, path) if image and result.kind == "empty" else None
+            if self.reading is token:
+                self.problem(result.kind, picture=picture, image=image)
             return
+        self.reading = None
+        if path != device.RESOURCES / "sample" / "sample.png":
+            image_path = path if image else None
+            try:
+                text = result.doc.text
+                title = text.strip().splitlines()[0][:120] if photo else name
+                self.active_saved_id = self.saved_readings.save(title, text, image_path)
+                if image_path == camera_cache:
+                    self.source = (self.saved_readings.folder(self.active_saved_id) / "photo", name, photo)
+                    camera_cache.unlink(missing_ok=True)
+            except OSError as exc:
+                print(f"HeOCR saving local result: {type(exc).__name__}", flush=True)
         self.doc = result.doc
         self.name = Path(name).stem or "heocr"
         ocr = "ocr" in result.routes or "ocr" in result.sources
         page_count = sum(result.routes.values()) if result.routes else 0
-        self.result_page = screens.result(self.t, self.d, self.lang, result.doc, name, page_count, result.seconds, ocr, exports.formats())
+        self.annotations = unsure.Annotations()
+        self.result_name = name
+        self.side_position = 0
+        model = result.used.get("choice")
+        label = self.d.get(f"model_{model}") if ocr else None
+        self.result_page = screens.result(self.t, self.d, self.lang, result.doc, name, page_count, ocr,
+                                          exports.formats(), self.annotations, label, result.chose == models.AUTO)
         self.show(self.result_page, "result")
 
     # -- actions on a result ---------------------------------------------------------------
@@ -402,8 +813,11 @@ class HeOCR(toga.App):
         doc = self.doc
         if doc is None or kind not in exports.formats():
             return
-        done = asyncio.get_running_loop().create_future()
         file_name = f"{self.name}.{kind}"
+        if IOS:
+            await device.share(self, file_name, exports.export(doc, kind))
+            return
+        done = asyncio.get_running_loop().create_future()
         intent = device.create_document_intent(file_name, exports.MIME[kind])
         self._impl.start_activity(intent, on_complete=lambda code, data: done.set_result(data))
         data = await done
@@ -415,7 +829,7 @@ class HeOCR(toga.App):
         shown = file_name if shown == "document" else shown
         viewer = device.view_intent(uri, exports.MIME[kind]) is not None
         print(f"HeOCR saved {kind}: downloads={device.in_downloads(uri)} viewer={viewer}", flush=True)
-        if self.doc is not doc or self.screen != "result":
+        if self.doc is not doc or self.screen not in ("result", "side"):
             return
         self.saved = (uri, exports.MIME[kind])
         # "Saved to Downloads" only when it is there; the user may pick another folder.
@@ -424,19 +838,41 @@ class HeOCR(toga.App):
 
     def open_saved(self):
         """Open the file just saved, in the phone's app for its type (shown only when one exists)."""
-        if self.saved is None:
+        if self.saved is None or IOS:
             return
         intent = device.view_intent(*self.saved)
         print(f"HeOCR open saved: viewer={intent is not None}", flush=True)
         if intent is not None:
             self._impl.native.startActivity(intent)
 
-    def share(self):
-        """The system share sheet with the reading's text (SPEC 9). It confirms itself: no toast."""
+    def share_txt(self):
+        return self.share("txt")
+
+    def share_docx(self):
+        return self.share("docx")
+
+    def share_json(self):
+        return self.share("json")
+
+    @guarded
+    async def share(self, kind=None):
+        """Send the chosen text or file to the phone's share sheet."""
         if self.doc is None:
             return
         self.close_sheet()
-        intent = device.share_intent(self.doc.text, self.name, Path(self.paths.cache))
+        if IOS:
+            if kind is None:
+                await device.share(self, self.doc.text)
+            elif kind in exports.formats():
+                await device.share(self, f"{self.name}.{kind}", exports.export(self.doc, kind))
+            return
+        cache = Path(self.paths.cache)
+        if kind is None:
+            intent = device.share_intent(self.doc.text, self.name, cache)
+        elif kind in exports.formats():
+            intent = device.share_file_intent(exports.export(self.doc, kind), self.name, kind, exports.MIME[kind], cache)
+        else:
+            return
         print(f"HeOCR share: chars={len(self.doc.text)}", flush=True)
         self._impl.native.startActivity(intent)
 
@@ -444,19 +880,20 @@ class HeOCR(toga.App):
         if self.doc is not None:
             device.copy_text(self.doc.text)
             print("HeOCR copied", flush=True)
-            self.toast(self.t["copied"])
+            if IOS or device.api_level() < 33:
+                self.toast(self.t["copied"])
 
     def copy_diagnostics(self):
         """Copy how the last file was read (structure only, no text, no file name), for a bug report."""
         self.close_sheet()
+        versions = self.versions()
         if self.last is not None:
             result, copied, declared = self.last
-            report = diagnostics.report(result, app="heocr_mobile", app_version=__version__, input_bytes=copied, declared_bytes=declared)
+            report = diagnostics.report(result, app="heocr_mobile", app_version=versions["app"],
+                                        input_bytes=copied, declared_bytes=declared)
         else:
-            import heocr
-
-            report = {"app": "heocr_mobile", "app_version": __version__, "heocr": getattr(heocr, "__version__", "unknown")}
-        report["tesseract"] = self.versions()["tesseract"]
+            report = {"app": "heocr_mobile", "app_version": versions["app"], "heocr": versions["heocr"]}
+        report["tesseract"] = versions["tesseract"]
         report["phone"] = device.phone()
         report["error"] = self.last_error
         device.copy_text(diagnostics.text(report))
@@ -465,4 +902,4 @@ class HeOCR(toga.App):
 
 
 def main():
-    return HeOCR("HeOCR", "io.github.heocr.heocr_mobile")
+    return HeOCR("HeOCR", device.bundle_id() if IOS else "io.github.heocr.heocr_mobile")

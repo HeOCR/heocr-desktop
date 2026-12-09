@@ -109,8 +109,82 @@
     }
   },
   "heocr_wheel": {
-    "version": "0.4.1",
-    "url": "https://files.pythonhosted.org/packages/d7/a9/0b16dc64f69c955bf5985f1aff70847107115f39bdbd80027e6e7de2f53d/heocr-0.4.1-py3-none-any.whl",
-    "sha256": "4583b26793e2ccdd089ff2eb6883d713b52491d2588bc517883c8e799200bb7d"
+    "version": "0.4.6",
+    "url": "https://files.pythonhosted.org/packages/d9/42/afc027f2998d5bad7f70f85e59a514eb38dc3a54af3f839bed04d76fdae5/heocr-0.4.6-py3-none-any.whl",
+    "sha256": "f9567a423f649b58bf3156af55b9f253a4d11aec79d572800a3a7661b417572e"
+  },
+  "heocr_mobile_wheel": {
+    "version": "0.4.7",
+    "url": "https://files.pythonhosted.org/packages/f0/ff/73ac09b0d011076e95021517bf244e3441ffa04c13582b67cb4307f2860b/heocr-0.4.7-py3-none-any.whl",
+    "sha256": "2de990ea13641defcd284b9c49b1c4976c3004842f6942b3d8f9d86c22fff8b7"
+  },
+  "heocr_ios_wheel": {
+    "version": "0.4.7",
+    "commit": "731b0c2e385f3b6d5b153be5f4ef5165899daad6",
+    "sha256": "d89ee9cdf27435055302f0799a97ab6706a69c7cc0058b36e63e919edb4adce2",
+    "candidate_model_wheel": {
+      "url": "https://files.pythonhosted.org/packages/d9/42/afc027f2998d5bad7f70f85e59a514eb38dc3a54af3f839bed04d76fdae5/heocr-0.4.6-py3-none-any.whl",
+      "sha256": "f9567a423f649b58bf3156af55b9f253a4d11aec79d572800a3a7661b417572e"
+    }
+  },
+  "desktop_heocr_model_refs": {
+    "modern": {
+      "revision": "e1467be8efaba0b2878a31d878eb2085eb70548c",
+      "url": "https://huggingface.co/HeOCR/heocr-tess-modern/resolve/e1467be8efaba0b2878a31d878eb2085eb70548c/heocr-tess-modern-v1.0.traineddata"
+    },
+    "literature": {
+      "revision": "3d0ac705c1160de30655d981e66474e9c396e2b2",
+      "url": "https://huggingface.co/HeOCR/heocr-tess-literature/resolve/3d0ac705c1160de30655d981e66474e9c396e2b2/heocr-tess-literature-v1.0.traineddata"
+    },
+    "oldprint": {
+      "revision": "d0b76e181a541ff8f94fab0b00fe95bd95a4f284",
+      "url": "https://huggingface.co/HeOCR/heocr-tess-oldprint/resolve/d0b76e181a541ff8f94fab0b00fe95bd95a4f284/heocr-tess-oldprint-v1.1.traineddata"
+    },
+    "pointed": {
+      "revision": "729d1dd7202b29dae8985bcaa229788aa13c0256",
+      "url": "https://huggingface.co/HeOCR/heocr-tess-pointed/resolve/729d1dd7202b29dae8985bcaa229788aa13c0256/heocr-tess-pointed-v1.0.traineddata"
+    }
+  },
+  "heocr_line_readers": {
+    "heocr_lines_modern": {
+      "revision": "569a601b9349deb7ed743b28cb3a5d204966f0a5",
+      "url": "https://huggingface.co/HeOCR/heocr-reader-modern/resolve/569a601b9349deb7ed743b28cb3a5d204966f0a5/heocr-reader-modern-v1.0.onnx",
+      "sha256": "e541e4b3c271e75876200eba6d406a6c955f9ed9206d99d72632ad549f9ebd18",
+      "size": 16933302,
+      "bundled": true,
+      "licence": "Apache-2.0",
+      "notice": {
+        "file": "NOTICE.heocr_lines_modern",
+        "sha256": "71e9e8232f7b93b39c7787a2731ee2acd3aca256defd9069eac6c25206ae7108"
+      },
+      "credits": {
+        "file": "CREDITS.heocr_lines_modern.txt",
+        "sha256": "79119a28371edc8a914f7b666fe362044bf097594f802080a99ff3ddf23205ff"
+      },
+      "license": {
+        "file": "LICENSE.heocr_lines_modern",
+        "sha256": "da0d7089f8a95029e024c7f09e7172220b7525244d9076dfea0b309be661fb62"
+      }
+    },
+    "heocr_lines_print": {
+      "revision": "bc5a1b2608617bbeff88907edf6bf00f683d4a21",
+      "url": "https://huggingface.co/HeOCR/heocr-reader-print/resolve/bc5a1b2608617bbeff88907edf6bf00f683d4a21/heocr-reader-print-v1.0.onnx",
+      "sha256": "6cfe4d23cc823aab4c2dee4de704555bbb4adbc3982cfe1793a8356ae4036ff8",
+      "size": 30638224,
+      "bundled": false,
+      "licence": "Apache-2.0",
+      "notice": {
+        "file": "NOTICE.heocr_lines_print",
+        "sha256": "6414cc53c659d8e1439694ee4230ea54b53863c121d9425d93bd2e6fb8e49b14"
+      },
+      "credits": {
+        "file": "CREDITS.heocr_lines_print.txt",
+        "sha256": "a8a1cdf60e46c48f7a244a4314993e6fa884c94c33326a8609bb6771d59b9152"
+      },
+      "license": {
+        "url": "https://huggingface.co/HeOCR/heocr-reader-print/resolve/bc5a1b2608617bbeff88907edf6bf00f683d4a21/LICENSE",
+        "sha256": "da0d7089f8a95029e024c7f09e7172220b7525244d9076dfea0b309be661fb62"
+      }
+    }
   }
 }

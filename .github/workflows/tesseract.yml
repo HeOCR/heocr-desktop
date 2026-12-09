@@ -6,12 +6,26 @@ name: Tesseract
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      ios:
+        description: Build the iOS device and Simulator frameworks
+        type: boolean
+        default: false
+      verify_preview:
+        description: Build and smoke-test the iOS preview with the bundled modern model
+        type: boolean
+        default: false
+      rebuild_candidate:
+        description: Rebuild the exact unpublished engine from public source and model inputs
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || !inputs.ios
     strategy:
       fail-fast: false
       matrix:
@@ -36,3 +50,87 @@ jobs:
           name: tesseract-${{ matrix.target }}
           path: build/tess/${{ matrix.target }}
           retention-days: 30
+
+  ios:
+    if: github.event_name == 'workflow_dispatch' && inputs.ios
+    runs-on: xcode-27
+    env:
+      HEOCR_XCODE: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Verify the selected iOS SDKs
+        run: |
+          DEVELOPER_DIR="$HEOCR_XCODE" xcodebuild -version
+          for sdk in iphoneos iphonesimulator; do
+            version=$(DEVELOPER_DIR="$HEOCR_XCODE" xcrun --sdk "$sdk" --show-sdk-version)
+            echo "$sdk $version"
+            [[ $version == 27.* ]]
+          done
+      - name: Check the Share extension against the iOS SDK
+        if: inputs.verify_preview
+        run: |
+          sdk=$(DEVELOPER_DIR="$HEOCR_XCODE" xcrun --sdk iphonesimulator --show-sdk-path)
+          DEVELOPER_DIR="$HEOCR_XCODE" xcrun --sdk iphonesimulator swiftc \
+            -sdk "$sdk" -target arm64-apple-ios17.0-simulator -application-extension \
+            -typecheck ios/share/ShareInbox.swift ios/share/ShareViewController.swift
+      - name: Build the iOS frameworks
+        run: DEVELOPER_DIR="$HEOCR_XCODE" python scripts/build_ios_tesseract.py
+      - name: Archive the framework bundles
+        run: tar -czf build/ios-tesseract.tar.gz -C build/ios-frameworks .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tesseract-ios
+          path: build/ios-tesseract.tar.gz
+
+      - name: Rebuild the pinned engine candidate
+        if: inputs.verify_preview && inputs.rebuild_candidate
+        run: |
+          python -m pip install setuptools==84.2.1
+          python scripts/rebuild_ios_candidate.py
+      - name: Build the iOS preview test app
+        if: inputs.verify_preview
+        run: |
+          python -m pip install briefcase==0.4.7 Pillow==13.0.0
+          DEVELOPER_DIR="$HEOCR_XCODE" python scripts/prepare_ios.py --bundled-models
+          DEVELOPER_DIR="$HEOCR_XCODE" briefcase create iOS -a mobile --no-input
+          DEVELOPER_DIR="$HEOCR_XCODE" briefcase update iOS -a mobile --test --no-input
+          python scripts/ios_patch_xcode.py
+          DEVELOPER_DIR="$HEOCR_XCODE" briefcase build iOS -a mobile --test --no-input
+          app=build/mobile/ios/xcode/build/Debug-iphonesimulator/HeOCR.app
+          for bundle in "$app" "$app/PlugIns/HeOCRShare.appex"; do
+            sdk=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$bundle/Info.plist")
+            echo "$bundle: $sdk"
+            [[ $sdk == iphonesimulator27.* ]]
+          done
+      - name: Smoke the app on a headless iPhone simulator
+        if: inputs.verify_preview
+        run: DEVELOPER_DIR="$HEOCR_XCODE" scripts/ios_smoke.sh build/mobile/ios/xcode/build/Debug-iphonesimulator/HeOCR.app dist/ios-smoke
+      - name: Verify a custom identity in a local iOS archive
+        if: inputs.verify_preview
+        run: |
+          export DEVELOPER_DIR="$HEOCR_XCODE"
+          export HEOCR_IOS_CONFIG="$RUNNER_TEMP/heocr-ios-identity.json"
+          cat > "$HEOCR_IOS_CONFIG" <<'JSON'
+          {
+            "team_id": "EXAMPLE123",
+            "bundle_id": "org.example.heocr",
+            "share_bundle_id": "org.example.heocr.import",
+            "app_group": "group.org.example.heocr"
+          }
+          JSON
+          briefcase update iOS -a mobile --no-input
+          python scripts/ios_patch_xcode.py
+          briefcase build iOS -a mobile --no-input
+          output="$RUNNER_TEMP/heocr-ios-archive-check"
+          scripts/ios_testflight.sh --dry-run "$output"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :teamID' "$output/ExportOptions.plist")" = EXAMPLE123
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.verify_preview
+        with:
+          name: heocr-ios-smoke
+          path: dist/ios-smoke
+          if-no-files-found: ignore
+          retention-days: 14

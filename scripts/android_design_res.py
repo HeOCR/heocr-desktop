@@ -53,6 +53,19 @@ def main() -> None:
         folder = RES / f"mipmap-night-{density}"
         folder.mkdir(exist_ok=True)
         shutil.copy2(DESIGN / "splash" / "briefcase-night" / f"heocr-square-{size}.png", folder / "splash.png")
+    locales = RES / "xml"
+    locales.mkdir(exist_ok=True)
+    (locales / "heocr_locales.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<locale-config xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <locale android:name="he" />\n    <locale android:name="en" />\n</locale-config>\n',
+        "utf-8",
+    )
+    manifest = RES.parent / "AndroidManifest.xml"
+    source = manifest.read_text("utf-8")
+    if 'android:localeConfig="@xml/heocr_locales"' not in source:
+        manifest.write_text(source.replace("<application", '<application android:localeConfig="@xml/heocr_locales"', 1),
+                            "utf-8")
     print("design resources in", RES.relative_to(ROOT))
 
 

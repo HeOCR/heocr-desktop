@@ -23,6 +23,10 @@ except ImportError:  # heocr before 0.4.0 (the Android app): its views did not j
 MAX_SPAN = 1000
 _INLINE_ROLES = ("body", "textbox")
 SECTIONS = ("footnote", "endnote", "comment", "header", "footer", "notes", "navigation")
+# A table cell is shaded only when heocr warns about its reading. Other cell flags only say how the cell
+# was read (``crnn_cell_read``, ``table_cell_sign_checked``) and are on most cells of a scanned table.
+CELL_WARNINGS = frozenset({"table_cell_garbled", "table_cell_not_a_number", "table_cell_unconfirmed",
+                           "table_cell_sign_unconfirmed", "table_cell_figures_differ"})
 
 
 def _dir(block) -> str:
@@ -38,20 +42,21 @@ def _line(text: str) -> str:
     return f'<bdi dir="ltr">{escape(text)}</bdi>' if latin and not hebrew else escape(text)
 
 
-def _lines(text: str) -> str:
+def line_breaks(text: str) -> str:
     parts = text.split("\n")
     return "<br>".join(map(_line, parts)) if len(parts) > 1 else escape(text)
 
 
-def _labelled(block) -> str:
-    text = _lines(block.text or "")
+def _labelled(block, annotations) -> str:
+    text = block.text or ""
+    text = annotations.text(block, text) if annotations else line_breaks(text)
     if not block.label:
         return text
     joiner = "" if "label_suffix_nothing" in (block.flags or []) else " "
     return f'<span class="label">{escape(block.label)}</span>{joiner}{text}'
 
 
-def _table(block) -> str:
+def _table(block, annotations) -> str:
     rows = []
     for row in block.cells or []:
         cells = []
@@ -63,33 +68,35 @@ def _table(block) -> str:
                 attrs += f' colspan="{colspan}"'
             if rowspan > 1:
                 attrs += f' rowspan="{rowspan}"'
-            flagged = " flagged" if getattr(cell, "flags", None) else ""
-            cells.append(f'<td dir="auto" class="cell{flagged}"{attrs}>{_lines(cell.text or "")}</td>')
+            flagged = " flagged" if CELL_WARNINGS.intersection(getattr(cell, "flags", None) or ()) else ""
+            text = annotations.cell(block, cell) if annotations else line_breaks(cell.text or "")
+            cells.append(f'<td dir="auto" class="cell{flagged}"{attrs}>{text}</td>')
         rows.append("<tr>" + "".join(cells) + "</tr>")
     if not rows:
         return ""
     return f'<div class="table-wrap"><table dir="{_dir(block)}">' + "".join(rows) + "</table></div>"
 
 
-def block_html(block) -> str:
+def block_html(block, annotations=None) -> str:
     ocr = " ocr" if block.source == "ocr" else ""
     if block.kind == "table":
-        return _table(block)
+        return _table(block, annotations)
     if block.kind == "figure":
         return '<p class="figure" data-i18n="figure_not_read"></p>'
     if block.kind == "heading":
         level = min(max(block.level or 1, 1), 6)
-        return f'<h{level} dir="{_dir(block)}" class="block{ocr}">{_labelled(block)}</h{level}>'
+        return f'<h{level} dir="{_dir(block)}" class="block{ocr}">{_labelled(block, annotations)}</h{level}>'
     css = "block list-item" if block.kind == "list_item" else "block"
     note = f'<sup class="note-id">{escape(block.note_id)}</sup> ' if block.note_id else ""
-    return f'<p dir="{_dir(block)}" class="{css}{ocr}">{note}{_labelled(block)}</p>'
+    return f'<p dir="{_dir(block)}" class="{css}{ocr}">{note}{_labelled(block, annotations)}</p>'
 
 
-def document_html(doc) -> str:
+def document_html(doc, annotations=None) -> str:
     """The reading pane's content: body, then the other parts under their own titles."""
     parts: list[str] = []
     previous = None
-    for block, _ in view_blocks(doc, doc.blocks):
+    body = annotations.body(doc, doc.blocks) if annotations else view_blocks(doc, doc.blocks)
+    for block, _ in body:
         if block.role not in _INLINE_ROLES:
             continue
         where = block.page if block.page is not None else block.slide
@@ -98,13 +105,13 @@ def document_html(doc) -> str:
             number = block.page + 1 if block.page is not None else block.slide
             parts.append(f'<div class="page-break" data-i18n="{key}" data-n="{number}"></div>')
             previous = where
-        parts.append(block_html(block))
+        parts.append(block_html(block, annotations))
     for role in SECTIONS:
         items = [b for b in doc.blocks if b.role == role]
         if not items:
             continue
         parts.append(f'<h2 class="section" data-i18n="section_{role}"></h2>')
-        parts.extend(block_html(b) for b in items)
+        parts.extend(block_html(b, annotations) for b in items)
     return "\n".join(parts)
 
 

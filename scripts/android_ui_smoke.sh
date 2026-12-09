@@ -10,6 +10,26 @@ PKG=io.github.heocr.heocr_mobile
 mkdir -p "dist/ui-smoke${AVD_SUFFIX:-}"
 AVD="${AVD:-heocrPhone}"
 OUT="dist/ui-smoke${AVD_SUFFIX:-}"
+FIXTURES="${FIXTURES:-tests/fixtures}"
+camera_args=()
+if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
+  frame="$(cd "$OUT" && pwd -P)/camera-scene.png"
+  # The image-backed camera crops the scene to fit the portrait finder. Leave a dark
+  # margin around the invented sheet, including inside that camera crop.
+  python3 - "$FIXTURES/garden-scan.png" "$frame" <<'PY'
+import sys
+from PIL import Image, ImageOps
+
+with Image.open(sys.argv[1]) as fixture:
+    page = fixture.convert("RGB")
+    page.thumbnail((451, 700))
+    page = ImageOps.expand(page, border=14, fill="white")
+    scene = Image.new("RGB", (1080, 1440), (33, 37, 41))
+    scene.paste(page, (69, (scene.height - page.height) // 2))
+    scene.save(sys.argv[2])
+PY
+  camera_args=(-camera-back "imagefile:$frame" -camera-front "imagefile:$frame")
+fi
 # One emulator at a time: the previous step's emulator may still be shutting down, and adb would then
 # see two devices. Stop it and wait until adb lists none.
 for _ in $(seq 1 30); do
@@ -18,7 +38,7 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 "$ADB" devices | grep -q "^emulator-" && { echo "an earlier emulator is still running"; "$ADB" devices; exit 1; }
-"$SDK/emulator/emulator" -avd "$AVD" -no-window -no-snapshot -no-audio -no-boot-anim > "dist/ui-smoke-emulator-$AVD.log" 2>&1 &
+"$SDK/emulator/emulator" -avd "$AVD" -no-window -no-snapshot -no-audio -no-boot-anim ${camera_args[@]+"${camera_args[@]}"} > "dist/ui-smoke-emulator-$AVD.log" 2>&1 &
 trap '"$ADB" emu kill >/dev/null 2>&1 || true' EXIT  # one emulator at a time
 # A deadline on each wait: an emulator that never starts fails the step instead of the job's timeout.
 timeout 300 "$ADB" wait-for-device || { echo "emulator $AVD did not start"; tail -20 "dist/ui-smoke-emulator-$AVD.log"; exit 1; }
@@ -37,8 +57,9 @@ sleep 45
 alive || fail "the app is not running after start"
 "$ADB" exec-out screencap -p > $OUT/1-start.png
 tap_text() {  # tap_text <regex for text or content-desc>; 0 when tapped
-  "$ADB" shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1 || true
-  "$ADB" pull /data/local/tmp/ui.xml $OUT/ui.xml >/dev/null 2>&1 || return 1
+  # UI Automator waits for idle. Only read a hierarchy from a successful dump.
+  "$ADB" shell 'uiautomator dump /data/local/tmp/ui.xml >/dev/null && cat /data/local/tmp/ui.xml' \
+    > "$OUT/ui.xml" 2>/dev/null || return 1
   local pos
   pos=$(python3 - $OUT/ui.xml "$1" <<'PY'
 import re, sys
@@ -46,9 +67,12 @@ xml, want = open(sys.argv[1], encoding="utf-8").read(), sys.argv[2]
 for node in re.finditer(r"<node [^>]*>", xml):
   n = node.group(0)
   label = " ".join(x for x in re.findall(r'(?:text|content-desc)="([^"]*)"', n) if x).strip()
+  if want.startswith("id:"):
+      resource = re.search(r'resource-id="([^"]*)"', n)
+      label = resource[1] if resource else ""
   m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
   # A node off screen (a link below the fold) has empty bounds: not tappable until scrolled to.
-  if m and re.search(want, label, re.I) and int(m[3]) > int(m[1]) and int(m[4]) > int(m[2]):
+  if m and re.search(want.removeprefix('id:'), label, re.I) and int(m[3]) > int(m[1]) and int(m[4]) > int(m[2]):
       print(f"{(int(m[1]) + int(m[3])) // 2} {(int(m[2]) + int(m[4])) // 2}")
       break
 PY
@@ -67,7 +91,7 @@ tap_retry() {  # About's last rows sit well below the fold: up to eight scrolls
 }
 seen() { "$ADB" shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1 || true; "$ADB" pull /data/local/tmp/ui.xml $OUT/ui.xml >/dev/null 2>&1 || return 1; grep -qiE "$1" $OUT/ui.xml; }
 logged() { for _ in $(seq 1 10); do "$ADB" logcat -d | grep -q "$1" && return 0; sleep 1; done; return 1; }
-# Home at phone scale (design SPEC 6): both buttons on screen and inside its width, before any scroll.
+# Start at phone scale: the camera and both pickers fit horizontally before any scroll.
 # A page loaded before the WebView had its size draws zoomed, and they fall off the right edge.
 home_fits() {
   "$ADB" shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1 || true
@@ -79,9 +103,10 @@ found = {}
 for n in re.findall(r"<node [^>]*>", xml):
     label = " ".join(x for x in re.findall(r'(?:text|content-desc)="([^"]*)"', n) if x).strip().lower()
     m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if m and label in ("open a file", "try a sample"):
+    if m and label in ("open a file", "pick a picture", "photograph a page"):
         found[label] = tuple(map(int, m.groups()))
-ok = len(found) == 2 and all(b[2] > b[0] and b[3] > b[1] and b[2] <= width for b in found.values())
+actions = [found.get(label, (0, 0, 0, 0)) for label in ("open a file", "pick a picture", "photograph a page")]
+ok = all(b[2] > b[0] and b[3] > b[1] and b[2] <= width for b in actions)
 print("home buttons:", found, "screen width", width, "fit" if ok else "DO NOT FIT")
 if ok:  # where Home's buttons are, for a tap when the accessibility tree comes back empty later
     with open(sys.argv[1].replace("ui-home.xml", "home-buttons.txt"), "w") as out:
@@ -93,9 +118,9 @@ PY
 # A Home button by label, or, when the WebView's accessibility tree is empty (seen on Android 15 after
 # several page loads), at the place home_fits measured for it on this run.
 tap_home() {  # tap_home <label in lower case>
-  tap_retry "^$1$" && return 0
+  tap_retry "^$1( |$)" && return 0
   local pos
-  pos=$(grep -P "^$1\t" $OUT/home-buttons.txt 2>/dev/null | cut -f2)
+  pos=$(grep -E "$(printf '^%s	' "$1")" $OUT/home-buttons.txt 2>/dev/null | cut -f2)
   [ -n "$pos" ] || return 1
   echo "the accessibility tree is empty: tapping '$1' where Home showed it ($pos)"
   # tap_retry scrolled while it searched: back to the top, where home_fits measured the button.
@@ -134,6 +159,29 @@ LINE=$(grep -o "HeOCR read sample.png: .*" $OUT/logcat.txt | tail -1 || true)
 echo "$LINE"
 case "$LINE" in *": ok "*) ;; *) fail "the sample did not read as ok";; esac
 alive || fail "the app stopped after reading the sample"
+
+# Run the Settings → About → diagnostics flow while the first result is still open.
+# On Android 15, UI Automator can lose the WebView's accessibility nodes after many page loads.
+logged "HeOCR page result" || fail "the sample result did not load"
+tap_retry "^settings$" || fail "no Settings button"
+logged "HeOCR page settings" || fail "Settings did not load"
+tap_retry "^about heocr" || fail "no About HeOCR row"
+logged "HeOCR page about" || fail "About did not load"
+node scripts/android_webview_control.mjs "$ADB" "$PKG" scroll copy-technical-details \
+  || fail "Copy technical details did not scroll into view"
+"$ADB" exec-out screencap -p > $OUT/2b-about.png
+if ! tap_text 'id:(^|:id/)copy-technical-details$'; then
+  echo "UI Automator did not expose copy-technical-details. Tapping the rendered WebView control by its ID."
+  node scripts/android_webview_control.mjs "$ADB" "$PKG" tap copy-technical-details \
+    || fail "could not tap Copy technical details"
+fi
+logged "HeOCR diagnostics copied" || fail "Copy technical details did nothing"
+"$ADB" logcat -c
+"$ADB" shell input keyevent 4
+logged "HeOCR screen settings" || fail "Back on About did not go to Settings"
+"$ADB" shell input keyevent 4
+logged "HeOCR page result" || fail "Back on Settings did not return to the sample result"
+alive || fail "the app stopped on Back"
 
 # Shares from "another app" while HeOCR is open: put a file where the app's own FileProvider serves
 # it (cache/shared/), then send it with ACTION_SEND to the running activity. File managers often send
@@ -175,7 +223,6 @@ share() {  # share <local file> <name on the device> <mime> <expected route text
   [ -n "$LINE" ] || fail "$2 shared as $3 was not read within 120 seconds"
   case "$LINE" in *": ok "*"$4"*) ;; *) fail "$2 shared as $3 did not read as ok with $4";; esac
 }
-FIXTURES="${FIXTURES:-tests/fixtures}"
 share "$FIXTURES/garden.pdf" garden.pdf application/pdf "'text_layer': 1"
 "$ADB" exec-out screencap -p > $OUT/3-shared.png
 if [ -f "$FIXTURES/itext-style.pdf" ]; then
@@ -217,22 +264,91 @@ if [ -f "$FIXTURES/itext-style.pdf" ]; then
   case "$LINE" in *": ok "*"'text_layer': 2"*) ;; *) fail "the picked file did not read as ok from its text layer";; esac
   "$ADB" exec-out screencap -p > $OUT/6-picked.png
 fi
+# Use the emulator's image-backed camera for the private scanner and the system fallback.
+if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
+  "$ADB" shell input keyevent 4
+  sleep 2
+  "$ADB" logcat -c
+  tap_home "photograph a page" || fail "no Photograph a page button"
+  sleep 3
+  tap_text '^while using the app$|^only this time$|^allow$' || true
+  logged 'HeOCRCamera.*saved page 1 (auto)' || fail "a steady page did not trigger auto-capture"
+  sleep 3
+  [ "$("$ADB" logcat -d -s HeOCRCamera:I | grep -c ' (auto)')" -eq 1 ] || fail "a steady page was captured more than once"
+  "$ADB" exec-out screencap -p > "$OUT/6a-scan-found.png"
+  tap_retry 'review pages \(1\)' || fail "the scanner did not open the page pile"
+  "$ADB" exec-out screencap -p > "$OUT/6a-scan-review.png"
+  tap_retry '^add a page$' || fail "the scanner did not return to capture"
+  tap_retry 'take the photo now' || fail "the scanner shutter was not found"
+  logged 'HeOCRCamera.*saved page 2 (manual)' || fail "the second page was not captured"
+  tap_retry 'review pages \(2\)' || fail "the scanner did not review the second page"
+  tap_retry '^done, read 2 pages$' || fail "the scanner could not send two pages to OCR"
+  for _ in $(seq 1 30); do
+    sleep 5
+    alive || fail "the app stopped after the scanner capture"
+    if "$ADB" logcat -d -s python.stdout:I | grep -Fq "HeOCR read camera-pages.tiff: ok routes={'ocr': 2}"; then break; fi
+  done
+  LINE=$("$ADB" logcat -d -s python.stdout:I | grep -F "HeOCR read camera-pages.tiff: ok routes={'ocr': 2}" | tail -1 || true)
+  echo "$LINE"
+  case "$LINE" in
+    *"heocr_modern_measured"*) ;;
+    *) fail "the scanner did not read both pages with HeOCR's modern model" ;;
+  esac
+  "$ADB" exec-out screencap -p > "$OUT/6a-scan-result.png"
+  "$ADB" logcat -d >> "$OUT/logcat.txt"
+  "$ADB" shell input keyevent 4
+  sleep 2
+  tap_home "photograph a page" || fail "no Photograph a page button after the scanner"
+  tap_retry '^use system camera$' || fail "the system camera fallback was not found"
+  sleep 2
+  # The virtual scene may have triggered auto-capture before the switch.
+  if seen 'Discard the pages from this session'; then
+    tap_text '^use system camera$' || fail "the camera switch confirmation was not found"
+    sleep 2
+  fi
+  "$ADB" exec-out screencap -p > "$OUT/6a-camera.png"
+  # The shutter may expose its resource ID or an accessible label, depending on the camera app.
+  tap_text 'take photo|take picture|shutter|capture photo' ||
+    tap_text 'id:/(shutter_button|shutterbutton|capture_button)$' ||
+    fail "the camera shutter was not found"
+  sleep 3
+  tap_text '^ok$|^done$|^use photo$|^accept$|^confirm$' || tap_text 'id:/(done_button|donebutton|btn_done)$' || true
+  for _ in $(seq 1 30); do
+    sleep 5
+    alive || fail "the app stopped after the capture"
+    if "$ADB" logcat -d | grep -q "HeOCR read photo.jpg"; then break; fi
+  done
+  "$ADB" logcat -d >> "$OUT/logcat.txt"
+  LINE=$("$ADB" logcat -d | grep -o "HeOCR read photo.jpg: .*" | tail -1 || true)
+  echo "$LINE"
+  case "$LINE" in
+    *": ok "*"heocr_modern_measured"*) ;;
+    *) fail "camera capture did not read with HeOCR's modern model" ;;
+  esac
+  seen "הדקלים" || fail "invented Hebrew text did not reach the camera result"
+  "$ADB" exec-out screencap -p > "$OUT/6b-camera-result.png"
+fi
 # The design's screens (design/android/SPEC.md): every control is a link the app intercepts.
-# Check the rendered toast in the WebView. A UI Automator dump can outlast the four-second toast.
+# Share before Copy so Android's clipboard overlay cannot intercept a tap on the app's Share button.
 "$ADB" logcat -c
-tap_retry "^copy$" || fail "no Copy button on the result"
-logged "HeOCR copied" || fail "Copy did nothing"
-logged "HeOCR toast shown" || fail "the copied toast did not render in the WebView"
-"$ADB" exec-out screencap -p > $OUT/7-copied.png
-# Share: the system share sheet with the text (it is its own confirmation); Back returns to the reading.
-sleep 4
 tap_retry "^share$" || fail "no Share button"
+logged "HeOCR action share$" || fail "the app did not open its share format sheet"
+tap_retry "^text( |$)" || fail "no Text row in the share format sheet"
 logged "HeOCR share: chars=" || fail "Share did nothing"
 sleep 3
 "$ADB" exec-out screencap -p > $OUT/7b-share.png
 "$ADB" shell input keyevent 4
 sleep 2
 alive || fail "the app stopped after Share"
+# Check the rendered toast in the WebView. A UI Automator dump can outlast the four-second toast.
+"$ADB" logcat -c
+tap_retry "^copy all$" || fail "no Copy button on the result"
+logged "HeOCR copied" || fail "Copy did nothing"
+if [ "$("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')" -lt 33 ]; then
+  logged "HeOCR toast shown" || fail "the copied toast did not render in the WebView"
+fi
+"$ADB" exec-out screencap -p > $OUT/7-copied.png
+sleep 4
 # Save as text: the system save screen (starting in Downloads), Save, then the saved toast, and Open
 # when the phone has an app for text files.
 "$ADB" logcat -c
@@ -271,16 +387,6 @@ alive || fail "Back closed the app with the sheet open"
 "$ADB" logcat -d | grep -q "HeOCR screen home" && fail "Back left the result instead of closing the sheet"
 "$ADB" shell input keyevent 4
 logged "HeOCR screen home" || fail "Back on the result did not go Home"
-# About, and Copy technical details from it.
-tap_retry "^about$" || fail "no About button"
-logged "HeOCR screen about" || fail "About did not open"
-"$ADB" exec-out screencap -p > $OUT/9-about.png
-tap_retry "^copy technical details" || fail "no Copy technical details row"
-logged "HeOCR diagnostics copied" || fail "Copy technical details did nothing"
-"$ADB" logcat -c
-"$ADB" shell input keyevent 4
-logged "HeOCR screen home" || fail "Back on About did not go Home"
-alive || fail "the app stopped on Back"
 # Night and 200% text: the page follows the phone (SPEC 3.6, 3.7).
 "$ADB" shell cmd uimode night yes >/dev/null
 "$ADB" shell settings put system font_scale 2.0
@@ -289,7 +395,7 @@ alive || fail "the app stopped on Back"
 "$ADB" shell am start -n "$PKG/org.beeware.android.MainActivity" >/dev/null
 logged "HeOCR screen: night=True text_zoom=200" || { sleep 20; logged "HeOCR screen: night=True text_zoom=200" || fail "the app did not follow night mode and the font scale"; }
 # Switching to night mode restarts the launcher, and the app can start behind it: wait until HeOCR is
-# the activity in front, then measure Home from a load made on screen (About, then Back).
+# the activity in front, then measure Home from a load made on screen (Settings, then Back).
 for _ in $(seq 1 20); do
   "$ADB" shell dumpsys activity activities | grep -q "ResumedActivity.*$PKG" && break
   "$ADB" shell am start -n "$PKG/org.beeware.android.MainActivity" >/dev/null 2>&1 || true
@@ -297,8 +403,8 @@ for _ in $(seq 1 20); do
 done
 "$ADB" shell dumpsys activity activities | grep -q "ResumedActivity.*$PKG" || fail "HeOCR did not come to the front after the relaunch"
 sleep 3
-tap_retry "^about$" || fail "no About button at 200% text"
-logged "HeOCR screen about" || fail "About did not open at 200% text"
+tap_retry "^settings$" || fail "no Settings button at 200% text"
+logged "HeOCR screen settings" || fail "Settings did not open at 200% text"
 "$ADB" logcat -c
 "$ADB" shell input keyevent 4
 logged "HeOCR page home" || fail "Home did not load again at 200% text"

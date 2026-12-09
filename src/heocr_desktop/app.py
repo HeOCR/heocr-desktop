@@ -377,6 +377,7 @@ def main() -> None:
 
     import webview
 
+    check = os.environ.get("HEOCR_DESKTOP_WINDOW_CHECK")  # load the window without showing it (window_check.py)
     language = i18n.load_language()
     api = Api()
     window = webview.create_window(
@@ -388,8 +389,14 @@ def main() -> None:
         min_size=(720, 520),
         text_select=True,
         background_color="#F7F7F5",
+        hidden=bool(check),
     )
     api._window = window
+    if check:
+        from heocr_desktop import window_check
+
+        window_check.stay_behind()
+        window_check.watch(window, Path(check))
 
     def menu_action(action: str) -> None:
         window.evaluate_js(f"heocr.action({json.dumps(action)})")

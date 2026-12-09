@@ -10,9 +10,13 @@
 
 from __future__ import annotations
 
+import io
+import os
+from base64 import b64encode
 from pathlib import Path
 
-from heocr_desktop import engine
+from heocr_desktop import engine, models
+from heocr_mobile import pdf_fonts
 
 RESOURCES = Path(__file__).resolve().parent / "resources"
 EXECUTABLE = "libtesseract_exec.so"
@@ -31,7 +35,72 @@ def native_library_dir() -> Path:
 def prepare() -> None:
     """Point the engine at the bundled Tesseract and stock models, and block the network."""
     engine.install_offline_guard()
-    engine.configure(tesseract=native_library_dir() / EXECUTABLE, tessdata=RESOURCES / "tessdata")
+    from heocr_mobile import photo_inference
+
+    pdf_fonts.configure()
+    native_dir = native_library_dir()
+    photo_inference.install(native_dir / "libncnn.so", RESOURCES / "models" / "photo")
+    os.environ["HEOCR_MODELS"] = str(RESOURCES / "models")
+    engine.configure(tesseract=native_dir / EXECUTABLE, tessdata=RESOURCES / "tessdata")
+
+
+def private_storage() -> Path:
+    return Path(str(_android_context().getNoBackupFilesDir().getAbsolutePath()))
+
+
+def model_files():
+    from heocr.models import bundled_dir
+
+    rows = []
+    for choice, name in models.HEOCR_NAME.items():
+        for folder in (RESOURCES / "models", bundled_dir()):
+            path = folder / f"{name}.traineddata"
+            if path.is_file():
+                rows.append((choice, path.stat().st_size))
+                break
+    for choice in ("heb", "eng"):
+        path = RESOURCES / "tessdata" / f"{choice}.traineddata"
+        if path.is_file():
+            rows.append((choice, path.stat().st_size))
+    photo = RESOURCES / "models" / "photo"
+    for key, name in (("photo_detector", "ppocrv5_mobile_det"), ("photo_orientation", "orient-v1")):
+        parts = (bundled_dir() / f"{name}.onnx", photo / f"{name}.param", photo / f"{name}.bin")
+        if all(path.is_file() for path in parts):
+            rows.append((key, sum(path.stat().st_size for path in parts)))
+    return rows
+
+
+def saved_photo_uri(path):
+    from PIL import Image, ImageOps
+
+    try:
+        with Image.open(path) as source:
+            oriented = ImageOps.exif_transpose(source)
+            try:
+                oriented.thumbnail((1200, 1200))
+                with oriented.convert("RGB") as rgb:
+                    output = io.BytesIO()
+                    rgb.save(output, format="JPEG", quality=86)
+            finally:
+                oriented.close()
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return None
+    return "data:image/jpeg;base64," + b64encode(output.getvalue()).decode("ascii")
+
+
+def app_locale_available() -> bool:
+    return int(_jclass("android.os.Build$VERSION").SDK_INT) >= 33
+
+
+def open_app_locale(activity):
+    Intent = _jclass("android.content.Intent")
+    settings = _jclass("android.provider.Settings")
+    intent = Intent(settings.ACTION_APP_LOCALE_SETTINGS)
+    intent.setData(_jclass("android.net.Uri").parse("package:" + str(activity.getPackageName())))
+    try:
+        activity.startActivity(intent)
+    except _jclass("android.content.ActivityNotFoundException"):
+        activity.startActivity(Intent(settings.ACTION_LOCALE_SETTINGS))
 
 
 def language() -> str:
@@ -84,6 +153,15 @@ def open_document_intent():
     intent.addCategory(Intent.CATEGORY_OPENABLE)
     intent.setType("*/*")
     intent.putExtra(Intent.EXTRA_MIME_TYPES, _strings(MIME_TYPES))
+    return intent
+
+
+def pick_picture_intent():
+    """Let Android select a single image and grant access to its URI."""
+    Intent = _jclass("android.content.Intent")
+    intent = Intent(Intent.ACTION_GET_CONTENT)
+    intent.addCategory(Intent.CATEGORY_OPENABLE)
+    intent.setType("image/*")
     return intent
 
 
@@ -270,25 +348,37 @@ def phone() -> dict:
 SHARE_TEXT_LIMIT = 100_000  # characters; longer text goes as a .txt file (an intent extra has a size limit)
 
 
+def api_level() -> int:
+    return int(_jclass("android.os.Build$VERSION").SDK_INT)
+
+
 def share_intent(text: str, name: str, cache: Path):
-    """The system share sheet with the reading's text: as text, or as a .txt file when it is long."""
+    """Share inline text, using a file if the text would exceed the intent budget."""
+    if len(text) > SHARE_TEXT_LIMIT:
+        return share_file_intent(text.encode("utf-8"), name, "txt", "text/plain", cache)
     Intent = _jclass("android.content.Intent")
-    String = _jclass("java.lang.String")
     send = Intent(Intent.ACTION_SEND)
     send.setType("text/plain")
-    if len(text) <= SHARE_TEXT_LIMIT:
-        send.putExtra(Intent.EXTRA_TEXT, String(text))
-    else:
-        # The "shared" folder in the app's cache is the one Briefcase's FileProvider serves (as for photos).
-        folder = cache / "shared"
-        folder.mkdir(parents=True, exist_ok=True)
-        path = folder / f"{name}.txt"
-        path.write_text(text, encoding="utf-8")
-        context = _android_context()
-        uri = _jclass("androidx.core.content.FileProvider").getUriForFile(
-            context, f"{context.getPackageName()}.fileprovider", _jclass("java.io.File")(str(path)))
-        send.putExtra(Intent.EXTRA_STREAM, uri)
-        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.putExtra(Intent.EXTRA_TEXT, _jclass("java.lang.String")(text))
+    return Intent.createChooser(send, None)
+
+
+def share_file_intent(data: bytes, name: str, suffix: str, mime: str, cache: Path):
+    from tempfile import mkdtemp
+
+    Intent = _jclass("android.content.Intent")
+    send = Intent(Intent.ACTION_SEND)
+    send.setType(mime)
+    # A later share of the same name must not replace a URI another app is still reading.
+    folder = cache / "shared"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = Path(mkdtemp(dir=folder)) / f"{name}.{suffix}"
+    path.write_bytes(data)
+    context = _android_context()
+    uri = _jclass("androidx.core.content.FileProvider").getUriForFile(
+        context, f"{context.getPackageName()}.fileprovider", _jclass("java.io.File")(str(path)))
+    send.putExtra(Intent.EXTRA_STREAM, uri)
+    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     return Intent.createChooser(send, None)
 
 
