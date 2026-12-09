@@ -29,7 +29,7 @@ import sys
 sys.path.insert(0, sys.argv[1])
 from assemble_resources import heocr_wheel
 
-heocr_wheel(pin_key="heocr_ios_wheel")
+heocr_wheel(mobile=True)
 PY
 python3 "$root/scripts/ios_patch_xcode.py"
 

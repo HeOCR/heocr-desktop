@@ -127,7 +127,7 @@ The Android build bundles these components:
 
 ## iOS app
 
-The iPhone app uses the pinned HeOCR 0.4.7 reader and the same traineddata as Android. It runs
+The iPhone app uses the same pinned HeOCR reader and traineddata as Android. It runs
 Tesseract in-process and uses ncnn for the two mobile photo models. It includes the typefaces above
 and bundles the following iOS components.
 
