@@ -35,11 +35,11 @@ def native_library_dir() -> Path:
 def prepare() -> None:
     """Point the engine at the bundled Tesseract and stock models, and block the network."""
     engine.install_offline_guard()
-    from heocr_mobile import android_onnx
+    from heocr_mobile import photo_inference
 
     pdf_fonts.configure()
     native_dir = native_library_dir()
-    android_onnx.install(native_dir / "libncnn.so", RESOURCES / "models" / "photo")
+    photo_inference.install(native_dir / "libncnn.so", RESOURCES / "models" / "photo")
     os.environ["HEOCR_MODELS"] = str(RESOURCES / "models")
     engine.configure(tesseract=native_dir / EXECUTABLE, tessdata=RESOURCES / "tessdata")
 

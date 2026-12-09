@@ -13,8 +13,8 @@ HeOCR desktop is Apache-2.0. This is every component its macOS app and Windows i
 | pypdfium2 | 5.15.2 | Apache-2.0 or BSD-3-Clause | Bundles PDFium (BSD-3-Clause) with Abseil, Highway, AGG, Dragonbox, fast_float, FreeType (FTL), HarfBuzz (MIT), ICU (Unicode-3.0), Little CMS (MIT), libjpeg-turbo, OpenJPEG, libpng, libtiff, simdutf, zlib, Brotli, libyuv and LLVM libc pieces, all permissive; listed in heocr's audit |
 | Pillow | 13.0.0 | MIT-CMU (HPND) | Bundles libjpeg-turbo, libtiff, libwebp, OpenJPEG, libpng, zlib-ng, FreeType (FTL), HarfBuzz, Little CMS, libavif, Brotli, liblzma (0BSD), libxcb/libXau (MIT); listed in heocr's audit |
 | defusedxml | 0.7.1 | PSF-2.0 | |
-| PP-OCRv5 mobile text detection (`ppocrv5_mobile_det.onnx`) | PaddlePaddle's ONNX release | Apache-2.0 | Inside the heocr wheel, with its LICENSE and NOTICE. Finds the text of photos. Android runs the same weights converted to ncnn. |
-| HeOCR orientation classifier (`orient-v1.onnx`) | v1 | Apache-2.0 | Inside the heocr wheel, with its NOTICE. Android runs the same weights converted to ncnn. |
+| PP-OCRv5 mobile text detection (`ppocrv5_mobile_det.onnx`) | PaddlePaddle's ONNX release | Apache-2.0 | Inside the heocr wheel, with its LICENSE and NOTICE. Finds the text of photos. The mobile apps run the same weights converted to ncnn. |
+| HeOCR orientation classifier (`orient-v1.onnx`) | v1 | Apache-2.0 | Inside the heocr wheel, with its NOTICE. The mobile apps run the same weights converted to ncnn. |
 | UVDoc sheet flattener (`uvdoc_flat_int8.onnx`) | [Pinned release](https://huggingface.co/HeOCR/heocr-uvdoc-int8/tree/38c989780fa2738c9797c0b43f47287e4bd7638d), made from [tanguymagne/UVDoc](https://github.com/tanguymagne/UVDoc) at `4c9b82b5`, weights packed as int8 by HeOCR | MIT | Inside the heocr wheel (8.0 MB), with its LICENSE and NOTICE. Flattens curled or folded photographed sheets. Desktop only |
 | HeOCR reading order v1 (`order.onnx`) | v1 | Apache-2.0 | Inside the heocr wheel (2.5 MB), with its NOTICE. Off by default; the app does not turn it on. Desktop only |
 | HeOCR modern scan line reader | [Pinned release](https://huggingface.co/HeOCR/heocr-lines-modern/tree/9d25e1cbe2dcfea9a436e52e2617c31d744fcf8d) | Apache-2.0 | Inside the heocr wheel (16.9 MB). Its license, notice and training-text credits also ship under `resources/licenses`. Desktop only |
@@ -127,12 +127,13 @@ The Android build bundles these components:
 
 ## iOS app
 
-The iPhone build uses the Tesseract-only HeOCR 0.4.5 wheel and the same pinned
-traineddata as Android. It includes the typefaces listed above. It links
-Tesseract in-process and bundles the following iOS components.
+The iPhone app uses the pinned HeOCR 0.4.7 reader and the same traineddata as Android. It runs
+Tesseract in-process and uses ncnn for the two mobile photo models. It includes the typefaces above
+and bundles the following iOS components.
 
 | Component | Version | Licence | Origin |
 |---|---|---|---|
+| Tencent ncnn CPU | 20261020 | BSD-3-Clause | Compiled from the SHA-256-pinned source with the C API. The framework and its licence are bundled. |
 | Tesseract and Leptonica | 5.5.3 and 1.87.0 | Apache-2.0 and BSD-style | Compiled from the pinned source archives by `scripts/build_ios_tesseract.py`, with image codecs, archives and curl disabled. Both notices ship in the app. |
 | pypdfium2 and PDFium | 5.15.2 and 159.0.8152.0 | Apache-2.0 OR BSD-3-Clause for pypdfium2; BSD-3-Clause and bundled notices for PDFium | Released Python bindings and the hash-pinned device and simulator frameworks from [PDFium binaries](https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8152). The framework archive’s third-party licences ship in the app. |
 | CPython | 3.13 | PSF-2.0 | Briefcase's BeeWare iOS support package, including its dependency notices. |
