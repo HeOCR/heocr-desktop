@@ -119,6 +119,13 @@ def hide_child_consoles() -> None:
 # -- onnxruntime: no telemetry -------------------------------------------------------------
 
 
+def handwriting_reader_available() -> bool:
+    """onnxruntime is there to run heocr's handwriting line reader: in the desktop app, not in the phone apps."""
+    import importlib.util
+
+    return importlib.util.find_spec("onnxruntime") is not None
+
+
 def quiet_onnxruntime() -> None:
     """Switch off the trace events Microsoft's onnxruntime builds emit on Windows (on by default there).
 
@@ -284,6 +291,9 @@ def convert(
         options = dict(
             ocr=tess is not None, tesseract=str(tess) if tess else None,
             convert=False, ocr_lang=ocr_lang, ocr_model=ocr_model,
+            # heocr 0.4.8.4 reads a weak one-line image again with its handwriting reader, which needs onnxruntime.
+            # The phone apps have no onnxruntime (they run their photo models with ncnn), so they keep the print reading.
+            handwriting_lines=handwriting_reader_available(),
         )
         notes: list[str] = []
         doc = heocr.extract(str(path), **options)
