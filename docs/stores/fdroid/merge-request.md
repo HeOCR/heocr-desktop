@@ -7,7 +7,7 @@ HeOCR reads Hebrew PDFs, Word documents and images on an arm64 Android device. I
 - Website [heocr.org](https://heocr.org)
 - [Source](https://github.com/HeOCR/heocr-desktop) and [Android 0.4.7 β release](https://github.com/HeOCR/heocr-desktop/releases/tag/android-v0.4.7)
 - App ID `io.github.heocr.heocr_mobile`, version `0.4.7`, code `40700`, source commit `fc7965b82720bfeaee7e524fc3cb1953cc75d400`
-- [Buildserver probe and logs](https://github.com/HeOCR/heocr-desktop/actions/runs/48230709648)
+- [Buildserver probe and logs](https://github.com/HeOCR/heocr-desktop/actions/runs/48231070609)
 - [F-Droid audit and provenance](https://github.com/HeOCR/heocr-desktop/blob/codex/fdroid-047/docs/stores/f-droid.md) and [licence inventory](https://github.com/HeOCR/heocr-desktop/blob/android-v0.4.7/THIRD_PARTY_LICENSES.md)
 
 The recipe builds Tesseract, Pillow and NumPy from source. It uses the pinned PyPI and Maven packages documented in the audit. All four HeOCR model deposits and associated notices match the release hashes. Android pip installs exclusively from the staged wheelhouse. Please review the embedded PDFium and Chaquopy components and the listed host-tool prebuilts under the inclusion policy.
