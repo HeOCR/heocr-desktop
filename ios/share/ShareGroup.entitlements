@@ -4,7 +4,7 @@
 <dict>
     <key>com.apple.security.application-groups</key>
     <array>
-        <string>group.io.github.heocr.mobile</string>
+        <string>$(HEOCR_SHARE_GROUP)</string>
     </array>
 </dict>
 </plist>

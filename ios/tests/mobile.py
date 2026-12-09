@@ -222,4 +222,4 @@ class SmokeApp(HeOCR):
 
 
 if __name__ == "__main__":
-    SmokeApp("HeOCR", "io.github.heocr.mobile").main_loop()
+    SmokeApp("HeOCR", ios_device.bundle_id()).main_loop()
