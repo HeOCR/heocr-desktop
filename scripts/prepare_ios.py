@@ -178,7 +178,7 @@ def main():
                         help="Use the public release wheel's modern model for the CI smoke")
     args = parser.parse_args()
     WHEELS.mkdir(parents=True, exist_ok=True)
-    wheel = heocr_wheel(pin_key="heocr_ios_wheel")
+    wheel = heocr_wheel(mobile=True)
     stage_heocr(WHEELS, source=wheel)
     stage_numpy()
     stage_pdfium()

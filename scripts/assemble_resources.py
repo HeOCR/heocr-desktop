@@ -64,9 +64,23 @@ def model(name: str, pin: dict) -> Path:
 
 
 def published_heocr_wheel(pin):
-    """Resolve the exact public artifact for a staged wheel's version and digest."""
+    """Require the pinned public source tag and resolve the exact release wheel."""
     import urllib.error
 
+    tag = f"refs/tags/v{pin['version']}"
+    peeled = f"{tag}^{{}}"
+    listing = subprocess.run(
+        ["git", "ls-remote", "https://github.com/HeOCR/heocr.git", tag, peeled],
+        check=True, capture_output=True, text=True, timeout=30,
+    )
+    refs = {}
+    for line in listing.stdout.splitlines():
+        commit, ref = line.split("\t")
+        refs[ref] = commit
+    if tag not in refs:
+        sys.exit(f"HeOCR v{pin['version']} has no public release tag")
+    if refs.get(peeled, refs[tag]) != pin["commit"]:
+        sys.exit(f"The public HeOCR v{pin['version']} tag does not match the pinned commit")
     name = f"heocr-{pin['version']}-py3-none-any.whl"
     endpoint = f"https://pypi.org/pypi/heocr/{pin['version']}/json"
     try:
@@ -74,7 +88,7 @@ def published_heocr_wheel(pin):
             files = json.load(response)["urls"]
     except urllib.error.HTTPError as error:
         if error.code == 404:
-            sys.exit(f"HeOCR {pin['version']} is not published on PyPI. Stage the exact candidate wheel first.")
+            sys.exit(f"HeOCR {pin['version']} is not published on PyPI")
         raise
     for file in files:
         if file["filename"] == name and file["digests"]["sha256"] == pin["sha256"]:
@@ -82,21 +96,20 @@ def published_heocr_wheel(pin):
     sys.exit(f"The published {name} does not match the staged candidate")
 
 
-def heocr_wheel(*, mobile: bool = False, pin_key: str | None = None) -> Path:
-    """Resolve the hash-pinned release wheel or the source-pinned rehearsal build."""
+def heocr_wheel(*, mobile: bool = False) -> Path:
+    """Resolve the hash-pinned HeOCR release wheel."""
     import re
 
-    key = pin_key or ("heocr_mobile_wheel" if mobile else "heocr_wheel")
+    key = "heocr_mobile_wheel" if mobile else "heocr_wheel"
     pin = PINS[key]
     name = f"heocr-{pin['version']}-py3-none-any.whl"
-    if key == "heocr_wheel":
-        project = (ROOT / "pyproject.toml").read_text("utf-8").split("[tool.briefcase.app.heocr_mobile]")[0]
-        required = set(re.findall(r'"heocr==([^"]+)"', project))
-        if required != {pin["version"]}:
-            sys.exit(f"pyproject.toml requires heocr {sorted(required)}; pins.json {key} is {pin['version']}")
-    wheel = ROOT / "build" / "wheels" / name if "commit" in pin else model(name, pin)
-    if not wheel.is_file() and key == "heocr_ios_wheel":
+    if mobile:
         return model(name, published_heocr_wheel(pin))
+    project = (ROOT / "pyproject.toml").read_text("utf-8").split("[tool.briefcase.app.heocr_mobile]")[0]
+    required = set(re.findall(r'"heocr==([^"]+)"', project))
+    if required != {pin["version"]}:
+        sys.exit(f"pyproject.toml requires heocr {sorted(required)}; pins.json {key} is {pin['version']}")
+    wheel = ROOT / "build" / "wheels" / name if "commit" in pin else model(name, pin)
     if not wheel.is_file():
         sys.exit(f"{wheel} is missing: run scripts/prebuild_wheels.py first")
     if "sha256" in pin and sha256(wheel) != pin["sha256"]:

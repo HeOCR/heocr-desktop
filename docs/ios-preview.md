@@ -43,11 +43,9 @@ on GitHub's `xcode-27` runner using
 `gh workflow run tesseract.yml --ref "$(git branch --show-current)" -f ios=true`. Extract its `ios-tesseract.tar.gz` into `build/ios-frameworks/`.
 On a local build host, `scripts/build_ios_tesseract.py` produces the same two
 framework directories and notices from pinned source. Add `-f verify_preview=true`
-to the workflow command to build and smoke-test the simulator app once the
-exact wheel pinned in `tesseract/pins.json` is available on PyPI. For the
-unpublished 0.4.7 candidate, also pass `-f rebuild_candidate=true`. The runner
-builds it from the pinned public source and the matching model files in the
-published 0.4.6 wheel, then verifies the 0.4.7 candidate's SHA-256 before staging.
+to the workflow command to build and smoke-test the simulator app after the
+engine release tag and matching PyPI wheel are public. Android and iOS use
+the same version, source commit and wheel SHA-256 in `tesseract/pins.json`.
 
 The staging command also builds the ncnn framework from pinned source for
 iPhone and simulator and converts the two photo models from the pinned wheel.
@@ -120,11 +118,9 @@ Confirm the selected SDK and inspect `DTSDKName` in the archive's app and Share
 extension plists before export. Both should start with `iphoneos27.`.
 [Apple’s Xcode requirements](https://developer.apple.com/xcode/system-requirements/)
 
-Before PyPI publication, place the pipeline candidate wheel in `build/wheels/`.
-The iOS wheel pin records its SHA-256 and source commit. After publication the
-stager can retrieve the matching wheel from PyPI. The archive script verifies
-the wheel against the release pin. Match the staged app against the published
-engine before any public distribution.
+The stager and archive script check the public engine tag against the pinned
+commit and resolve the matching PyPI wheel. The downloaded or cached wheel
+must match the pinned SHA-256.
 
 After staging and running the simulator smoke, build the normal Briefcase app
 to select its `mobile` entry point. Use a fresh output directory per archive.
