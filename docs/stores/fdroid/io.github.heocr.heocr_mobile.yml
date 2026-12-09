@@ -45,7 +45,8 @@ Builds:
         --platform android_23_arm64_v8a --python-version 3.13
         --dest build/android-wheels -r docs/stores/fdroid/android-pypi-wheels.txt
       - |-
-        python - <<'PY'
+        {
+          python - <<'PY'
         import sys
 
         sys.path.insert(0, "scripts")
@@ -61,11 +62,13 @@ Builds:
                 name = part.upper()
                 model(f"{mode}-{name}", {**pin[part], "url": f"{base}/{name}?download=1"})
         PY
+        }
       - python scripts/assemble_resources.py --android --models build/tess/android-arm64
       - python scripts/prepare_android_heocr.py
       - sha256sum build/android-wheels/*.whl
       - |-
-        python - <<'PY'
+        {
+          python - <<'PY'
         from pathlib import Path
 
         project = Path("pyproject.toml")
@@ -75,6 +78,7 @@ Builds:
         new = old.replace("[", '["--index-url", "https://pypi.org/simple", "--no-index", "--verbose", ', 1)
         project.write_text(text.replace(old, new))
         PY
+        }
       - briefcase create android -a heocr_mobile --no-input -v
       - python scripts/android_patch_activity.py
       - python scripts/android_design_res.py
