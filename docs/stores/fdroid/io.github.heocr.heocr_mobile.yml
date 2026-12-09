@@ -1,12 +1,8 @@
-# Draft F-Droid build recipe for fdroiddata (metadata/io.github.heocr.heocr_mobile.yml).
-# Not submitted: submission is a merge request to https://gitlab.com/fdroid/fdroiddata from a GitLab
-# account, on the maintainer's go. Checked in CI with `fdroid readmeta` and `fdroid lint`.
-# The descriptions, icon and screenshots come from fastlane/metadata/android/ in the source repo.
 Categories:
   - OCR
 License: Apache-2.0
 AuthorName: HeOCR
-WebSite: https://heocr.github.io
+WebSite: https://heocr.org
 SourceCode: https://github.com/HeOCR/heocr-desktop
 IssueTracker: https://github.com/HeOCR/heocr-desktop/issues
 Changelog: https://github.com/HeOCR/heocr-desktop/releases
@@ -17,51 +13,80 @@ RepoType: git
 Repo: https://github.com/HeOCR/heocr-desktop.git
 
 Builds:
-  - versionName: 0.1.0
-    disable: Placeholder release; version, tag, versionCode and build recipe require verification.
-    versionCode: 10000
-    # The tag of the first Android release (to be created with it).
-    commit: android-v0.1.0
-    output: build/heocr_mobile/android/gradle/app/build/outputs/apk/release/app-release-unsigned.apk
+  - versionName: 0.4.7
+    versionCode: 40700
+    commit: fc7965b82720bfeaee7e524fc3cb1953cc75d400
+    disable: Pending F-Droid build and dependency review
+    output: build/heocr_mobile/android/gradle/app/build/outputs/apk/release/app-fdroid-unsigned.apk
     sudo:
-      - apt-get update
-      - apt-get install -y python3 python3-venv python3-pip cmake ninja-build git curl zip unzip pkg-config
+      - apt-get -o quiet=0 update
+      - apt-get -o quiet=0 install -y python3 python3-venv python3-pip openjdk-21-jdk-headless build-essential cmake ninja-build git curl zip unzip pkg-config
     ndk: r27c
     build:
-      # Experimental CI-inspired recipe, not proven on the F-Droid buildserver. See the audit.
-      # Downloads and binary provenance require review; this is not an all-source build.
-      - python3 -m venv /tmp/venv
-      - . /tmp/venv/bin/activate
-      - pip install briefcase==0.4.7
+      - set -o pipefail
+      - python3 -m venv /tmp/heocr-venv
+      - . /tmp/heocr-venv/bin/activate
+      - export PIP_CONFIG_FILE=/dev/null PIP_INDEX_URL=https://pypi.org/simple PIP_EXTRA_INDEX_URL=
       - export ANDROID_NDK_HOME=$$NDK$$
+      - python -m pip install briefcase==0.4.7
       - python scripts/build_tesseract.py --target android-arm64 --out build/tess/android-arm64
       - python scripts/build_pillow_android.py --deps build/tess/android-arm64/deps --out build/android-wheels
       - python scripts/build_numpy_android.py --out build/android-wheels
-      # Stage the pinned runtime wheels beside the locally built wheels.
       - >-
         python -m pip download --no-index --no-cache-dir --no-deps --require-hashes
         --platform android_23_arm64_v8a --python-version 3.13
         --dest build/android-wheels -r docs/stores/fdroid/android-pypi-wheels.txt
-      - cat docs/stores/fdroid/android-pypi-wheels.txt build/android-wheels/BUILD_INFO-pillow.json
-      - sha256sum build/android-wheels/*.whl
-      # Chaquopy 17.2.0 suppresses its extra index only with an explicit --index-url token.
-      # --no-index then disables all indexes. Briefcase resolves the ./ wheelhouse path.
-      - >-
-        python -c 'from pathlib import Path; p = Path("pyproject.toml"); s = p.read_text();
-        old = "requirement_installer_args = [\"--find-links\", \"./build/android-wheels\"]";
-        assert s.count(old) == 1, "Review the Android pip configuration";
-        new = old.replace("[", "[\"--index-url\", \"https://pypi.org/simple\", \"--no-index\", ", 1);
-        p.write_text(s.replace(old, new))'
-      - python scripts/assemble_resources.py --android build/tess/android-arm64
+      - |-
+        python - <<'PY'
+        import sys
+
+        sys.path.insert(0, "scripts")
+        from assemble_resources import PINS, heocr_model_table, heocr_wheel, model
+
+        released = heocr_model_table(heocr_wheel(mobile=True))
+        for mode, pin in PINS["heocr_models"]["files"].items():
+            record = pin["doi"].rsplit(".", 1)[1]
+            base = f"https://zenodo.org/records/{record}/files"
+            if not released[pin["heocr_name"]].bundled:
+                model(pin["file"], {**pin, "url": f"{base}/{pin['file']}?download=1"})
+            for part in ("notice", "license"):
+                name = part.upper()
+                model(f"{mode}-{name}", {**pin[part], "url": f"{base}/{name}?download=1"})
+        PY
+      - python scripts/assemble_resources.py --android --models build/tess/android-arm64
       - python scripts/prepare_android_heocr.py
-      - briefcase create android -a heocr_mobile --no-input
+      - sha256sum build/android-wheels/*.whl
+      - |-
+        python - <<'PY'
+        from pathlib import Path
+
+        project = Path("pyproject.toml")
+        text = project.read_text()
+        old = 'requirement_installer_args = ["--find-links", "./build/android-wheels"]'
+        assert text.count(old) == 1, "Review the Android pip configuration"
+        new = old.replace("[", '["--index-url", "https://pypi.org/simple", "--no-index", "--verbose", ', 1)
+        project.write_text(text.replace(old, new))
+        PY
+      - briefcase create android -a heocr_mobile --no-input -v
       - python scripts/android_patch_activity.py
       - python scripts/android_design_res.py
-      - briefcase build android -a heocr_mobile --no-input
       - cd build/heocr_mobile/android/gradle
-      - ./gradlew assembleRelease --console plain
+      - touch app/extract-packages.txt
+      - >-
+        printf '%s\n' '<resources><string name="main_module">heocr_mobile</string></resources>'
+        > app/src/main/res/values/briefcase.xml
+      - ./gradlew assembleRelease --no-daemon --max-workers=2 --info --console plain | tee fdroid-gradle.log
+      - >-
+        if grep -E 'Looking in indexes:|https://chaquo\.com/pypi' fdroid-gradle.log; then
+          echo "Unexpected index in the Android pip log" >&2; exit 1;
+        fi
+      - grep -F 'Looking in links:' fdroid-gradle.log | grep -F '/build/android-wheels'
+      - >-
+        "$ANDROID_HOME/build-tools/36.0.0/zipalign" -P 16 -f 4
+        app/build/outputs/apk/release/app-release-unsigned.apk
+        app/build/outputs/apk/release/app-fdroid-unsigned.apk
 
 AutoUpdateMode: None
 UpdateCheckMode: None
-CurrentVersion: 0.1.0
-CurrentVersionCode: 10000
+CurrentVersion: 0.4.7
+CurrentVersionCode: 40700
