@@ -102,7 +102,24 @@ Builds:
       - >-
         printf '%s\n' '<resources><string name="main_module">heocr_mobile</string></resources>'
         > app/src/main/res/values/briefcase.xml
-      - ./gradlew assembleRelease --no-daemon --max-workers=2 --info --console plain | tee fdroid-gradle.log
+      - |-
+        {
+          cat >> app/build.gradle <<'GRADLE'
+
+        // Chaquopy 17.2.0 writes this object in filesystem traversal order.
+        tasks.matching { it.name == "generateReleasePythonBuildAssets" }.configureEach {
+            doLast { task ->
+                def manifest = task.outputs.files.asFileTree.matching {
+                    include "**/chaquopy/build.json"
+                }.singleFile
+                def data = new TreeMap(new groovy.json.JsonSlurper().parse(manifest))
+                data.assets = new TreeMap(data.assets)
+                manifest.write(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(data)), "UTF-8")
+            }
+        }
+        GRADLE
+        }
+      - ./gradlew assembleRelease --no-daemon --no-configuration-cache --max-workers=2 --info --console plain | tee fdroid-gradle.log
       - >-
         if grep -E 'Looking in indexes:|https://chaquo\.com/pypi' fdroid-gradle.log; then
           echo "Unexpected index in the Android pip log" >&2; exit 1;
