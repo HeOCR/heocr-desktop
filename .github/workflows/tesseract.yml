@@ -108,6 +108,25 @@ jobs:
       - name: Smoke the app on a headless iPhone simulator
         if: inputs.verify_preview
         run: DEVELOPER_DIR="$HEOCR_XCODE" scripts/ios_smoke.sh build/mobile/ios/xcode/build/Debug-iphonesimulator/HeOCR.app dist/ios-smoke
+      - name: Verify a custom identity in an unsigned iOS archive
+        if: inputs.verify_preview
+        run: |
+          export DEVELOPER_DIR="$HEOCR_XCODE"
+          export HEOCR_IOS_CONFIG="$RUNNER_TEMP/heocr-ios-identity.json"
+          cat > "$HEOCR_IOS_CONFIG" <<'JSON'
+          {
+            "team_id": "EXAMPLE123",
+            "bundle_id": "org.example.heocr",
+            "share_bundle_id": "org.example.heocr.import",
+            "app_group": "group.org.example.heocr"
+          }
+          JSON
+          briefcase update iOS -a mobile --no-input
+          python scripts/ios_patch_xcode.py
+          briefcase build iOS -a mobile --no-input
+          output="$RUNNER_TEMP/heocr-ios-archive-check"
+          scripts/ios_testflight.sh --dry-run "$output"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :teamID' "$output/ExportOptions.plist")" = EXAMPLE123
       - uses: actions/upload-artifact@v4
         if: always() && inputs.verify_preview
         with:
