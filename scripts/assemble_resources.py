@@ -161,6 +161,8 @@ def line_readers(folder: Path, licences: Path, wheel: Path, table: dict) -> None
                     sys.exit(f"Incorrect size for {filename}")
                 shutil.copy2(source, folder / filename)
             for part in ("license", "notice", "credits"):
+                if part not in pin:  # the handwriting reader has no separate credits file
+                    continue
                 attribution = pin[part]
                 target = licences / f"{name}-{part.upper()}.txt"
                 if "file" in attribution:

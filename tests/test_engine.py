@@ -155,3 +155,24 @@ def test_the_model_menu_choice_reaches_heocr(monkeypatch, tmp_path):
     assert seen == [None, "auto", "old-print"]
     assert plain.chose is None and plain.used == {}
     assert auto.chose == "auto" and old.chose == "oldprint" and "model" in old.used
+
+
+def test_handwriting_lines_follow_onnxruntime(monkeypatch):
+    """heocr 0.4.8.4's handwriting line reader runs on onnxruntime: on in the desktop app, off in the phone apps."""
+    import importlib.util
+
+    import heocr
+
+    seen = []
+    real = heocr.extract
+
+    def spy(path, **options):
+        seen.append(options["handwriting_lines"])
+        return real(path, **options)
+
+    monkeypatch.setattr(heocr, "extract", spy)
+    engine.convert(FIX / "garden.pdf")
+    real_find = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: None if name == "onnxruntime" else real_find(name, *a))
+    engine.convert(FIX / "garden.pdf")
+    assert seen == [real_find("onnxruntime") is not None, False]

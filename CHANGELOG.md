@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.8.4
+
+Built on heocr 0.4.8.4.
+
+- Desktop: a one-line image of handwriting that the print readers read badly is read again by heocr's new handwriting line reader (heocr-reader-handwriting v1.0, bundled), and its reading is kept when it holds more Hebrew. Pages and PDFs read as in 0.4.8.3.
+- Android and iPhone: no change in reading. The phone apps run without onnxruntime, so they leave the handwriting reader out and keep the print reading. See the [release notes](docs/release-notes/0.4.8.4.md).
+- The Windows installer's version is 0.4.804 and Android's version code is 40804.
+
 ## 0.4.8.3
 
 Built on heocr 0.4.8.3 (the desktop app skipped 0.4.7 and 0.4.8).
