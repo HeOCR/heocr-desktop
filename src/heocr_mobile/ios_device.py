@@ -42,6 +42,11 @@ def prepare():
     os.environ["HEOCR_MODELS"] = str(RESOURCES / "models")
     frameworks = Path(str(NSBundle.mainBundle.privateFrameworksPath))
     photo_inference.install(frameworks / "HeOCRPhoto.framework/HeOCRPhoto", RESOURCES / "models/photo")
+    from heocr_mobile.handwriting import configure as configure_handwriting
+
+    configure_handwriting(frameworks / "onnxruntime.framework/onnxruntime",
+                          frameworks / "HeOCRHandwriting.framework/HeOCRHandwriting",
+                          RESOURCES / "models/handwriting")
     executable = frameworks / "Tesseract.framework/Tesseract"
     install(executable)
     engine.configure(tesseract=executable, tessdata=RESOURCES / "tessdata")

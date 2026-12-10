@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from zipfile import ZipFile
 
+import numpy as np
 from PIL import Image
 from rubicon.objc import ObjCClass
 
@@ -156,6 +157,26 @@ class SmokeApp(HeOCR):
         assert await asyncio.wait_for(delegate.result, timeout=5) is None
         await self.wait_for_dismissal()
 
+    def check_handwriting(self):
+        assert engine.mobile_handwriting_available()
+        assert not self.choices.handwriting
+        self.show_settings()
+        self.set_handwriting("on")
+        assert self.choices.handwriting
+
+        factory, pin = engine._mobile_handwriting
+        model = RESOURCES / "models/handwriting/reader.ort"
+        assert hashlib.sha256(model.read_bytes()).hexdigest() == pin
+        reader = factory()
+        for width in (128, 259):
+            pixels = np.zeros((1, 1, 64, width), dtype=np.float32)
+            scores = reader.logprobs(pixels)
+            assert scores.shape == (width // 4, 55)
+            assert np.isfinite(scores).all()
+
+        self.set_handwriting("off")
+        assert not self.choices.handwriting
+
     async def exercise(self):
         try:
             # The Swift item-provider checks staged these in the installed App Group.
@@ -215,6 +236,8 @@ class SmokeApp(HeOCR):
             await self.scan_handoff()
             await self.photo_text_matches_desktop()
             print("HEOCR_IOS_VISIONKIT_HANDOFF_OK", flush=True)
+            self.check_handwriting()
+            print("HEOCR_IOS_HANDWRITING_OK", flush=True)
             print("HEOCR_IOS_SMOKE_OK", flush=True)
         except Exception:
             traceback.print_exc()

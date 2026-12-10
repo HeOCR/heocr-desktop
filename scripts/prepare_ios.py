@@ -13,8 +13,9 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from assemble_resources import MOBILE_RESOURCES, PINS, ROOT, check_heocr_pins, heocr_models, heocr_wheel, model, sha256
+from build_ios_handwriting import build as build_handwriting_runtime
 from build_ios_photo_runtime import build as build_photo_runtime
-from prepare_android_heocr import stage as stage_heocr, stage_photo_models
+from prepare_android_heocr import stage as stage_heocr, stage_handwriting_model, stage_photo_models
 
 SOURCES = ROOT / "build/ios-sources"
 WHEELS = ROOT / "build/ios-wheels"
@@ -188,7 +189,9 @@ def main():
             shutil.rmtree(target)
         shutil.copytree(ROOT / "src" / package, target, ignore=shutil.ignore_patterns("resources", "__pycache__"))
     resources = SOURCES / "heocr_mobile/resources"
+    build_handwriting_runtime()
     stage_resources(resources, wheel, bundled_models=args.bundled_models)
+    stage_handwriting_model(resources, prefix="ios")
     stage_photo_models(wheel, resources / "models/photo")
     shutil.copyfile(ROOT / "third_party/android/ncnn-LICENSE.txt", resources / "licenses/ncnn-LICENSE.txt")
     build_photo_runtime()

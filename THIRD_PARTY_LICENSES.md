@@ -19,7 +19,7 @@ HeOCR desktop is Apache-2.0. This is every component its macOS app and Windows i
 | HeOCR reading order v1 (`order.onnx`) | v1 | Apache-2.0 | Inside the heocr wheel (2.5 MB), with its NOTICE. Off by default; the app does not turn it on. Desktop only |
 | HeOCR modern scan line reader | [Pinned release](https://huggingface.co/HeOCR/heocr-lines-modern/tree/9d25e1cbe2dcfea9a436e52e2617c31d744fcf8d) | Apache-2.0 | Inside the heocr wheel (16.9 MB). Its license, notice and training-text credits also ship under `resources/licenses`. Desktop only |
 | HeOCR old, literary and pointed line reader | [Pinned release](https://huggingface.co/HeOCR/heocr-lines-print/tree/bc8d98f74892b8d7b8365a956a54cebb1ac99b0c) | Apache-2.0 | 30.6 MB in `resources/models`, shared by the three named print modes. Its license, notice and training-text credits ship under `resources/licenses`. Desktop only |
-| HeOCR handwriting line reader | [Pinned release](https://huggingface.co/HeOCR/heocr-reader-handwriting/tree/c6cb779e64e56eb7b82923388771d9bacfe9d38e) | Apache-2.0 | Inside the heocr wheel (47.4 MB, int8), desktop only: the phone apps have no onnxruntime and leave it out. Its license and notice ship in `licenses/`. |
+| HeOCR handwriting line reader | [Pinned release](https://huggingface.co/HeOCR/heocr-reader-handwriting/tree/c6cb779e64e56eb7b82923388771d9bacfe9d38e) | Apache-2.0 | Inside the heocr wheel (47.4 MB, int8), desktop only. The phone apps bundle a compact student. Its license and notice ship in `licenses/`. |
 | onnxruntime | 1.23.2 | MIT | Runs the photo, orientation, flattening and line-reading models. Its `ThirdPartyNotices.txt` ships with it. Its conversion tools and its separate C library are removed by `scripts/prune_desktop_bundle.py`; the packages only those use (sympy, protobuf, flatbuffers, coloredlogs, packaging) are not installed. Microsoft's Windows build emits trace events by default; the app switches them off before any model is loaded (`engine.quiet_onnxruntime`). Desktop only |
 | NumPy | 2.5.5 | BSD-3-Clause | Bundles OpenBLAS and LAPACK (BSD-3-Clause) with parts of GCC's runtime (GPL-3.0 with the GCC Runtime Library Exception, see below); its licence texts are in its `dist-info`. Desktop only |
 
@@ -131,12 +131,14 @@ The Android build bundles these components:
 ## iOS app
 
 The iPhone app uses the same pinned HeOCR reader and traineddata as Android. It runs
-Tesseract in-process and uses ncnn for the two mobile photo models. It includes the typefaces above
+Tesseract in-process, uses ncnn for the two mobile photo models, and offers the optional v1.2 handwriting student with a reduced ONNX Runtime. It includes the typefaces above
 and bundles the following iOS components.
 
 | Component | Version | Licence | Origin |
 |---|---|---|---|
 | Tencent ncnn CPU | 20261020 | BSD-3-Clause | Compiled from the SHA-256-pinned source with the C API. The framework and its licence are bundled. |
+| HeOCR mobile handwriting reader | v1.2 student | Apache-2.0 | The same INT8 ORT weights and attribution as the Android app. |
+| ONNX Runtime CPU | 1.32.0 | MIT | Reduced device and simulator frameworks built from the Android runtime's pinned source and operator list. The licence and third-party notices ship in the app. |
 | Tesseract and Leptonica | 5.5.3 and 1.87.0 | Apache-2.0 and BSD-style | Compiled from the pinned source archives by `scripts/build_ios_tesseract.py`, with image codecs, archives and curl disabled. Both notices ship in the app. |
 | pypdfium2 and PDFium | 5.15.2 and 159.0.8152.0 | Apache-2.0 OR BSD-3-Clause for pypdfium2; BSD-3-Clause and bundled notices for PDFium | Released Python bindings and the hash-pinned device and simulator frameworks from [PDFium binaries](https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8152). The framework archive’s third-party licences ship in the app. |
 | CPython | 3.13 | PSF-2.0 | Briefcase's BeeWare iOS support package, including its dependency notices. |

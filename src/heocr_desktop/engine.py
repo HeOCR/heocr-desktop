@@ -148,7 +148,7 @@ def configure_mobile_handwriting(factory: Callable, model_sha256: str) -> None:
                 return released_enabled(doc)
 
             # heocr enables its bundled reader only with its implicit print preset.
-            # Honor the Android toggle with the app's explicitly selected print preset too.
+            # Honor the mobile toggle with the app's explicitly selected print preset too.
             handwriting_lines.enabled = enabled
             handwriting_lines._heocr_mobile_hooked = True
         _mobile_handwriting = factory, model_sha256
@@ -164,10 +164,11 @@ def _attach_mobile_handwriting(doc, config) -> None:
         return
     factory, pin = config
     components = doc.components
+    platform = "ios" if sys.platform == "ios" else "android"
 
     def read(image):
         result = factory().read(image)
-        components["handwriting_reader:heocr-android-int8"] = f"sha256:{pin}"
+        components[f"handwriting_reader:heocr-{platform}-int8"] = f"sha256:{pin}"
         return result
 
     doc.__dict__[key] = SimpleNamespace(read=read)

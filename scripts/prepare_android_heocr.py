@@ -104,6 +104,22 @@ def stage_photo_models(wheel, target):
                 shutil.copyfile(work / f"{converted}.ncnn.{extension}", target / f"{name}.{extension}")
 
 
+def stage_handwriting_model(resources, *, prefix):
+    """Stage the shared mobile ORT graph and check its content hash."""
+    target = resources / "models/handwriting"
+    source = ROOT / "android" / "handwriting"
+    pins = json.loads((source / "pins.json").read_text("utf-8"))
+    if sha256(source / "reader.ort") != pins["model_sha256"]:
+        raise ValueError("Android handwriting model differs from its pin")
+    target.mkdir(parents=True, exist_ok=True)
+    for name in ("reader.ort", "pins.json"):
+        shutil.copyfile(source / name, target / name)
+    licences = resources / "licenses"
+    licences.mkdir(parents=True, exist_ok=True)
+    for name in ("LICENSE", "NOTICE"):
+        shutil.copyfile(source / name, licences / f"{prefix}-handwriting-{name}.txt")
+
+
 def stage_handwriting():
     """Bundle the pinned ORT weights only when the reduced Android runtime was built."""
     jni = JNILIBS / "arm64-v8a"
@@ -115,17 +131,8 @@ def stage_handwriting():
         return
     if not all(path.is_file() for path in libraries):
         raise ValueError("Build both Android handwriting libraries before staging the reader")
-    source = ROOT / "android" / "handwriting"
-    pins = json.loads((source / "pins.json").read_text("utf-8"))
-    if sha256(source / "reader.ort") != pins["model_sha256"]:
-        raise ValueError("Android handwriting model differs from its pin")
-    target.mkdir(parents=True, exist_ok=True)
-    for name in ("reader.ort", "pins.json"):
-        shutil.copyfile(source / name, target / name)
+    stage_handwriting_model(MOBILE_RESOURCES, prefix="android")
     licences = MOBILE_RESOURCES / "licenses"
-    licences.mkdir(parents=True, exist_ok=True)
-    for name in ("LICENSE", "NOTICE"):
-        shutil.copyfile(source / name, licences / f"android-handwriting-{name}.txt")
     notices = ROOT / "build" / "ort-min" / "student" / "notices"
     for name in ("onnxruntime-LICENSE.txt", "onnxruntime-ThirdPartyNotices.txt"):
         shutil.copyfile(notices / name, licences / name)
