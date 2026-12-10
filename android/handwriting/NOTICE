@@ -1,0 +1,8 @@
+HeOCR Android handwriting line reader
+
+Copyright HeOCR contributors. The compact CTC reader is distilled from
+heocr-reader-handwriting v1.1. The weights are licensed under Apache-2.0.
+
+Upstream reader attribution and training-source notices ship alongside the
+released reader metadata in the HeOCR wheel. The model format was converted to
+ORT for the Android CPU runtime.

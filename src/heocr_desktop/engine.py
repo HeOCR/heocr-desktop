@@ -1,6 +1,6 @@
 """The app's bridge to heocr: bundled Tesseract, progress, cancel, and the offline guard.
 
-heocr itself is built from pinned upstream source. Nothing here changes how it reads a document:
+heocr itself is built from pinned upstream source. The bridge uses its document reading pipeline:
 
 - **OCR** runs the Tesseract binary and models shipped inside the app (``resources/``), never
   one found on the system, so every user gets the same reading.
@@ -8,6 +8,8 @@ heocr itself is built from pinned upstream source. Nothing here changes how it r
   copyleft tool and starts no program it did not bring. Those files get a clear message.
 - **Models** are the pinned stock Tesseract files: Hebrew ``heb`` and English ``eng`` for the numbers check.
   Passing ``ocr_model=None`` explicitly selects the stock language and never looks for a HeOCR model.
+- **Android handwriting** supplies a bundled line reader when the user opts in. HeOCR still decides when
+  the print reading is weak and whether to keep the handwriting result.
 - **Progress** comes from wrapping heocr's per-page step. The wrapper calls the original with
   the same arguments, so the reading is byte for byte what ``heocr.extract`` gives.
 """
@@ -22,6 +24,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Callable
 
 import heocr
@@ -124,6 +127,50 @@ def handwriting_reader_available() -> bool:
     import importlib.util
 
     return importlib.util.find_spec("onnxruntime") is not None
+
+
+_mobile_handwriting: tuple[Callable, str] | None = None
+
+
+def configure_mobile_handwriting(factory: Callable, model_sha256: str) -> None:
+    global _mobile_handwriting
+    from heocr.ocr import handwriting_lines
+
+    with _hook_lock:
+        if not getattr(handwriting_lines, "_heocr_mobile_hooked", False):
+            released_enabled = handwriting_lines.enabled
+
+            def enabled(doc):
+                config = getattr(_hook_state, "mobile_handwriting", None)
+                if config is not None and doc._ocr_settings is not None:
+                    _attach_mobile_handwriting(doc, config)
+                    return True
+                return released_enabled(doc)
+
+            # heocr enables its bundled reader only with its implicit print preset.
+            # Honor the Android toggle with the app's explicitly selected print preset too.
+            handwriting_lines.enabled = enabled
+            handwriting_lines._heocr_mobile_hooked = True
+        _mobile_handwriting = factory, model_sha256
+
+
+def mobile_handwriting_available() -> bool:
+    return _mobile_handwriting is not None
+
+
+def _attach_mobile_handwriting(doc, config) -> None:
+    key = "_handwriting_lines_reader"
+    if key in doc.__dict__:
+        return
+    factory, pin = config
+    components = doc.components
+
+    def read(image):
+        result = factory().read(image)
+        components["handwriting_reader:heocr-android-int8"] = f"sha256:{pin}"
+        return result
+
+    doc.__dict__[key] = SimpleNamespace(read=read)
 
 
 def quiet_onnxruntime() -> None:
@@ -269,6 +316,7 @@ def convert(
     model: str | None = None,
     *,
     ocr_lang: str = "heb",
+    handwriting_lines: bool | None = None,
 ) -> Result:
     """Read one file with heocr, as the app does: bundled OCR, no conversion, no downloads.
 
@@ -282,6 +330,7 @@ def convert(
         os.environ["TESSDATA_PREFIX"] = str(tessdata)
     _hook_state.report = report
     _hook_state.cancel = cancel
+    _hook_state.mobile_handwriting = _mobile_handwriting if handwriting_lines else None
     started = time.monotonic()
     try:
         if report:
@@ -291,15 +340,16 @@ def convert(
         options = dict(
             ocr=tess is not None, tesseract=str(tess) if tess else None,
             convert=False, ocr_lang=ocr_lang, ocr_model=ocr_model,
-            # heocr 0.4.8.4 reads a weak one-line image again with its handwriting reader, which needs onnxruntime.
-            # The phone apps have no onnxruntime (they run their photo models with ncnn), so they keep the print reading.
-            handwriting_lines=handwriting_reader_available(),
+            # Mobile explicitly opts in to the bundled provider. Desktop keeps the released reader.
+            handwriting_lines=(handwriting_reader_available() if handwriting_lines is None
+                               else handwriting_lines and mobile_handwriting_available()),
         )
         notes: list[str] = []
         doc = heocr.extract(str(path), **options)
     finally:
         _hook_state.report = None
         _hook_state.cancel = None
+        _hook_state.mobile_handwriting = None
     if report:
         total = doc.page_count if doc.format == "pdf" else None
         report(Progress(done=total or 0, total=total, stage="finishing"))

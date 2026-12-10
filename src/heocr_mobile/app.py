@@ -48,6 +48,7 @@ ACTIONS = {
     "share-docx": "share_docx", "share-json": "share_json",
     "side": "show_side", "unsure": "show_unsure", "open-saved": "open_saved", "retry": "retry",
     "settings": "show_settings", "set-kind": "set_kind", "set-reading-language": "set_reading_language",
+    "set-handwriting": "set_handwriting",
     "app-language": "open_app_language", "saved-readings": "show_saved_readings", "view-saved": "view_saved_reading",
     "delete-saved": "delete_saved_part", "confirm-clear-saved": "confirm_clear_saved", "clear-saved": "clear_saved",
     "read-anyway": "read_anyway",
@@ -186,7 +187,7 @@ class HeOCR(toga.App):
                                                    if key in ("mark", "page") and values[0].isascii()
                                                    and values[0].isdigit() and len(values[0]) <= 8
                                                    and (action == "side" or key == "mark")})
-                elif action in ("set-kind", "set-reading-language", "view-saved", "delete-saved"):
+                elif action in ("set-kind", "set-reading-language", "set-handwriting", "view-saved", "delete-saved"):
                     result = getattr(self, name)(args.get("value", [""])[0])
                 else:
                     result = getattr(self, name)()
@@ -284,6 +285,12 @@ class HeOCR(toga.App):
     def set_reading_language(self, value=""):
         if self.screen == "settings" and value in preferences.LANGS:
             self.choices = replace(self.choices, language=value)
+            preferences.save_choices(self.private_storage, self.choices)
+            self.show_settings()
+
+    def set_handwriting(self, value=""):
+        if self.screen == "settings" and engine.mobile_handwriting_available() and value in ("on", "off"):
+            self.choices = replace(self.choices, handwriting=value == "on")
             preferences.save_choices(self.private_storage, self.choices)
             self.show_settings()
 
@@ -746,7 +753,9 @@ class HeOCR(toga.App):
             async with self.document_io:
                 if self.reading is not token:
                     return
-                result = await loop.run_in_executor(None, partial(engine.convert, path, report, stop, **self.choices.engine_options()))
+                read = partial(engine.convert, path, report, stop, handwriting_lines=self.choices.handwriting,
+                               **self.choices.engine_options())
+                result = await loop.run_in_executor(None, read)
         except engine.Cancelled:
             return  # the user is already at Home
         except Exception as exc:  # noqa: BLE001 - shown to the user; details stay on the phone

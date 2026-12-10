@@ -476,6 +476,7 @@ def settings(t, lang, choices, model_files, free, saved_size, can_set_locale):
     names.update({
         "heb": t["model_heb"], "eng": t["model_eng"],
         "photo_detector": t["model_photo_detector"], "photo_orientation": t["model_photo_orientation"],
+        "handwriting": t["model_handwriting"],
     })
     available = {key for key, _ in model_files}
     bilingual = choices.language == "heb+eng"
@@ -488,6 +489,13 @@ def settings(t, lang, choices, model_files, free, saved_size, can_set_locale):
         radio("set-reading-language", key, title, hint, choices.language == key)
         for key, (title, hint) in zip(LANGS, t["langs"])
     )
+    handwriting = ""
+    if "handwriting" in available:
+        off = radio("set-handwriting", "off", t["handwriting_off"], t["handwriting_off_hint"], not choices.handwriting)
+        on = radio("set-handwriting", "on", t["handwriting_on"], t["handwriting_on_hint"], choices.handwriting)
+        handwriting = (f'<section role="radiogroup" aria-labelledby="handwriting-label">'
+                       f'<h2 class="sectionhead" id="handwriting-label">{t["model_handwriting"]}</h2>'
+                       f'{off}{on}</section>')
     models = "".join(
         f'<div class="model"><div><strong>{names[key]}</strong><span>Apache-2.0 · {t["model_bundled"]}</span>'
         f'</div><bdi dir="ltr">{size_text(size)}</bdi></div>' for key, size in model_files
@@ -500,7 +508,7 @@ def settings(t, lang, choices, model_files, free, saved_size, can_set_locale):
 <main class="screen settings">
 <section role="radiogroup" aria-labelledby="kind-label"><h2 class="sectionhead" id="kind-label">{t["s_kind"]}</h2>{kinds}{mode}</section>
 <section role="radiogroup" aria-labelledby="language-label"><h2 class="sectionhead" id="language-label">{t["s_lang"]}</h2>{languages}</section>
-<section><h2 class="sectionhead">{t["s_models"]}</h2>{models}
+{handwriting}<section><h2 class="sectionhead">{t["s_models"]}</h2>{models}
 <p class="storage">{t["storage"]}<bdi dir="ltr">{size_text(free) or "0 KB"}</bdi></p></section>
 <section><h2 class="sectionhead">{t["s_app"]}</h2><div class="rows">
 <a class="row" href="heocr:saved-readings" role="button"><div><strong>{t["s_saved_results"]}</strong><span>{summary}</span></div>{ico("chevron")}</a>

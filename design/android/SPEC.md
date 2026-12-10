@@ -26,6 +26,7 @@ Designed at 412 × 915 dp, checked at 360 × 800 dp, in light and night, in Hebr
 1. **Today, no new app code:** replace the `CSS` string in `heocr_mobile/view.py` with `css/result-standalone.css`, put `class="doc"` on `<body>`, and add `font-src data:` to the page's Content-Security-Policy. Swap the launcher icon. The native buttons stay as they are. `mockups/he/result-view-drop-in.html` shows this state.
 2. **With the bridge:** move every screen into the WebView (`css/app-standalone.css`), remove the native button rows and the status label, and hide or restyle the app bar (section 6.1).
 3. **As they ship:** Save as Word, Save as text and Share. Until then the result screen uses the interim action bar (`04b-result-copy-only`) and the home lede without "Word file" (`01b-home-copy-only`).
+   **Android-3-HW:** Add an optional handwriting fallback for weak readings of single-line images. Keep the setting off until the user turns it on.
 
 ## 3. What the app must provide (implementation requirements for heocr-app)
 

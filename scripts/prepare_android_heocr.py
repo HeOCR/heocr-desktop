@@ -104,7 +104,35 @@ def stage_photo_models(wheel, target):
                 shutil.copyfile(work / f"{converted}.ncnn.{extension}", target / f"{name}.{extension}")
 
 
+def stage_handwriting():
+    """Bundle the pinned ORT weights only when the reduced Android runtime was built."""
+    jni = JNILIBS / "arm64-v8a"
+    target = MOBILE_RESOURCES / "models" / "handwriting"
+    libraries = [jni / name for name in ("libonnxruntime.so", "libheocr_handwriting.so")]
+    if not any(path.is_file() for path in libraries):
+        for name in ("reader.ort", "pins.json"):
+            (target / name).unlink(missing_ok=True)
+        return
+    if not all(path.is_file() for path in libraries):
+        raise ValueError("Build both Android handwriting libraries before staging the reader")
+    source = ROOT / "android" / "handwriting"
+    pins = json.loads((source / "pins.json").read_text("utf-8"))
+    if sha256(source / "reader.ort") != pins["model_sha256"]:
+        raise ValueError("Android handwriting model differs from its pin")
+    target.mkdir(parents=True, exist_ok=True)
+    for name in ("reader.ort", "pins.json"):
+        shutil.copyfile(source / name, target / name)
+    licences = MOBILE_RESOURCES / "licenses"
+    licences.mkdir(parents=True, exist_ok=True)
+    for name in ("LICENSE", "NOTICE"):
+        shutil.copyfile(source / name, licences / f"android-handwriting-{name}.txt")
+    notices = ROOT / "build" / "ort-min" / "student" / "notices"
+    for name in ("onnxruntime-LICENSE.txt", "onnxruntime-ThirdPartyNotices.txt"):
+        shutil.copyfile(notices / name, licences / name)
+
+
 if __name__ == "__main__":
     wheel = heocr_wheel(mobile=True)
     stage(source=wheel)
     stage_photo_runtime(wheel)
+    stage_handwriting()

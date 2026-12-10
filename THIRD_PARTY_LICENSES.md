@@ -108,13 +108,15 @@ ship the corresponding SIL Open Font License 1.1 texts in their resources.
 
 ## Android app
 
-The Android beta packages the Python code from the hash-pinned [heocr 0.4.8.4 wheel](https://pypi.org/project/heocr/0.4.8.4/). Tesseract reads scans and recognizes the photo text. Android runs the released PP-OCRv5 detector and orientation classifier with ncnn. The build verifies the original ONNX files and converts them at full precision with pinned pnnx. The modern line reader, handwriting line reader, order network and UVDoc remain desktop features. It also bundles the pinned stock Hebrew and English and HeOCR old-print, literature and pointed Tesseract models (Apache-2.0 with bundled licence and NOTICE files). It builds Pillow for Android with `scripts/build_pillow_android.py`.
+The Android beta packages the Python code from the hash-pinned [heocr 0.4.8.4 wheel](https://pypi.org/project/heocr/0.4.8.4/). Tesseract reads scans and recognizes the photo text. Android runs the released PP-OCRv5 detector and orientation classifier with ncnn. The build verifies the original ONNX files and converts them at full precision with pinned pnnx. Android can also read weak single-line images with a compact handwriting reader and reduced ONNX Runtime. The modern line reader, order network and UVDoc remain desktop features. It also bundles the pinned stock Hebrew and English and HeOCR old-print, literature and pointed Tesseract models (Apache-2.0 with bundled licence and NOTICE files). It builds Pillow for Android with `scripts/build_pillow_android.py`.
 
 The Android build bundles these components:
 
 | Component | Version | Licence | Notes |
 |---|---|---|---|
 | Tencent ncnn CPU | 20261020 | BSD-3-Clause | ARM64 library from the versioned, SHA-256-pinned Android release archive. Its license ships in the app. pnnx is a build tool only. |
+| HeOCR Android handwriting reader | G1 v1.1 student | Apache-2.0 | Bundled INT8 weights, derived from the released HeOCR reader. The model's license and attribution ship in the app. |
+| ONNX Runtime CPU | 1.32.0 | MIT | Reduced arm64 build from the pinned source revision. The license and third-party notices ship in the app. |
 | AndroidX CameraX | 1.5.3 | Apache-2.0 | Camera2, lifecycle, view and core for private document capture. AndroidX leaves the camera and flash access to Android. |
 | AndroidX ExifInterface | 1.4.2 | Apache-2.0 | Normalizes the camera photo orientation before cropping. |
 | Chaquopy runtime | 17.2.0 | MIT | Python on Android, from Maven Central (Briefcase's Android template) |
