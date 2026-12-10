@@ -15,6 +15,7 @@ import hashlib
 import json
 import re
 import sys
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -46,7 +47,12 @@ def version_code(version: str) -> str:
 
 
 def published_wheel(version: str, local: Path | None) -> tuple[str, str, bytes]:
-    release = json.loads(fetch(f"https://pypi.org/pypi/heocr/{version}/json"))
+    try:
+        release = json.loads(fetch(f"https://pypi.org/pypi/heocr/{version}/json"))
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            sys.exit(f"HeOCR {version} is not published on PyPI")
+        raise
     wheels = [f for f in release["urls"] if f["packagetype"] == "bdist_wheel"]
     if len(wheels) != 1:
         sys.exit(f"Expected one heocr {version} wheel on PyPI, found {len(wheels)}")
@@ -146,10 +152,20 @@ def main() -> None:
     pins["heocr_mobile_wheel"].update(version=new, commit=commit, sha256=digest)
 
     project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    # iOS marketing versions can lag the engine pin and must have three components.
+    ios_section = re.search(r'^\[tool\.briefcase\.app\.mobile\]\n[^\[]*', project, re.M)
+    if ios_section is None:
+        sys.exit("pyproject.toml is missing the iOS app section")
+    ios_version = ".".join(new.split(".")[:3])
+    ios_updated, count = re.subn(r'^version = "[^"]+"$', f'version = "{ios_version}"',
+                                 ios_section.group(), flags=re.M)
+    if count != 1:
+        sys.exit("pyproject.toml is missing the iOS app version")
     triple = re.search(r'^version_triple = "([^"]+)"', project, re.M).group(1)
     code = re.search(r'^version_code = "([^"]+)"', project, re.M).group(1)
     files = [(PINS, json.dumps(pins, indent=2, ensure_ascii=False) + "\n")]
     files.append(edited(ROOT / "pyproject.toml", [
+        (ios_section.group(), ios_updated),
         (f'version = "{old}"', f'version = "{new}"'),
         (f"heocr=={old}", f"heocr=={new}"),
         (f"heocr-{old}-py3-none-any.whl", f"heocr-{new}-py3-none-any.whl"),
@@ -171,7 +187,7 @@ def main() -> None:
             changed.append(str(path.relative_to(ROOT)))
 
     print(f"heocr {old} -> {new}: wheel {digest}, tag commit {commit}")
-    print(f"Windows {version_triple(new)}, Android version code {version_code(new)}")
+    print(f"Windows {version_triple(new)}, Android version code {version_code(new)}, iOS {ios_version}")
     print("Changed: " + ", ".join(sorted(set(changed))))
     print(f"Left to write: the CHANGELOG entry and docs/release-notes/{new}.md (from heocr's release notes).")
 

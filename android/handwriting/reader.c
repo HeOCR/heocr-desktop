@@ -1,4 +1,4 @@
-/* A narrow ABI for a single CPU handwriting session per Android process. */
+/* A narrow ABI for a single CPU handwriting session per mobile process. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

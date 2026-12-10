@@ -32,6 +32,9 @@ HeOCR apps. The iOS transport runs the released reader's recognition requests
 in-process through the Tesseract C API. Photo detection and orientation use
 the released engine's bundled weights with ncnn, as on Android. The existing
 reader still owns model selection, page ordering, OCR records and export.
+Reading settings offers **Handwriting** for weak single-line readings. The setting
+starts off. The iPhone and Android builds stage the same v1.2 student ORT file and
+use the same CPU bridge and decoder. No model conversion runs on the iPhone.
 The PDFium framework and NumPy wheels are pinned for both arm64 platforms. See
 [third-party licences](../THIRD_PARTY_LICENSES.md#ios-app).
 
@@ -47,8 +50,11 @@ to the workflow command to build and smoke-test the simulator app after the
 engine release tag and matching PyPI wheel are public. Android and iOS use
 the same version, source commit and wheel SHA-256 in `tesseract/pins.json`.
 
-The staging command also builds the ncnn framework from pinned source for
-iPhone and simulator and converts the two photo models from the pinned wheel.
+The staging command also builds the ncnn and reduced ONNX Runtime frameworks
+from pinned source for iPhone and simulator. It converts the two photo models
+from the pinned wheel. Install `flatbuffers==25.12.19` in the build Python
+for ONNX Runtime's operator-list tooling. `ORT_SRC` can point to an existing
+checkout of the pinned ONNX Runtime commit.
 Use the release model environment when staging uncached models. Credentials
 stay outside the checkout. The command also accepts the previously verified
 Android model cache when present. Apple's simulator runtime can be installed

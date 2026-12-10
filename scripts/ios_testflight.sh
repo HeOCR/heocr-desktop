@@ -73,11 +73,15 @@ else
 fi
 
 PYTHONPATH="$root/scripts" python3 - "$root/pyproject.toml" "$archive" "$options" <<'PY'
+import hashlib
+import json
 import plistlib
 import sys
 import tomllib
+from email.parser import BytesParser
 from pathlib import Path
 
+from assemble_resources import PINS
 from ios_identity import load_identity
 
 project, archive, options = sys.argv[1:]
@@ -102,9 +106,16 @@ if info.get("ITSAppUsesNonExemptEncryption") is not False:
 privacy = plistlib.loads((app / "PrivacyInfo.xcprivacy").read_bytes())
 if privacy["NSPrivacyTracking"] or privacy["NSPrivacyCollectedDataTypes"]:
     sys.exit("The archive does not match the reviewed no-data-collection manifest.")
-engine = app / f"app_packages/heocr-{version}.dist-info/METADATA"
-if not engine.is_file():
-    sys.exit("The archive does not contain the requested HeOCR engine.")
+engine_version = PINS["heocr_mobile_wheel"]["version"]
+engine = app / f"app_packages/heocr-{engine_version}.dist-info/METADATA"
+if not engine.is_file() or BytesParser().parsebytes(engine.read_bytes())["Version"] != engine_version:
+    sys.exit(f"The archive does not contain the pinned HeOCR {engine_version} engine.")
+resources = app / "app/heocr_mobile/resources"
+model = resources / "models/handwriting/reader.ort"
+graph_pin = Path(project).parent / "android/handwriting/pins.json"
+digest = json.loads(graph_pin.read_bytes())["model_sha256"]
+if not model.is_file() or hashlib.sha256(model.read_bytes()).hexdigest() != digest:
+    sys.exit("The archive does not contain the pinned mobile handwriting graph.")
 with open(options, "wb") as stream:
     plistlib.dump({"method": "app-store-connect", "destination": "upload", "teamID": identity.team_id or "DRYRUNONLY",
                    "signingStyle": "automatic", "testFlightInternalTestingOnly": True,
