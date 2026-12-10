@@ -1,8 +1,17 @@
 HeOCR Android handwriting line reader
 
 Copyright HeOCR contributors. The compact CTC reader is distilled from
-heocr-reader-handwriting v1.1. The weights are licensed under Apache-2.0.
+heocr-reader-handwriting v1.2. The weights are licensed under Apache-2.0.
+HeOCR increased the share of Pinkas training lines when fitting the student
+and converted the INT8 graph to ORT for the Android CPU runtime.
 
-Upstream reader attribution and training-source notices ship alongside the
-released reader metadata in the HeOCR wheel. The model format was converted to
-ORT for the Android CPU runtime.
+# heocr-reader-handwriting-v1.2 attribution
+
+- The v1.1 lineage used NorHand v3 by Yngvil Beyer and Per Erik Solberg, National Library of Norway, and Belfort by Solène Tarride, Tristan Faine, Mélodie Boillet, Harold Mouchère and Christopher Kermorvant. HeOCR cropped pages to lines, converted them to grayscale and normalized their labels to NFC. Both sources are CC BY 4.0. [NorHand v3](https://zenodo.org/records/10255840) · [Belfort](https://zenodo.org/records/8041668)
+- The Pinkas Dataset is by Irina Rabaev, Berat Kurar Bakarat and Jihad El-Sana, CC BY 4.0. HeOCR cropped the TRAIN pages to lines and normalized labels to NFC with collapsed whitespace. Please cite B. Kurar, I. Rabaev and J. El-Sana, *The Pinkas Dataset*, ICDAR 2019, pp. 732–737. [Dataset](https://doi.org/10.5281/zenodo.3569694) · [Paper](https://doi.org/10.1109/ICDAR.2019.00122)
+- Arie Shaus and colleagues provided the CC BY 4.0 Modern Hebrew dataset. HeOCR used segmented letter images to model handwriting styles and compose generated lines. Please cite A. Shaus et al., PLOS ONE 15(9), e0237962 (2020). [Dataset](https://doi.org/10.6084/m9.figshare.11423352.v1) · [Paper](https://doi.org/10.1371/journal.pone.0237962)
+- HeOCR's open-font lines and generated labels draw on public-domain and CC0 Hebrew text. The HText attribution names the Westminster Leningrad Codex via Open Scriptures, Sefaria and its credited editions, Project Ben-Yehuda volunteers, Project Gutenberg transcribers, and the Knesset of Israel. [HText attribution](https://huggingface.co/datasets/HeOCR/htext-cc0/blob/main/NOTICE.md). [Handwriting line pairs](https://huggingface.co/datasets/HeOCR/handwriting-line-pairs) · [HText CC0](https://huggingface.co/datasets/HeOCR/htext-cc0)
+- The generator used rendered Ot.Hayim handwriting fonts, Gveret Levin, Playpen Sans Hebrew, Miri by Elad Mizrahi, and Culmus faces by Maxim Iorsh. The v1.1 lineage also used Solitreo by the Solitreo Project Authors. Gveret Levin, Playpen Sans Hebrew, Miri and Solitreo are SIL OFL 1.1. Culmus faces are GPL 2. The model package distributes weights and decoder data. [Ot.Hayim](https://www.ot-hayim.co.il/) · [Gveret Levin](https://github.com/AlefAlefAlef/gveret-levin) · [Playpen Sans](https://github.com/TypeTogether/Playpen-Sans) · [Miri](https://fontlibrary.org/en/font/miri) · [Solitreo](https://github.com/ladinoprojects/solitreo) · [Culmus](https://culmus.sourceforge.io/)
+- The network architecture, training recipe and decoder adapt Itay Inbar's heb-ocr (Mishkefet) under the MIT License, copyright 2026 Itay Inbar. HeOCR trained the model lineage from random initialization. [heb-ocr](https://github.com/itayinbarr/heb-ocr)
+
+The model weights and decoder package are licensed under Apache 2.0. The source data and fonts retain their separate licences.
