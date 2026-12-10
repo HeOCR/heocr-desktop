@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 from base64 import b64encode
 from pathlib import Path
@@ -40,6 +41,21 @@ def prepare() -> None:
     pdf_fonts.configure()
     native_dir = native_library_dir()
     photo_inference.install(native_dir / "libncnn.so", RESOURCES / "models" / "photo")
+    assets = RESOURCES / "models" / "handwriting"
+    if (assets / "pins.json").is_file() and all(
+        (native_dir / library).is_file() for library in ("libonnxruntime.so", "libheocr_handwriting.so")
+    ):
+        pins = json.loads((assets / "pins.json").read_text("utf-8"))
+
+        def load_reader():
+            from heocr.models import bundled_dir
+            from heocr_mobile.handwriting import reader
+
+            return reader(native_dir, assets, pins["model_sha256"], pins["alphabet_sha256"],
+                          pins["priors_sha256"], bundled_dir())
+
+        engine.configure_mobile_handwriting(load_reader, pins["model_sha256"])
+
     os.environ["HEOCR_MODELS"] = str(RESOURCES / "models")
     engine.configure(tesseract=native_dir / EXECUTABLE, tessdata=RESOURCES / "tessdata")
 
@@ -67,6 +83,9 @@ def model_files():
         parts = (bundled_dir() / f"{name}.onnx", photo / f"{name}.param", photo / f"{name}.bin")
         if all(path.is_file() for path in parts):
             rows.append((key, sum(path.stat().st_size for path in parts)))
+    handwritten = RESOURCES / "models" / "handwriting" / "reader.ort"
+    if engine.mobile_handwriting_available() and handwritten.is_file():
+        rows.append(("handwriting", handwritten.stat().st_size))
     return rows
 
 

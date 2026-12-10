@@ -22,6 +22,7 @@ RESULT_ID = re.compile(r"^[0-9a-f]{32}$")
 class Choices:
     kind: str = models.DEFAULT
     language: str = "heb"
+    handwriting: bool = False
 
     def engine_options(self):
         return {"model": self.kind if self.language == "heb" else None, "ocr_lang": self.language}
@@ -54,12 +55,14 @@ def read_choices(root):
         language = state.get("language")
     except (OSError, ValueError, AttributeError):
         return Choices()
-    return Choices(kind if kind in KINDS else models.DEFAULT, language if language in LANGS else "heb")
+    return Choices(kind if kind in KINDS else models.DEFAULT, language if language in LANGS else "heb",
+                   state.get("handwriting") is True)
 
 
 def save_choices(root, choices):
     root.mkdir(parents=True, exist_ok=True)
-    write_json(root / "reading.json", {"kind": choices.kind, "language": choices.language})
+    write_json(root / "reading.json",
+               {"kind": choices.kind, "language": choices.language, "handwriting": choices.handwriting})
 
 
 class SavedReadings:

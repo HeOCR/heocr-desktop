@@ -1,0 +1,9 @@
+{
+  "format": "ORT",
+  "onnxruntime_version": "1.32.0",
+  "onnxruntime_commit": "fab30a46491a40f5e4c968b80e8a59acbbb91b53",
+  "source_onnx_sha256": "01618a03a6c0381b75f73ede4ef235bb63c37c81ae09b54e2fd5d9202d2ebde5",
+  "model_sha256": "110d4b294362d6df69189619915fb8cc7cc37dad8245975f34b572cfdd0ad619",
+  "alphabet_sha256": "d00ffb524423761a8aebeccce8be07ecda30cedbfb198c4b89428ef2526f5668",
+  "priors_sha256": "5d68e8035eed29985d57ce0ee7a6382851083e25cd6a689ac648f0cfabd2e4cc"
+}
