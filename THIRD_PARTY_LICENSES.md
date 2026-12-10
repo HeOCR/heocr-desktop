@@ -115,7 +115,7 @@ The Android build bundles these components:
 | Component | Version | Licence | Notes |
 |---|---|---|---|
 | Tencent ncnn CPU | 20261020 | BSD-3-Clause | ARM64 library from the versioned, SHA-256-pinned Android release archive. Its license ships in the app. pnnx is a build tool only. |
-| HeOCR Android handwriting reader | G1 v1.1 student | Apache-2.0 | Bundled INT8 weights, derived from the released HeOCR reader. The model's license and attribution ship in the app. |
+| HeOCR Android handwriting reader | v1.2 student | Apache-2.0 | Bundled INT8 weights, distilled from the HeOCR v1.2 reader. The model's license and attribution ship in the app. |
 | ONNX Runtime CPU | 1.32.0 | MIT | Reduced arm64 build from the pinned source revision. The license and third-party notices ship in the app. |
 | AndroidX CameraX | 1.5.3 | Apache-2.0 | Camera2, lifecycle, view and core for private document capture. AndroidX leaves the camera and flash access to Android. |
 | AndroidX ExifInterface | 1.4.2 | Apache-2.0 | Normalizes the camera photo orientation before cropping. |
