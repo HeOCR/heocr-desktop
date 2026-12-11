@@ -85,7 +85,7 @@ jobs:
         if: inputs.verify_preview
         run: |
           python -m pip install briefcase==0.4.7 Pillow==13.0.0 flatbuffers==25.12.19
-          DEVELOPER_DIR="$HEOCR_XCODE" python scripts/prepare_ios.py --bundled-models
+          DEVELOPER_DIR="$HEOCR_XCODE" python scripts/prepare_ios.py
           DEVELOPER_DIR="$HEOCR_XCODE" briefcase create iOS -a mobile --no-input
           DEVELOPER_DIR="$HEOCR_XCODE" briefcase update iOS -a mobile --test --no-input
           python scripts/ios_patch_xcode.py
@@ -99,25 +99,59 @@ jobs:
       - name: Smoke the app on a headless iPhone simulator
         if: inputs.verify_preview
         run: DEVELOPER_DIR="$HEOCR_XCODE" scripts/ios_smoke.sh build/mobile/ios/xcode/build/Debug-iphonesimulator/HeOCR.app dist/ios-smoke
-      - name: Verify a custom identity in a local iOS archive
+      - name: Package simulator and internal TestFlight archive
         if: inputs.verify_preview
         run: |
           export DEVELOPER_DIR="$HEOCR_XCODE"
           export HEOCR_IOS_CONFIG="$RUNNER_TEMP/heocr-ios-identity.json"
-          cat > "$HEOCR_IOS_CONFIG" <<'JSON'
-          {
-            "team_id": "EXAMPLE123",
-            "bundle_id": "org.example.heocr",
-            "share_bundle_id": "org.example.heocr.import",
-            "app_group": "group.org.example.heocr"
+          mkdir -p dist
+          sim=build/mobile/ios/xcode/build/Debug-iphonesimulator/HeOCR.app
+          ditto -c -k --keepParent "$sim" dist/HeOCR-Simulator.zip
+          python - <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+          identity = json.loads(Path("ios/identity.json").read_text())
+          identity["team_id"] = "8X657D2YAU"
+          Path(os.environ["HEOCR_IOS_CONFIG"]).write_text(json.dumps(identity))
+          PYTHON
+          archive() {
+            briefcase update iOS -a mobile --no-input
+            /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 2' build/mobile/ios/xcode/HeOCR/HeOCR-Info.plist
+            python scripts/ios_patch_xcode.py
+            scripts/ios_testflight.sh --dry-run "$1"
+            app="$1/HeOCR.xcarchive/Products/Applications/HeOCR.app"
+            for bundle in "$app" "$app/PlugIns/HeOCRShare.appex"; do
+              sdk=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$bundle/Info.plist")
+              [[ $sdk == iphoneos27.* ]]
+              test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$bundle/Info.plist")" = 2
+            done
+            python -c 'from pathlib import Path; import sys; print(sum(p.stat().st_size for p in Path(sys.argv[1]).rglob("*") if p.is_file()))' "$app"
           }
-          JSON
-          briefcase update iOS -a mobile --no-input
-          python scripts/ios_patch_xcode.py
-          briefcase build iOS -a mobile --no-input
-          output="$RUNNER_TEMP/heocr-ios-archive-check"
-          scripts/ios_testflight.sh --dry-run "$output"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :teamID' "$output/ExportOptions.plist")" = EXAMPLE123
+          output="$RUNNER_TEMP/heocr-candidate"
+          archive "$output" | tee "$RUNNER_TEMP/candidate.log"
+          ditto -c -k --keepParent "$output/HeOCR.xcarchive" dist/HeOCR-0.4.10-build2.xcarchive.zip
+          cp "$output/ExportOptions.plist" dist/ExportOptions.plist
+          (cd dist && shasum -a 256 HeOCR-0.4.10-build2.xcarchive.zip HeOCR-Simulator.zip > SHA256SUMS)
+          git fetch --depth=1 origin 5d409796c7faab7c2521d4d2b2f0fbe938400d3b
+          for file in reader.ort pins.json NOTICE; do
+            git show "FETCH_HEAD:ios/handwriting/$file" > "ios/handwriting/$file"
+          done
+          PYTHONPATH=scripts python -c 'from pathlib import Path; from prepare_android_heocr import stage_handwriting_model; stage_handwriting_model(Path("build/ios-sources/heocr_mobile/resources"), prefix="ios")'
+          archive "$RUNNER_TEMP/heocr-baseline" | tee "$RUNNER_TEMP/baseline.log"
+          printf 'baseline_app_bytes=%s\ncandidate_app_bytes=%s\n' "$(tail -1 "$RUNNER_TEMP/baseline.log")" "$(tail -1 "$RUNNER_TEMP/candidate.log")" > dist/ios-app-size.txt
+      - uses: actions/upload-artifact@v4
+        if: inputs.verify_preview
+        with:
+          name: heocr-ios-0.4.10-build2
+          path: |
+            dist/HeOCR-0.4.10-build2.xcarchive.zip
+            dist/HeOCR-Simulator.zip
+            dist/ExportOptions.plist
+            dist/SHA256SUMS
+            dist/ios-app-size.txt
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always() && inputs.verify_preview
         with:
