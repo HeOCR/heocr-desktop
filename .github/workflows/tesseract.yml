@@ -118,6 +118,7 @@ jobs:
           archive() {
             briefcase update iOS -a mobile --no-input
             /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 2' build/mobile/ios/xcode/HeOCR/HeOCR-Info.plist
+            /usr/libexec/PlistBuddy -c 'Set :MainModule mobile' build/mobile/ios/xcode/HeOCR/HeOCR-Info.plist
             python scripts/ios_patch_xcode.py
             scripts/ios_testflight.sh --dry-run "$1"
             app="$1/HeOCR.xcarchive/Products/Applications/HeOCR.app"
