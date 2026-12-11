@@ -1,16 +1,16 @@
-# HeOCR 0.4.10 mobile internal builds
+# HeOCR 0.4.11 mobile internal builds
 
-Both apps use the public HeOCR 0.4.10 engine wheel, a SHA-256-pinned v1.2
+Both apps use the public HeOCR 0.4.11 engine wheel, a SHA-256-pinned v1.2
 student ORT graph for each platform and the released decoder. The handwriting
 option starts off.
 
 ## Versions and checks
 
-1. Before merging this bump, check the public HeOCR 0.4.10 PyPI record
+1. Before merging this bump, check the public HeOCR 0.4.11 PyPI record
    against the approved wheel and sdist SHA-256 hashes below. Confirm the
-   public `v0.4.10` engine tag points to the commit in `tesseract/pins.json`.
-   The Android version is 0.4.10 with version code 41000. The iOS marketing
-   version is 0.4.10 for the app and its Share extension. Use a fresh iOS
+   public `v0.4.11` engine tag points to the commit in `tesseract/pins.json`.
+   The Android version is 0.4.11 with version code 41100. The iOS marketing
+   version is 0.4.11 for the app and its Share extension. Use a fresh iOS
    build number for any later upload of this version.
 2. On Android, use the [Android workflow](../../.github/workflows/android.yml)
    to run the native handwriting, API 34 and API 35 smoke checks and build
@@ -23,12 +23,12 @@ option starts off.
 
 ## Internal store metadata
 
-- Play Console: copy the [English](../../fastlane/metadata/android/en-US/changelogs/41000.txt)
-  and [Hebrew](../../fastlane/metadata/android/iw-IL/changelogs/41000.txt)
-  release notes to version code 41000, then use the **Internal testing** track.
+- Play Console: copy the [English](../../fastlane/metadata/android/en-US/changelogs/41100.txt)
+  and [Hebrew](../../fastlane/metadata/android/iw-IL/changelogs/41100.txt)
+  release notes to version code 41100, then use the **Internal testing** track.
 - TestFlight: use the [English](../../fastlane/metadata/ios/en-US/what_to_test.txt)
   and [Hebrew](../../fastlane/metadata/ios/he/what_to_test.txt) text for **What
-  to Test** on the processed 0.4.10 build. The archive export uses
+  to Test** on the processed 0.4.11 build. The archive export uses
   `testFlightInternalTestingOnly`. Confirm the build is available to the
   existing **HeOCR testers** internal group.
 - Store review, external testers and public track promotion require Shay's
@@ -38,8 +38,8 @@ option starts off.
 
 | PyPI file | SHA-256 |
 |---|---|
-| `heocr-0.4.10-py3-none-any.whl` | `8d766f36d860f9edf903d09798ea1c42ba9c3629d35a626ab3e636f671afa400` |
-| `heocr-0.4.10.tar.gz` | `b02ca9d04edc4b92d571cefe50f19d1dc07170288b91ec2049eeb8c6f5e2f9d2` |
+| `heocr-0.4.11-py3-none-any.whl` | `df8c13547caad5ce9aca81b2dd9faaf0d312877585f9af01b9c8c5b0c282cfdd` |
+| `heocr-0.4.11.tar.gz` | `62c8f6a9e164329b4cad59e122003d9adc5ebd073b314e34e52dc72c46f3017a` |
 
-Wait for both files to appear on [PyPI](https://pypi.org/project/heocr/0.4.10/)
+Wait for both files to appear on [PyPI](https://pypi.org/project/heocr/0.4.11/)
 and verify their hashes before building or distributing release apps.

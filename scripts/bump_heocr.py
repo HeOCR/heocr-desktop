@@ -172,7 +172,7 @@ def main() -> None:
         (f"({old} would give", f"({new} would give"),
         (f'version_triple = "{triple}"', f'version_triple = "{version_triple(new)}"'),
         (f'version_code = "{code}"', f'version_code = "{version_code(new)}"'),
-    ]))
+    ], optional=(f"({old} would give",)))
     files.append(edited(ROOT / "src" / "heocr_desktop" / "__init__.py", [(f'__version__ = "{old}"', f'__version__ = "{new}"')]))
     files.append(edited(ROOT / "android" / "tests" / "test_on_device.py", [(f'version("heocr") == "{old}"', f'version("heocr") == "{new}"')]))
     files.append(edited(ROOT / "src" / "heocr_mobile" / "ios_tesseract.py",

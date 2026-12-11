@@ -1,0 +1,1 @@
+Digital PDFs keep amounts, dates and bracketed references in the order the page shows, and numbers in LibreOffice PDFs read correctly. Scans of modern Hebrew documents get checked line and word boundaries, clause numbers and dates. Reading runs on the device.
