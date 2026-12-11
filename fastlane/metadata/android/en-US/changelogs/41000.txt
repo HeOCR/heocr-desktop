@@ -1,0 +1,1 @@
+Improved reading of numbers and shaded tables in digital PDFs, single-line crops, and images of aged paper. Hidden PowerPoint slides are left out. Turn on Handwriting in Reading settings to try the updated offline Hebrew reader.

@@ -1,1 +1,0 @@
-Turn on Handwriting in Reading settings to try the updated offline Hebrew handwriting reader on difficult single lines. Check the recognized text against the original before sharing it.

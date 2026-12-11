@@ -109,14 +109,14 @@
     }
   },
   "heocr_wheel": {
-    "version": "0.4.8.4",
-    "url": "https://files.pythonhosted.org/packages/19/57/cee18f5020de70c0ea157a1211d597537ac703bcf89d5eb1ef75bc1f8018/heocr-0.4.8.4-py3-none-any.whl",
-    "sha256": "02444887210b8c9bfa8c54c0a26ca90efbc69d616f8361c44927023e8a20c01b"
+    "version": "0.4.10",
+    "url": "https://files.pythonhosted.org/packages/88/8b/0fddff6453ed8511813ca3977ef8b003b5359aaa2937a5d3d66198fa22de/heocr-0.4.10-py3-none-any.whl",
+    "sha256": "438fc4f36c257bb800411f43265d8d76ffd642f2d55ce9e4d23b5200de5f55ef"
   },
   "heocr_mobile_wheel": {
-    "version": "0.4.8.4",
-    "commit": "d90dbabeac79b1a4495e3b7aab77ab9581f7db9e",
-    "sha256": "02444887210b8c9bfa8c54c0a26ca90efbc69d616f8361c44927023e8a20c01b"
+    "version": "0.4.10",
+    "commit": "6c058a5022ebc155a3309efd657133cf49407374",
+    "sha256": "438fc4f36c257bb800411f43265d8d76ffd642f2d55ce9e4d23b5200de5f55ef"
   },
   "desktop_heocr_model_refs": {
     "modern": {
@@ -158,35 +158,35 @@
       }
     },
     "heocr_lines_print": {
-      "revision": "bc5a1b2608617bbeff88907edf6bf00f683d4a21",
-      "url": "https://huggingface.co/HeOCR/heocr-reader-print/resolve/bc5a1b2608617bbeff88907edf6bf00f683d4a21/heocr-reader-print-v1.0.onnx",
-      "sha256": "6cfe4d23cc823aab4c2dee4de704555bbb4adbc3982cfe1793a8356ae4036ff8",
-      "size": 30638224,
-      "bundled": false,
+      "revision": "b273382ed4cdfe4c8939ed9f3192dbf9f1c366af",
+      "url": "https://huggingface.co/HeOCR/heocr-reader-print/resolve/b273382ed4cdfe4c8939ed9f3192dbf9f1c366af/heocr-reader-print-v1.1.onnx",
+      "sha256": "5575f751902fc9095c83d5ea8aaff2692ae770585e180a789f901690e8b9796d",
+      "size": 16630109,
+      "bundled": true,
       "licence": "Apache-2.0",
       "notice": {
         "file": "NOTICE.heocr_lines_print",
-        "sha256": "6414cc53c659d8e1439694ee4230ea54b53863c121d9425d93bd2e6fb8e49b14"
+        "sha256": "aba26e94081efd2854397ce6ae36bb654cb02c3378d60eebf324626050f782d3"
       },
       "credits": {
         "file": "CREDITS.heocr_lines_print.txt",
         "sha256": "a8a1cdf60e46c48f7a244a4314993e6fa884c94c33326a8609bb6771d59b9152"
       },
       "license": {
-        "url": "https://huggingface.co/HeOCR/heocr-reader-print/resolve/bc5a1b2608617bbeff88907edf6bf00f683d4a21/LICENSE",
+        "file": "LICENSE.heocr_lines_print",
         "sha256": "da0d7089f8a95029e024c7f09e7172220b7525244d9076dfea0b309be661fb62"
       }
     },
     "heocr_lines_handwriting": {
-      "revision": "c6cb779e64e56eb7b82923388771d9bacfe9d38e",
-      "url": "https://huggingface.co/HeOCR/heocr-reader-handwriting/resolve/c6cb779e64e56eb7b82923388771d9bacfe9d38e/heocr-reader-handwriting-v1.0.onnx",
-      "sha256": "058eb4f4e5037ac98f5c6b22d6f5bf423a8adfb0587a7a82ba06c0119e4779cc",
-      "size": 47406011,
+      "revision": "72cf80e96d29636979009efa5e55132e67104677",
+      "url": "https://huggingface.co/HeOCR/heocr-reader-handwriting/resolve/72cf80e96d29636979009efa5e55132e67104677/heocr-reader-handwriting-v1.2.onnx",
+      "sha256": "8edc4ffefb1d0a606717391d635300b27796fd5fdb9bd8c48f81bf3c4606b120",
+      "size": 47218690,
       "bundled": true,
       "licence": "Apache-2.0",
       "notice": {
         "file": "NOTICE.heocr_lines_handwriting",
-        "sha256": "c347c75a503dd3aa58fdbcfe9b7c3a27b8e7f71ae26ae9e5fa8cfef84239b013"
+        "sha256": "40e48b8ad2e1ac2e8870ffa72f9deb25b2e890d778e0692bb5deedb75633c426"
       },
       "license": {
         "file": "LICENSE.heocr_lines_handwriting",

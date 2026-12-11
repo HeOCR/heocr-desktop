@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.10
+
+Built on HeOCR 0.4.10. This release follows 0.4.8.4.
+
+- Digital PDFs keep note digits and number ranges apart and recover more rows in shaded tables. Hidden PowerPoint slides are left out.
+- OCR handles difficult one-line crops, aged paper and more lines missed in images.
+- Desktop bundles the v1.2 handwriting reader and the v1.1 reader for old, pointed and literary print. Android and iPhone offer the compact v1.2 handwriting reader in Reading settings.
+- The Windows installer version is 0.4.1000 and Android's version code is 41000. See the [release notes](docs/release-notes/0.4.10.md).
+
 ## 0.4.8.4
 
 Built on heocr 0.4.8.4.
