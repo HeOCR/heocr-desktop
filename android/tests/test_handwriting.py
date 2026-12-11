@@ -26,12 +26,14 @@ def test_packaged_handwriting_fallback(tmp_path, monkeypatch):
     reader = factory()
     text, confidence = reader.read(image)
     assert isinstance(text, str) and 0 <= confidence <= 1
-    # Supply a weak print score independently of Tesseract's interpretation of the fixture.
-    # The release's line detector, fallback, decoder and native runtime still run normally.
-    monkeypatch.setattr(handwriting_lines, "_weak", lambda *_: {"reason": "line_crop_weak", "print_score": 0.0})
+    # Supply a weak single-line decision independently of Tesseract's fixture reading.
+    # Keep the released fallback, decoder and native inference on their normal paths.
+    monkeypatch.setattr(handwriting_lines, "_one_line",
+                        lambda *_: {"reason": "line_crop_weak", "weak": True, "print_score": 0.0})
     component = "handwriting_reader:heocr-android-int8"
     off = engine.convert(path, handwriting_lines=False)
     on = engine.convert(path, handwriting_lines=True)
     assert component not in off.doc.components
     assert component in on.doc.components, (on.doc.flags, on.doc.pages[0].signals)
+    assert on.doc.pages[0].signals["handwriting_lines"]["reason"] == "line_crop_weak"
     assert not any("handwriting_reader_failed" in page.flags for page in on.doc.pages)
