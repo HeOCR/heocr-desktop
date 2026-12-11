@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "heocr-desktop"
-version = "0.4.8.4"
+version = "0.4.10"
 description = "HeOCR desktop app: drop in a PDF, Word file or image and get its Hebrew text out. Fully offline."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -18,7 +18,7 @@ dependencies = []
 [project.optional-dependencies]
 test = ["pytest>=8"]
 # The desktop app from a checkout (python -m heocr_desktop) and its unit tests.
-desktop = ["heocr==0.4.8.4", "numpy==2.5.5", "onnxruntime==1.23.2", "pywebview==6.2.1"]
+desktop = ["heocr==0.4.10", "numpy==2.5.5", "onnxruntime==1.23.2", "pywebview==6.2.1"]
 
 [project.urls]
 Homepage = "https://heocr.github.io"
@@ -40,7 +40,7 @@ testpaths = ["tests"]
 [tool.briefcase]
 project_name = "HeOCR"
 bundle = "io.github.heocr"
-version = "0.4.8.4"
+version = "0.4.10"
 url = "https://heocr.github.io"
 license = "Apache-2.0"
 author = "HeOCR maintainers"
@@ -54,7 +54,7 @@ Markdown or JSON. It runs entirely on your computer: no network, no telemetry.""
 sources = ["src/heocr_desktop"]
 icon = "icons/heocr"
 requires = [
-  "heocr==0.4.8.4",
+  "heocr==0.4.10",
   # heocr reads photos with these. 1.23.2 is the last onnxruntime with wheels for Intel Macs and for macOS 13.
   "numpy==2.5.5",
   "onnxruntime==1.23.2",
@@ -106,7 +106,7 @@ requires = [  # pywebview's, for WebView2
 ]
 use_full_install_path = false
 # WiX compares three numbers. Encode heocr x.y.z.w as x.y.(z*100+w), so 0.4.8.3 > 0.4.6 and 0.4.8.4 > 0.4.8.3.
-version_triple = "0.4.804"
+version_triple = "0.4.1000"
 
 [tool.briefcase.app.heocr_desktop.linux]
 requires = []
@@ -117,7 +117,7 @@ requires = []
 # ---------------------------------------------------------------------------------------------
 [tool.briefcase.app.heocr_mobile]
 formal_name = "HeOCR"
-version = "0.4.8.4"
+version = "0.4.10"
 description = "Hebrew text out of photos and documents, fully offline"
 long_description = """HeOCR reads Hebrew text out of photos, PDFs, Word files and images, on the \
 phone itself. It has no internet permission: nothing you read ever leaves the phone."""
@@ -125,7 +125,7 @@ sources = ["src/heocr_mobile", "src/heocr_desktop"]
 icon = "icons/heocr"
 requires = [
   # Staged by prepare_android_heocr.py from the hash-pinned mobile engine release.
-  "./build/android-wheels/heocr-0.4.8.4-py3-none-any.whl",
+  "./build/android-wheels/heocr-0.4.10-py3-none-any.whl",
   "./build/android-wheels/numpy-2.5.5-cp313-cp313-android_24_arm64_v8a.whl",
   "pypdfium2==5.15.2",
   "Pillow==13.0.0",  # built for Android by scripts/build_pillow_android.py (Pillow has no Android wheels)
@@ -137,9 +137,8 @@ test_requires = ["pytest"]
 permission.camera = "HeOCR reads the text in photos you take. Photos stay on this phone."
 
 [tool.briefcase.app.heocr_mobile.android]
-# Briefcase derives the version code from the first three numbers only (0.4.8.4 would give 40800), so the
-# fourth goes into the last two digits here. Raise it with every Android release.
-version_code = "40804"
+# Encode the fourth patch component in the last two digits. Raise this code with every Android release.
+version_code = "41000"
 requires = ["toga-android==0.5.7"]
 # The design's launcher (white ground, the owner's choice) and splash, under the names Briefcase reads:
 # design/android/launcher/briefcase/ and splash/briefcase/. scripts/android_design_res.py adds the rest.
@@ -227,7 +226,7 @@ android {
 # The same mobile reader and UI, with iOS-specific framework and wheel packaging.
 [tool.briefcase.app.mobile]
 formal_name = "HeOCR"
-version = "0.4.8"
+version = "0.4.10"
 description = "Hebrew text out of photos and documents, fully offline"
 supported = false
 
@@ -239,7 +238,7 @@ splash_background_color = "#FFFFFF"
 sources = ["src/mobile", "build/ios-sources/heocr_mobile", "build/ios-sources/heocr_desktop"]
 test_sources = ["build/ios-tests/tests"]
 requires = [
-  "./build/ios-wheels/heocr-0.4.8.4-py3-none-any.whl",
+  "./build/ios-wheels/heocr-0.4.10-py3-none-any.whl",
   "./build/ios-wheels/pypdfium2-5.15.2-py3-none-any.whl",
   "numpy==2.5.2.post1",
   "Pillow==13.0.0",

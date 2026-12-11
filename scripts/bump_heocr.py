@@ -1,6 +1,6 @@
 """Move the apps to a newly published heocr release: every version, pin and model entry that follows heocr.
 
-    python scripts/bump_heocr.py 0.4.9 [--wheel heocr-0.4.9-py3-none-any.whl]
+    python scripts/bump_heocr.py 0.4.10 [--wheel heocr-0.4.10-py3-none-any.whl]
 
 It reads the release from PyPI (wheel URL and SHA-256) and GitHub (the tag's commit), checks the wheel against PyPI's
 digest, and takes the line readers' pins from the wheel's own model table. It stops without changing anything when a
