@@ -37,8 +37,8 @@ student ORT graph and the released decoder. The handwriting option starts off.
 
 | PyPI file | SHA-256 |
 |---|---|
-| `heocr-0.4.10-py3-none-any.whl` | `438fc4f36c257bb800411f43265d8d76ffd642f2d55ce9e4d23b5200de5f55ef` |
-| `heocr-0.4.10.tar.gz` | `8c0a063a8029a1d52b7b76c762bc5d2cefbb91442659fb5e05d761316a81d5f5` |
+| `heocr-0.4.10-py3-none-any.whl` | `8d766f36d860f9edf903d09798ea1c42ba9c3629d35a626ab3e636f671afa400` |
+| `heocr-0.4.10.tar.gz` | `b02ca9d04edc4b92d571cefe50f19d1dc07170288b91ec2049eeb8c6f5e2f9d2` |
 
 Wait for both files to appear on [PyPI](https://pypi.org/project/heocr/0.4.10/)
 and verify their hashes before building or distributing release apps.
