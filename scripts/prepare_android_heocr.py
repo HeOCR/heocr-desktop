@@ -105,19 +105,19 @@ def stage_photo_models(wheel, target):
 
 
 def stage_handwriting_model(resources, *, prefix):
-    """Stage the shared mobile ORT graph and check its content hash."""
+    """Stage the platform's ORT graph and check its content hash."""
     target = resources / "models/handwriting"
-    source = ROOT / "android" / "handwriting"
+    source = ROOT / prefix / "handwriting"
     pins = json.loads((source / "pins.json").read_text("utf-8"))
     if sha256(source / "reader.ort") != pins["model_sha256"]:
-        raise ValueError("Android handwriting model differs from its pin")
+        raise ValueError(f"{prefix} handwriting model differs from its pin")
     target.mkdir(parents=True, exist_ok=True)
     for name in ("reader.ort", "pins.json"):
         shutil.copyfile(source / name, target / name)
     licences = resources / "licenses"
     licences.mkdir(parents=True, exist_ok=True)
-    for name in ("LICENSE", "NOTICE"):
-        shutil.copyfile(source / name, licences / f"{prefix}-handwriting-{name}.txt")
+    shutil.copyfile(ROOT / "android/handwriting/LICENSE", licences / f"{prefix}-handwriting-LICENSE.txt")
+    shutil.copyfile(source / "NOTICE", licences / f"{prefix}-handwriting-NOTICE.txt")
 
 
 def stage_handwriting():

@@ -12,7 +12,8 @@ from pathlib import Path
 from assemble_resources import ROOT
 from build_ios_tesseract import MIN_IOS, SDKS
 
-ASSETS = ROOT / "android/handwriting"  # Both apps ship the same pinned ORT graph and decoder.
+ASSETS = ROOT / "ios/handwriting"
+BRIDGE = ROOT / "android/handwriting/reader.c"
 WORK = ROOT / "build/ios-native/handwriting"
 FRAMEWORKS = ROOT / "build/ios-frameworks"
 
@@ -63,7 +64,7 @@ def build():
         subprocess.run([
             "xcrun", "--sdk", sdk, "clang", "-target", triple, "-isysroot", sysroot, "-dynamiclib",
             "-Wall", "-Wextra", "-Werror", "-Oz", "-I", str(source / "include/onnxruntime/core/session"),
-            str(ASSETS / "reader.c"), "-F", str(target), "-framework", "onnxruntime",
+            str(BRIDGE), "-F", str(target), "-framework", "onnxruntime",
             "-install_name", "@rpath/HeOCRHandwriting.framework/HeOCRHandwriting",
             "-Wl,-rpath,@loader_path/..", "-o", str(bridge / "HeOCRHandwriting"),
         ], check=True)
