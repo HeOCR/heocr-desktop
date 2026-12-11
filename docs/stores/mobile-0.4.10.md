@@ -1,7 +1,8 @@
 # HeOCR 0.4.10 mobile internal builds
 
-Both apps use the public HeOCR 0.4.10 engine wheel, the same SHA-256-pinned v1.2
-student ORT graph and the released decoder. The handwriting option starts off.
+Both apps use the public HeOCR 0.4.10 engine wheel, a SHA-256-pinned v1.2
+student ORT graph for each platform and the released decoder. The handwriting
+option starts off.
 
 ## Versions and checks
 

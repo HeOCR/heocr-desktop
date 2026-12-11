@@ -1,6 +1,6 @@
 The Android app can try a compact CPU reader when the print engine returns a weak result for a single line. Enable Handwriting in Reading settings. The option starts off and is available only in builds that package the reader.
 
-The committed ORT graph is an Android export of an INT8 CTC student distilled from the HeOCR v1.2 handwriting reader. `pins.json` records the graph, its ONNX source and the decoder assets from the released HeOCR wheel. The INT8 ONNX weighs 7,933,178 bytes. The Android ORT export weighs 8,054,968 bytes. The model is distributed under Apache-2.0. See LICENSE and NOTICE.
+The Android ORT graph is an export of an INT8 CTC student distilled from the HeOCR v1.2 handwriting reader. `pins.json` records the graph, its ONNX source and the decoder assets from the released HeOCR wheel. The student was adapted with screened Pinkas training lines. The INT8 ONNX weighs 7,933,178 bytes. The Android ORT export weighs 8,054,968 bytes. The model is distributed under Apache-2.0. See LICENSE and NOTICE.
 
 The Android CI job builds ONNX Runtime 1.32.0 at the pinned revision with the student operator list. To reproduce the runtime locally, point `ORT_SRC` at that revision, set `ANDROID_SDK` to an SDK with NDK 30.0.16248370, and run `android/handwriting/build.sh` before `python scripts/prepare_android_heocr.py`. The latter stages the verified weights and notices alongside the reduced library and bridge. The runtime uses the C API on arm64 and leaves the photo detector on ncnn.
 

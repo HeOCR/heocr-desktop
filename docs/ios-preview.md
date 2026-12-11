@@ -33,8 +33,9 @@ in-process through the Tesseract C API. Photo detection and orientation use
 the released engine's bundled weights with ncnn, as on Android. The existing
 reader still owns model selection, page ordering, OCR records and export.
 Reading settings offers **Handwriting** for weak single-line readings. The setting
-starts off. The iPhone and Android builds stage the same v1.2 student ORT file and
-use the same CPU bridge and decoder. No model conversion runs on the iPhone.
+starts off. The iPhone stages its pinned v1.2 student ORT file
+from `ios/handwriting/` and uses the shared mobile CPU bridge and decoder.
+No model conversion runs on the iPhone.
 The PDFium framework and NumPy wheels are pinned for both arm64 platforms. See
 [third-party licences](../THIRD_PARTY_LICENSES.md#ios-app).
 

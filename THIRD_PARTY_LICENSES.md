@@ -130,14 +130,14 @@ The Android build bundles these components:
 
 ## iOS app
 
-The iPhone app uses the same pinned HeOCR reader and traineddata as Android. It runs
+The iPhone app uses the same pinned HeOCR engine and traineddata as Android. It runs
 Tesseract in-process, uses ncnn for the two mobile photo models, and offers the optional v1.2 handwriting student with a reduced ONNX Runtime. It includes the typefaces above
 and bundles the following iOS components.
 
 | Component | Version | Licence | Origin |
 |---|---|---|---|
 | Tencent ncnn CPU | 20261020 | BSD-3-Clause | Compiled from the SHA-256-pinned source with the C API. The framework and its licence are bundled. |
-| HeOCR mobile handwriting reader | v1.2 student | Apache-2.0 | The same INT8 ORT weights and attribution as the Android app. |
+| HeOCR mobile handwriting reader | v1.2 student | Apache-2.0 | The v1.2 student graph and attribution pinned under `ios/handwriting/`. |
 | ONNX Runtime CPU | 1.32.0 | MIT | Reduced device and simulator frameworks built from the Android runtime's pinned source and operator list. The licence and third-party notices ship in the app. |
 | Tesseract and Leptonica | 5.5.3 and 1.87.0 | Apache-2.0 and BSD-style | Compiled from the pinned source archives by `scripts/build_ios_tesseract.py`, with image codecs, archives and curl disabled. Both notices ship in the app. |
 | pypdfium2 and PDFium | 5.15.2 and 159.0.8152.0 | Apache-2.0 OR BSD-3-Clause for pypdfium2; BSD-3-Clause and bundled notices for PDFium | Released Python bindings and the hash-pinned device and simulator frameworks from [PDFium binaries](https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8152). The framework archive’s third-party licences ship in the app. |

@@ -112,7 +112,7 @@ if not engine.is_file() or BytesParser().parsebytes(engine.read_bytes())["Versio
     sys.exit(f"The archive does not contain the pinned HeOCR {engine_version} engine.")
 resources = app / "app/heocr_mobile/resources"
 model = resources / "models/handwriting/reader.ort"
-graph_pin = Path(project).parent / "android/handwriting/pins.json"
+graph_pin = Path(project).parent / "ios/handwriting/pins.json"
 digest = json.loads(graph_pin.read_bytes())["model_sha256"]
 if not model.is_file() or hashlib.sha256(model.read_bytes()).hexdigest() != digest:
     sys.exit("The archive does not contain the pinned mobile handwriting graph.")
