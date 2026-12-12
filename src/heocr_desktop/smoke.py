@@ -172,7 +172,35 @@ def _menu_checks(base: Path, expect: dict) -> dict:
         checks[choice] = entry
         if sys.stdout is not None:
             print("model", choice, entry.get("model"), "OK" if not entry["problems"] else entry["problems"], flush=True)
+    checks["default_vs_modern_documents"] = _default_no_worse(base / name)
     return checks
+
+
+def _default_no_worse(path: Path) -> dict:
+    """The starting choice passes heocr's default; on a modern document it must read as the named modern model does.
+
+    No-regression rule (lead 12-12): one modern fixture, read both ways, outputs compared."""
+    entry: dict = {"file": path.name}
+    try:
+        default = engine.convert(path, model=menu.DEFAULT)
+        named, menu.ocr_model = menu.ocr_model, menu.explicit_ocr_model
+        try:
+            explicit = engine.convert(path, model=menu.DEFAULT)
+        finally:
+            menu.ocr_model = named
+        problems = []
+        if (default.kind, explicit.kind) != ("ok", "ok"):
+            problems.append(f"kinds {default.kind} / {explicit.kind}")
+        elif default.doc.text != explicit.doc.text:
+            problems.append("the starting choice read the modern fixture differently from modern-documents")
+        elif sorted(default.doc.flags or []) != sorted(explicit.doc.flags or []):
+            problems.append(f"flags differ: {sorted(default.doc.flags or [])} / {sorted(explicit.doc.flags or [])}")
+        entry.update(models=[models(default.doc), models(explicit.doc)], same_text=not problems, problems=problems)
+    except Exception as exc:  # noqa: BLE001
+        entry["problems"] = [f"{type(exc).__name__}: {exc}"]
+    if sys.stdout is not None:
+        print("default vs modern-documents", "OK" if not entry["problems"] else entry["problems"], flush=True)
+    return entry
 
 
 def run(folder: str, *, resources: Path | None = None, learned_photos: bool = True) -> int:

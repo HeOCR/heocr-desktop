@@ -21,7 +21,11 @@ PINS = {
 
 @pytest.fixture
 def no_models(tmp_path, monkeypatch):
+    import heocr.models
+
     monkeypatch.setattr(models, "MODELS_DIR", tmp_path / "models")
+    # Whatever the installed heocr bundles (one model before 0.4.14, all four since): the test's folder decides.
+    monkeypatch.setattr(heocr.models, "bundled_dir", lambda: tmp_path / "heocr-package")
     monkeypatch.delenv("HEOCR_DESKTOP_MODELS", raising=False)
     return tmp_path / "models"
 
@@ -52,6 +56,17 @@ def test_choices_map_to_heocrs_selectors_and_point_its_cache_at_the_bundle(four_
         "auto", "modern-documents", "modern-literature", "old-print", "pointed"]
     assert os.environ["HEOCR_MODELS"] == str(four_models)
     assert models.normalise("anything else") == models.DEFAULT == models.normalise(None) == "modern"
+
+
+def test_the_starting_choice_passes_heocrs_own_default(four_models):
+    """0.4.14 (lead 12-12): the starting choice reads as a plain ``heocr.extract`` does, so heocr's default may pick
+    the old-print, literature or pointed model for a line; the explicit selector is kept for the smoke's comparison."""
+    from heocr.api import DEFAULT_MODEL
+
+    assert models.ocr_model(models.DEFAULT) is DEFAULT_MODEL
+    assert models.ocr_model(None) is DEFAULT_MODEL
+    assert type(models.explicit_ocr_model(models.DEFAULT)) is str
+    assert models.explicit_ocr_model(models.DEFAULT) == "modern-documents"
 
 
 def test_without_the_bundle_heocrs_own_cache_is_left_alone(no_models, monkeypatch):

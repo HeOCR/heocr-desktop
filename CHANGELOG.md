@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Modern documents, the starting choice, now reads as HeOCR does by default: a line of old, literary or pointed print
+  may be read with that kind's model, which the apps already ship. The other menu choices are unchanged. The smoke
+  check reads a modern document both ways and fails if the text or flags differ.
+- The iOS build no longer copies a model that HeOCR's own package already holds (as the desktop and Android builds
+  already do), so HeOCR 0.4.14, which bundles all four print models, does not put them in the app twice.
+
 ## 0.4.13
 
 Built on HeOCR 0.4.13.

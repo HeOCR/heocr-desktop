@@ -32,7 +32,8 @@ AUTO = "auto"
 # The menu, in order. The keys are the app's own; the labels are i18n strings ``model_<key>``.
 CHOICES = (AUTO, "modern", "literature", "oldprint", "pointed")
 # What each launch starts on. Modern documents until heocr's automatic routing passes eval (0.3.1); Automatic
-# stays in the menu, labelled experimental (the lead, 2026-11-28). Flip back to AUTO then.
+# stays in the menu, labelled experimental (the lead, 2026-11-28). Flip back to AUTO then. Since 0.4.14 this choice
+# passes heocr's own default selector (``ocr_model`` below), not the named modern model.
 DEFAULT = "modern"
 
 # heocr's ocr_model selectors (heocr#264): auto = the router; the four domains bypass its probe.
@@ -83,7 +84,24 @@ def use_bundled() -> None:
 
 
 def ocr_model(choice: object) -> str:
-    """The ``ocr_model`` selector heocr gets for a menu choice (and heocr's cache set to the bundled models)."""
+    """The ``ocr_model`` selector heocr gets for a menu choice (and heocr's cache set to the bundled models).
+
+    The starting choice, Modern documents, passes heocr's own default (``heocr.api.DEFAULT_MODEL``, which equals
+    ``"modern-documents"``) rather than naming the model, so heocr's default reading applies as in a plain
+    ``heocr.extract``: it may read a line of old, literary or pointed print with that kind's model, and switch a
+    pointed document to the pointed model (lead 12-12, for 0.4.14). The other choices name their model.
+    """
+    use_bundled()
+    key = normalise(choice)
+    if key == DEFAULT:
+        from heocr.api import DEFAULT_MODEL
+
+        return DEFAULT_MODEL
+    return OCR_MODEL[key]
+
+
+def explicit_ocr_model(choice: object) -> str:
+    """The plain selector of a choice, as before 0.4.14 (the smoke compares the starting choice with it)."""
     use_bundled()
     return OCR_MODEL[normalise(choice)]
 
