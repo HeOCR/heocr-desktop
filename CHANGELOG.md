@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.12
+
+Built on HeOCR 0.4.12.
+
+- Hebrew lines in digital PDFs keep quoted Latin phrases with brackets, number ranges beside bracket pairs and LibreOffice's one-character brackets in their drawn order.
+- The bundled models are those of 0.4.11. The app chooses its model from the menu, so HeOCR 0.4.12's automatic switch to the pointed model applies only to the library's default model; choose Pointed for pointed print.
+- The Windows installer version is 0.4.1200 and Android's version code is 41200. See the [release notes](docs/release-notes/0.4.12.md).
+
 ## 0.4.11
 
 Built on HeOCR 0.4.11.
