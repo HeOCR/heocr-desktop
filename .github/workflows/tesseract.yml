@@ -81,6 +81,39 @@ jobs:
           name: tesseract-ios
           path: build/ios-tesseract.tar.gz
 
+      - name: Archive the iOS 0.4.12 build 1 device app
+        run: |
+          python -m pip install briefcase==0.4.7 Pillow==13.0.0 flatbuffers==25.12.19
+          python scripts/prepare_ios.py
+          DEVELOPER_DIR="$HEOCR_XCODE" briefcase create iOS -a mobile --no-input
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 1' build/mobile/ios/xcode/HeOCR/HeOCR-Info.plist
+          python scripts/ios_patch_xcode.py
+          mkdir -p "$PWD/dist"
+          DEVELOPER_DIR="$HEOCR_XCODE" xcodebuild \
+            -project build/mobile/ios/xcode/HeOCR.xcodeproj -scheme HeOCR -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$PWD/dist/HeOCR.xcarchive" \
+            DEVELOPMENT_TEAM=8X657D2YAU CURRENT_PROJECT_VERSION=1 CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES archive
+          app=dist/HeOCR.xcarchive/Products/Applications/HeOCR.app
+          for bundle in "$app" "$app/PlugIns/HeOCRShare.appex"; do
+            sdk=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$bundle/Info.plist")
+            echo "$bundle: $sdk"
+            [[ $sdk == iphoneos27.* ]]
+            [[ $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$bundle/Info.plist") == 1 ]]
+            [[ $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$bundle/Info.plist") == 0.4.12 ]]
+          done
+          test -f "$app/app_packages/heocr-0.4.12.dist-info/METADATA"
+          test ! -d "$app/app/tests"
+          codesign --verify --deep --strict "$app"
+          cd dist
+          ditto -c -k --keepParent HeOCR.xcarchive HeOCR-0.4.12-build1.xcarchive.zip
+          shasum -a 256 HeOCR-0.4.12-build1.xcarchive.zip > HeOCR-0.4.12-build1.xcarchive.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: heocr-ios-0.4.12-build1-archive
+          path: dist/HeOCR-0.4.12-build1.xcarchive.zip*
+          if-no-files-found: error
+          retention-days: 14
       - name: Build the iOS preview test app
         if: inputs.verify_preview
         run: |
