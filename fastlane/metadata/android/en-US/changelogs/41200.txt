@@ -1,0 +1,1 @@
+Hebrew lines in digital PDFs keep quoted Latin phrases, bracket pairs and number ranges in the order the page shows. The models are those of 0.4.11. Reading runs on the device.

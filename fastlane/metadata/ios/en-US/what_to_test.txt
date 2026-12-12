@@ -1,1 +1,1 @@
-Try a digital PDF with a table of signed amounts or dates, or a PDF saved by LibreOffice. Try a photo or scan of a modern Hebrew document with numbered clauses or a stamp. Check opening and sharing the result from Files.
+Try a digital PDF whose Hebrew lines include a quoted English phrase followed by brackets, or a number range like 12–28 beside bracketed text. Check opening and sharing the result from Files.
