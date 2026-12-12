@@ -1,0 +1,1 @@
+Scanned PDFs whose text layer holds only a header no longer lose the body of the page: headings on coloured bars and one-word answers are read from the scan. The models are those of 0.4.12. Reading runs on the device.

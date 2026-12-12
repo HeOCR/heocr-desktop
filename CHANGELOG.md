@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.13
+
+Built on HeOCR 0.4.13.
+
+- Scanned PDFs whose text layer holds only a header and a page number no longer lose the body of the page: headings in white text on coloured bars and one-word answers are read from the scan, in page order.
+- The bundled models are those of 0.4.12. HeOCR 0.4.13's other changes (a warning when the library's phone profile falls back to the default model, and new addresses for three model downloads) do not change the apps, which bundle their models.
+- The Windows installer version is 0.4.1300 and Android's version code is 41300. See the [release notes](docs/release-notes/0.4.13.md).
+
 ## 0.4.12
 
 Built on HeOCR 0.4.12.
