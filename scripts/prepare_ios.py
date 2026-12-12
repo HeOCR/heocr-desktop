@@ -134,11 +134,12 @@ def stage_resources(resources, wheel, *, bundled_models):
         models.mkdir()
         pins = PINS["heocr_models"]["files"]
         refs = PINS["desktop_heocr_model_refs"]
-        check_heocr_pins(wheel, {mode: {**pin, **refs[mode]} for mode, pin in pins.items()})
+        table = check_heocr_pins(wheel, {mode: {**pin, **refs[mode]} for mode, pin in pins.items()})
         for mode, pin in pins.items():
             pin = {**pin, **refs[mode]}
             name = f"{pin['heocr_name']}.traineddata"
-            if mode != "modern":
+            # A model heocr's wheel holds (all four since 0.4.14) is not copied a second time (assemble_resources).
+            if not table[pin["heocr_name"]].bundled:
                 shutil.copyfile(cached_model(pin["file"], pin, MOBILE_RESOURCES / "models" / name), models / name)
             for part in ("notice", "license"):
                 entry = f"heocr-model-{mode}-{part.upper()}.txt"
