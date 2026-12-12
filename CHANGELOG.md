@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.11
+
+Built on HeOCR 0.4.11.
+
+- Digital PDFs keep amounts, dates and bracketed references in their drawn order, and numbers in PDFs saved by LibreOffice keep their digits.
+- Scans of modern Hebrew documents get line and word boundaries checked against the ink, clause numbers, dates and slashes confirmed on close rereads, and no doubled paragraph under a stamp.
+- The bundled models are those of 0.4.10.
+- The Windows installer version is 0.4.1100 and Android's version code is 41100. See the [release notes](docs/release-notes/0.4.11.md).
+
 ## 0.4.10
 
 Built on HeOCR 0.4.10. This release follows 0.4.8.4.
