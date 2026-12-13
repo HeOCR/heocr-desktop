@@ -65,7 +65,8 @@ class SmokeApp(HeOCR):
         await self.wait_for_dismissal()
 
     async def shared_result(self, name, expected_route):
-        for _ in range(150):
+        # A slow CI simulator can take ~25 s to read the shared photo after a cold start.
+        for _ in range(300):
             if self.result_name == name:
                 break
             await asyncio.sleep(.2)
