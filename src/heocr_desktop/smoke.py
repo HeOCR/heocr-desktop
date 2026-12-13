@@ -136,9 +136,38 @@ def _runtime_problems() -> list[str]:
             if not (capi / name).is_file()]
 
 
-def _menu_checks(base: Path, expect: dict) -> dict:
+def line_reader_problem(reader, components: dict, not_shipped, shipped: dict) -> tuple[str | None, str | None]:
+    """The line reader a menu choice used, and the problem with it if any.
+
+    A reader that pins.json lists as not shipped (``heocr_line_readers_not_shipped``) must not be used; heocr's
+    fallback must be a shipped reader read at its pin. Every other reader must be used at its own pin."""
+    if reader.name not in not_shipped:
+        digest = components.get(f"line_reader:{reader.name}")
+        return digest, None if digest == f"sha256:{reader.sha256}" else f"missing pinned line reader {reader.name}"
+    if f"line_reader:{reader.name}" in components:
+        return components[f"line_reader:{reader.name}"], f"used {reader.name}, which the app does not ship"
+    used = {key.split(":", 1)[1]: value for key, value in components.items() if key.startswith("line_reader:")}
+    if not used:
+        return None, f"no line reader in place of {reader.name}"
+    pinned = {f"sha256:{model.sha256}" for model in shipped.values()}  # heocr records a reader by name and by versioned id
+    wrong = sorted(name for name, digest in used.items() if digest not in pinned)
+    return ", ".join(f"{name}={digest}" for name, digest in sorted(used.items())), (
+        f"fallback for {reader.name} is not a shipped pinned reader: {wrong}" if wrong else None)
+
+
+def _not_shipped_readers(resources: Path) -> list[str]:
+    try:
+        info = json.loads((resources / "BUILD_INFO.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return []
+    return list(info.get("heocr_line_readers_not_shipped", []))
+
+
+def _menu_checks(base: Path, expect: dict, not_shipped=()) -> dict:
     """Read one OCR fixture with each model-menu choice and check which model heocr used."""
     from heocr.models import LINE_READERS
+
+    shipped = {reader.name: reader for reader, _ in LINE_READERS.values() if reader.name not in not_shipped}
 
     name = next(name for name, want in sorted(expect.items()) if want.get("route") == "ocr" and not want.get("photo"))
     checks = {}
@@ -162,10 +191,9 @@ def _menu_checks(base: Path, expect: dict) -> dict:
                 problems.append("no sha256 for the model in the record")
             if choice != menu.AUTO:
                 reader, _ = LINE_READERS[menu.HEOCR_NAME[choice]]
-                reader_digest = components.get(f"line_reader:{reader.name}")
-                entry["line_reader"] = reader_digest
-                if reader_digest != f"sha256:{reader.sha256}":
-                    problems.append(f"missing pinned line reader {reader.name}")
+                entry["line_reader"], problem = line_reader_problem(reader, components, not_shipped, shipped)
+                if problem:
+                    problems.append(problem)
             entry["problems"] = problems
         except Exception as exc:  # noqa: BLE001
             entry["problems"] = [f"{type(exc).__name__}: {exc}"]
@@ -274,7 +302,7 @@ def run(folder: str, *, resources: Path | None = None, learned_photos: bool = Tr
         report["runtime"] = problems
         failures += 1
     if menu.enabled():
-        report["model_menu"] = _menu_checks(base, expect)
+        report["model_menu"] = _menu_checks(base, expect, _not_shipped_readers(resources))
         failures += sum(bool(entry["problems"]) for entry in report["model_menu"].values())
     if batch_fixtures := {name: want for name, want in expect.items() if "batch_name" in want}:
         try:

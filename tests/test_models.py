@@ -130,3 +130,22 @@ def test_the_folder_report_lists_each_files_model():
     assert '- "a.pdf": heocr_phist_measured (probe)' in report and '- "b.png": heocr_pointed' in report
     without = batch._report_bytes([{**i, "model": None} for i in items], 2, False, "en").decode("utf-8-sig")
     assert "heocr_phist_measured" not in without
+
+
+def test_smoke_accepts_heocr_fallback_only_for_readers_not_shipped():
+    from heocr_desktop.smoke import line_reader_problem
+
+    pointed = SimpleNamespace(name="heocr_lines_pointed", sha256="p" * 64)
+    printed = SimpleNamespace(name="heocr_lines_print", sha256="q" * 64)
+    shipped = {"heocr_lines_print": printed}
+    fallback = {"line_reader:heocr_lines_print": "sha256:" + "q" * 64, "line_reader:heocr-reader-print-v1.1": "sha256:" + "q" * 64}
+    assert line_reader_problem(pointed, fallback, ["heocr_lines_pointed"], shipped)[1] is None
+    assert line_reader_problem(pointed, fallback, [], shipped)[1] == "missing pinned line reader heocr_lines_pointed"
+    assert "not a shipped pinned reader" in line_reader_problem(
+        pointed, {"line_reader:heocr_lines_print": "sha256:" + "x" * 64}, ["heocr_lines_pointed"], shipped)[1]
+    assert "does not ship" in line_reader_problem(
+        pointed, {"line_reader:heocr_lines_pointed": "sha256:" + "p" * 64}, ["heocr_lines_pointed"], shipped)[1]
+    assert line_reader_problem(pointed, {}, ["heocr_lines_pointed"], shipped)[1] == "no line reader in place of heocr_lines_pointed"
+    assert line_reader_problem(printed, fallback, ["heocr_lines_pointed"], shipped) == ("sha256:" + "q" * 64, None)
+    assert line_reader_problem(pointed, {"line_reader:heocr-reader-pointed-v1.0": "sha256:" + "p" * 64},
+                               ["heocr_lines_pointed"], shipped)[1].endswith("['heocr-reader-pointed-v1.0']")
