@@ -56,11 +56,19 @@ CHOICE_OF_MODEL = {model: key for key, model in HEOCR_NAME.items()}
 
 
 def _shipped(name: str) -> bool:
-    """Whether a model's file is in the app: in ``MODELS_DIR``, or inside heocr itself (0.4.0 holds the
-    default recognizer)."""
-    from heocr.models import bundled_dir
+    """Whether a model's file is in the app: in ``MODELS_DIR``, inside heocr itself (0.4.0 holds the default
+    recognizer, 0.4.14 all four; the mobile builds put them back there), or in the companion package heocr requires
+    for it (heocr-models-*)."""
+    from heocr import models as engine
 
-    return any((folder / f"{name}.traineddata").is_file() for folder in (MODELS_DIR, bundled_dir()))
+    folders = [MODELS_DIR, engine.bundled_dir()]
+    released = engine.MODELS.get(name)
+    package = getattr(released, "package", None)
+    if package and hasattr(engine, "companion_dir"):
+        folder = engine.companion_dir(package)
+        if folder is not None:
+            folders.append(folder)
+    return any((folder / f"{name}.traineddata").is_file() for folder in folders)
 
 
 def bundled() -> dict:

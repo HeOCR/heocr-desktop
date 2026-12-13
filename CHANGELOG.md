@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The app build can now read models from companion wheels when HeOCR requires them at exact versions.
+  It verifies the pins, keeps mobile builds self-contained and lets the desktop model menu find installed companions.
+  The existing HeOCR 0.4.15 wheel and model selection stay unchanged.
+
 ## 0.4.15
 
 Built on HeOCR 0.4.15.

@@ -26,6 +26,8 @@ def no_models(tmp_path, monkeypatch):
     monkeypatch.setattr(models, "MODELS_DIR", tmp_path / "models")
     # Whatever the installed heocr bundles (one model before 0.4.14, all four since): the test's folder decides.
     monkeypatch.setattr(heocr.models, "bundled_dir", lambda: tmp_path / "heocr-package")
+    # Hide any installed companion packages too.
+    monkeypatch.setattr(heocr.models, "companion_dir", lambda package: None, raising=False)
     monkeypatch.delenv("HEOCR_DESKTOP_MODELS", raising=False)
     return tmp_path / "models"
 
