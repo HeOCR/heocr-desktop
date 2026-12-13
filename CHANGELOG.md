@@ -2,11 +2,22 @@
 
 ## Unreleased
 
+## 0.4.14
+
+Built on HeOCR 0.4.14.
+
 - Modern documents, the starting choice, now reads as HeOCR does by default: a line of old, literary or pointed print
   may be read with that kind's model, which the apps already ship. The other menu choices are unchanged. The smoke
   check reads a modern document both ways and fails if the text or flags differ.
 - The iOS build no longer copies a model that HeOCR's own package already holds (as the desktop and Android builds
   already do), so HeOCR 0.4.14, which bundles all four print models, does not put them in the app twice.
+- HeOCR 0.4.14's fixes reach the apps: a table in a photo read in pieces keeps its column names, an unruled table survives
+  a row read across two of its columns, a scan with pale print all over is read, an image with no resolution shaped like
+  an A4 or Letter page is read at that page's resolution, and Markdown tables keep a cell under a row span in its column.
+- The bundled models are those of 0.4.13. HeOCR 0.4.14's pointed-print line reader is a download in HeOCR and stays out
+  of the apps (`tesseract/pins.json` `heocr_line_readers_not_shipped`; `scripts/bump_heocr.py` accepts a reader listed
+  there only while HeOCR keeps it out of its wheel).
+- The Windows installer version is 0.4.1400 and Android's version code is 41400. See the [release notes](docs/release-notes/0.4.14.md).
 
 ## 0.4.13
 

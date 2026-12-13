@@ -1,1 +1,1 @@
-Try a scanned PDF form whose text layer holds only a header and a page number, with section headings on coloured bars and yes/no answers. The headings and answers should appear in page order. Check opening and sharing the result from Files.
+Try a photo of a table with column names over unruled columns, and a faded scan with pale print all over. The column names should head the table, and the faded page should be read rather than reported blank. Check opening and sharing the result from Files.

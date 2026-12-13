@@ -109,14 +109,14 @@
     }
   },
   "heocr_wheel": {
-    "version": "0.4.13",
-    "url": "https://files.pythonhosted.org/packages/4a/1e/d9db00ce6b3745ee323e6de119a35916cbad45a69927b3800343b0568b99/heocr-0.4.13-py3-none-any.whl",
-    "sha256": "64fd2dcfa9e7628bc63fcbab92d0f75eefe42f9c957a4a5f012d96b0bd6ff23e"
+    "version": "0.4.14",
+    "url": "https://files.pythonhosted.org/packages/55/85/c9c2ed3a554eb3c1f573bf3cae177a30cb5ebfc5ea081928d4ab314fbef9/heocr-0.4.14-py3-none-any.whl",
+    "sha256": "7d24ea3a3297c06bc9b2ce96686e1ee6aaff45e6c96904fe0edd74c75dad3f9b"
   },
   "heocr_mobile_wheel": {
-    "version": "0.4.13",
-    "commit": "035c6d5f51e39bc09e6dfd768af06cdadc142cd0",
-    "sha256": "64fd2dcfa9e7628bc63fcbab92d0f75eefe42f9c957a4a5f012d96b0bd6ff23e"
+    "version": "0.4.14",
+    "commit": "ce3d84f2086bd79661bb1dd39de126c28b692b45",
+    "sha256": "7d24ea3a3297c06bc9b2ce96686e1ee6aaff45e6c96904fe0edd74c75dad3f9b"
   },
   "desktop_heocr_model_refs": {
     "modern": {
@@ -193,5 +193,8 @@
         "sha256": "da0d7089f8a95029e024c7f09e7172220b7525244d9076dfea0b309be661fb62"
       }
     }
+  },
+  "heocr_line_readers_not_shipped": {
+    "heocr_lines_pointed": "heocr 0.4.14's pointed print reader is a download, not in the wheel; the apps read like a fresh pip install of heocr (the measured defaults), so pointed print goes to the print reader (flag pointed_line_reader_unavailable)."
   }
 }
