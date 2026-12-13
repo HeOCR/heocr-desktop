@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory
 from uuid import UUID
 
 import toga
-from rubicon.objc import Block, NSObject, ObjCClass, ObjCInstance, objc_const, objc_id, objc_method
+from rubicon.objc import (Block, CGRect, NSObject, ObjCClass, ObjCInstance, objc_const, objc_id, objc_method,
+                          send_message)
 from rubicon.objc.runtime import autoreleasepool, load_library
 
 from heocr_desktop import engine
@@ -339,9 +340,13 @@ def present_sheet(app, sheet):
     parent = controller(app)
     if parent.presentedViewController is not None:
         return False
-    if sheet.popoverPresentationController is not None:
-        sheet.popoverPresentationController.sourceView = parent.view
-        sheet.popoverPresentationController.sourceRect = parent.view.bounds
+    # UIKit declares popoverPresentationController in a category, so rubicon returns its getter, not the
+    # controller, and assigning sourceView to that silently does nothing. Message it: an iPad popover with
+    # no anchor ends the app (share sheet, camera menu).
+    popover = ObjCInstance(send_message(sheet, "popoverPresentationController", restype=objc_id, argtypes=[]))
+    if popover is not None:
+        send_message(popover, "setSourceView:", parent.view, restype=None, argtypes=[objc_id])
+        send_message(popover, "setSourceRect:", parent.view.bounds, restype=None, argtypes=[CGRect])
     parent.presentViewController_animated_completion_(sheet, True, None)
     return True
 

@@ -3,6 +3,7 @@
 set -euo pipefail
 app=$1
 output=$2
+family=${3:-iPhone}  # iPhone or iPad: the app ships for both
 mkdir -p "$output"
 app=$(cd "$app" && pwd -P)
 output=$(cd "$output" && pwd -P)
@@ -34,15 +35,15 @@ preferred_device = "com.apple.CoreSimulator.SimDeviceType.iPhone-17"
 eligible = [
     (runtime, device["identifier"])
     for runtime in runtimes if runtime["isAvailable"] and ".iOS-" in runtime["identifier"]
-    for device in runtime["supportedDeviceTypes"] if device["productFamily"] == "iPhone"
+    for device in runtime["supportedDeviceTypes"] if device["productFamily"] == sys.argv[2]
 ]
 if not eligible:
-    sys.exit("Install an iPhone simulator runtime with xcodebuild before running the smoke.")
+    sys.exit(f"Install an {sys.argv[2]} simulator runtime with xcodebuild before running the smoke.")
 runtime, device = max(eligible, key=lambda pair: (
     pair[0]["version"] == sys.argv[1], tuple(map(int, pair[0]["version"].split("."))), pair[1] == preferred_device,
 ))
 print(runtime["identifier"], device)
-' "$sdk_version")
+' "$sdk_version" "$family")
 read -r runtime device <<< "$sim_target"
 printf 'Smoke simulator: %s on %s\n' "$device" "$runtime"
 sim=$(xcrun simctl create "HeOCR headless smoke" "$device" "$runtime")
