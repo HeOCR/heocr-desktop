@@ -1,0 +1,1 @@
+Tables in photos keep their column names and survive a row read across two columns; scans with pale print all over are read; images with no resolution shaped like an A4 or Letter page are read at that page's resolution. The models are those of 0.4.13. Reading runs on the device.

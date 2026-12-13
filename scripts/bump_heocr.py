@@ -120,7 +120,15 @@ def main() -> None:
         released = table.get(pin["heocr_name"])
         if released is None or released.sha256 != pin["sha256"] or released.hf_revision != pin["revision"]:
             sys.exit(f"heocr {new} changes the Tesseract model {pin['heocr_name']} ({key}): that needs a new gate record")
-    unpinned = sorted(name for name in table if name.startswith("heocr_lines_") and name not in pins["heocr_line_readers"])
+    # A reader heocr lists but keeps out of its wheel may stay out of the apps too, by name and with a reason.
+    left_out = pins.get("heocr_line_readers_not_shipped", {})
+    for name in left_out:
+        if name not in table:
+            sys.exit(f"pins.json heocr_line_readers_not_shipped names {name}, which heocr {new} no longer lists")
+        if table[name].bundled:
+            sys.exit(f"heocr {new} bundles {name}, which the apps leave out: pin it in heocr_line_readers")
+    unpinned = sorted(name for name in table if name.startswith("heocr_lines_")
+                      and name not in pins["heocr_line_readers"] and name not in left_out)
     if unpinned:
         sys.exit(f"heocr {new} has line readers the app does not pin yet: {', '.join(unpinned)}")
 
