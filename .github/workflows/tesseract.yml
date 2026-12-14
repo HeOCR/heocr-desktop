@@ -129,6 +129,15 @@ jobs:
             echo "$bundle: $sdk"
             [[ $sdk == iphonesimulator27.* ]]
           done
+      - name: Keep the simulator app for local timing and screenshots (one-off)
+        if: inputs.verify_preview
+        run: ditto -c -k --keepParent build/mobile/ios/xcode/build/Debug-iphonesimulator/HeOCR.app dist/HeOCR-0.4.15-simulator.app.zip
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.verify_preview
+        with:
+          name: heocr-ios-0.4.15-simulator-app
+          path: dist/HeOCR-0.4.15-simulator.app.zip
+          retention-days: 7
       - name: Smoke the app on a headless iPhone simulator
         if: inputs.verify_preview
         run: DEVELOPER_DIR="$HEOCR_XCODE" scripts/ios_smoke.sh build/mobile/ios/xcode/build/Debug-iphonesimulator/HeOCR.app dist/ios-smoke
