@@ -79,7 +79,8 @@ xcrun simctl spawn "$sim" log stream --level info --style compact --predicate "$
 log_stream=$!
 xcrun simctl launch --console "$sim" "$bundle" > "$output/console.log" 2>&1 &
 launcher=$!
-deadline=$((SECONDS + 150))
+# Only a hang guard: the app's smoke fails on its own when a read exceeds its runner-scaled allowance.
+deadline=$((SECONDS + 900))
 while (( SECONDS < deadline )); do
     if grep -q HEOCR_IOS_SMOKE_OK "$output/app.log"; then
         xcrun simctl io "$sim" screenshot "$output/result.png"
