@@ -468,7 +468,12 @@ class HeOCR(toga.App):
             await self.read(path, name, photo=photo, check_quality=False)
 
     def next_step(self):
-        """The primary button of a problem screen: take the photo again, or choose another file."""
+        """Run the primary action for the current problem screen."""
+        if self.screen != "problem":
+            return None
+        if self.problem_kind == "partial":
+            self.show(self.result_page, "result")
+            return None
         if self.problem_kind == "empty" and self.source and self.source[2]:
             return self.take_photo()
         return self.open_file()
@@ -679,7 +684,7 @@ class HeOCR(toga.App):
 
     def retry(self):
         """Read the last file again from the start (SPEC 9, heocr:retry)."""
-        if self.source is None:
+        if self.screen != "problem" or self.problem_kind != "partial" or self.source is None:
             return None
         path, name, photo = self.source
         return self.read(path, name, photo=photo)
@@ -805,7 +810,11 @@ class HeOCR(toga.App):
         label = self.d.get(f"model_{model}") if ocr else None
         self.result_page = screens.result(self.t, self.d, self.lang, result.doc, name, page_count, ocr,
                                           exports.formats(), self.annotations, label, result.chose == models.AUTO)
-        self.show(self.result_page, "result")
+        if result.unread:
+            count = self.d["unread_1" if result.unread == 1 else "unread_n"].format(n=result.unread)
+            self.problem("partial", body=count)
+        else:
+            self.show(self.result_page, "result")
 
     # -- actions on a result ---------------------------------------------------------------
 

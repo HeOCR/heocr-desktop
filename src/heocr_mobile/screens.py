@@ -349,7 +349,12 @@ def problem(t, d, lang, kind, photo=False, body=None, *, file=None, picture=None
     retake = ("photo", "camera", t["retake_one"]) if photo else pick_picture
     if kind == "needs_converter":
         title, text, icon = t["p2_t"], t["p2_b"], "word-doc"
-        hint, primary, secondary = t["p2_h"], pick_file, home_action
+        hint, primary, secondary = t["p2_h"], ("open", "open-file", t["p2_a"]), home_action
+    elif kind == "partial":
+        title, text, icon = t["p4_t"], body, "warning"
+        hint = t["p4_h"]
+        primary = ("next", "text-file", t["p4_a"])
+        secondary = ("retry", "retry", t["p4_s"])
     elif kind == "empty":
         title, icon = t["nt_t"], "camera" if image or photo else "text-file"
         text = t["nt_b"] if image or photo else desktop_copy(d, lang, "empty")
@@ -378,7 +383,7 @@ def problem(t, d, lang, kind, photo=False, body=None, *, file=None, picture=None
            if hint and kind in ("dark", "blurred") else f'<p class="hint">{hint}</p>' if hint else "")
     return html(lang, appbar_home(t) + f'''
 <main class="screen problem">
-{shot}<h2 role="alert">{title}</h2><p>{text}</p>{card}{tip}
+{shot}<h2 role="alert">{title}</h2>{f'<p>{text}</p>' if text else ''}{card}{tip}
 <div class="stack">{button(primary)}{button(secondary, secondary=True)}</div>
 </main>''')
 
