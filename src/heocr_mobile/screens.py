@@ -517,7 +517,7 @@ def settings(t, lang, choices, model_files, free, saved_size, can_set_locale):
 <p class="storage">{t["storage"]}<bdi dir="ltr">{size_text(free) or "0 KB"}</bdi></p></section>
 <section><h2 class="sectionhead">{t["s_app"]}</h2><div class="rows">
 <a class="row" href="heocr:saved-readings" role="button"><div><strong>{t["s_saved_results"]}</strong><span>{summary}</span></div>{ico("chevron")}</a>
-{locale}<a class="row" href="heocr:about" role="button"><div><strong>{t["about_row"]}</strong>
+{locale}<a class="row" id="settings-about" href="heocr:about" role="button"><div><strong>{t["about_row"]}</strong>
 <span>{t["about_row_sub"]}</span></div>{ico("chevron")}</a></div></section>
 </main>''')
 
