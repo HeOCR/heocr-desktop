@@ -47,7 +47,7 @@ def test_every_screen_is_self_contained(monkeypatch, lang):
         "result": screens.result(t, d, lang, doc(monkeypatch), "מכתב.pdf", 3, True, ["txt", "md", "json"], unsure.Annotations()),
         "about": screens.about(t, lang, {"app": "0.1.0", "heocr": "0.2.0rc1", "tesseract": "5.5.3"}),
         "licences": screens.licences(t, lang, "# Licences\n\n- **heocr**: Apache-2.0\n\nSome text."),
-        **{kind: screens.problem(t, d, lang, kind) for kind in ("unreadable", "unsupported", "needs_converter", "empty", "error")},
+        **{kind: screens.problem(t, d, lang, kind) for kind in ("unreadable", "unsupported", "needs_converter", "empty", "error", "partial")},
     }
     for name, page in pages.items():
         check_page(page, lang)
@@ -97,9 +97,19 @@ def test_problem_states_offer_one_next_step():
     photo = screens.problem(t, d, "en", "empty", photo=True)
     assert t["nt_a"] in photo and {"photo", "gallery"} <= links(photo)
     converter = screens.problem(t, d, "en", "needs_converter")
-    assert t["p2_t"] in converter and "open" in links(converter)
+    assert t["p2_t"] in converter and t["p2_a"] in converter and "open" in links(converter)
     file_empty = screens.problem(t, d, "en", "empty")
     assert d["empty"] in file_empty and t["nt_h"] not in file_empty
+
+
+@pytest.mark.parametrize("lang", ["he", "en"])
+def test_partial_result_offers_the_read_text_and_a_retry(lang):
+    t, d = screens.strings(lang), i18n.STRINGS[lang]
+    count = d["unread_1"]
+    page = screens.problem(t, d, lang, "partial", body=count)
+    assert f'<h2 role="alert">{t["p4_t"]}</h2><p>{count}</p>' in page
+    assert re.findall(r'class="btn (?:secondary )?block" href="heocr:([a-z]+)"', page) == ["next", "retry"]
+    assert t["p4_a"] in page and t["p4_s"] in page and t["p4_b"] not in page
 
 
 def test_android_file_errors_use_the_approved_copy_and_escape_the_file():

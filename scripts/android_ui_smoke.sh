@@ -165,7 +165,9 @@ alive || fail "the app stopped after reading the sample"
 logged "HeOCR page result" || fail "the sample result did not load"
 tap_retry "^settings$" || fail "no Settings button"
 logged "HeOCR page settings" || fail "Settings did not load"
-tap_retry "^about heocr" || fail "no About HeOCR row"
+# UI Automator can report a sliver of the row at the viewport edge. Scroll and hit-test it in the WebView.
+node scripts/android_webview_control.mjs "$ADB" "$PKG" tap settings-about \
+  || fail "could not tap About HeOCR"
 logged "HeOCR page about" || fail "About did not load"
 node scripts/android_webview_control.mjs "$ADB" "$PKG" scroll copy-technical-details \
   || fail "Copy technical details did not scroll into view"
