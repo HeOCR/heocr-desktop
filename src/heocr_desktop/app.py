@@ -63,7 +63,8 @@ def bundled_models() -> list[dict]:
     # HeOCR's own models, when the build bundled them (docs/plan-models.md): name, version, DOI, and the
     # model they derive from. No accuracy figures here; those are the site's held-out tables.
     own = [
-        {"name": pin["name"], "origin": f"{pin['repo']} · doi:{pin['doi']} · from {pin['derived_from']}",
+        {"name": pin["name"],  # a model version without a Zenodo DOI yet shows none
+         "origin": " · ".join(x for x in (pin["repo"], pin.get("doi") and f"doi:{pin['doi']}", f"from {pin['derived_from']}") if x),
          "licence": pin.get("licence", "Apache-2.0")}
         for pin in models.bundled().values()
     ]

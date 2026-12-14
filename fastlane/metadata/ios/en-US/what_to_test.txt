@@ -1,1 +1,1 @@
-Try a photo of a table with column names over unruled columns, and a faded scan with pale print all over. The column names should head the table, and the faded page should be read rather than reported blank. Check opening and sharing the result from Files.
+Try a page of old print or a literary page, and a scanned PDF whose text can be selected only in part. The old or literary page should read as well as or better than in 0.4.14, and the PDF should come out whole. Check opening and sharing the result from Files.

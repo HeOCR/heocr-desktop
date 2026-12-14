@@ -1,0 +1,1 @@
+Old-print and literature models are retrained on cleaner training data; scanned PDFs with a partial text layer are read in full; one-row ruled tables on scans are read as tables. Reading runs on the device.
