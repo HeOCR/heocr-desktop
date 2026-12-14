@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import socket
+import time
 import traceback
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,7 +12,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 from rubicon.objc import ObjCClass
 
 from heocr_desktop import engine, exports
@@ -21,19 +22,65 @@ from heocr_mobile.ios_device import NSURL, RESOURCES, UIDocumentPicker, controll
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
+# Warm reads of the smoke's pages by HeOCR 0.4.15 on an M4 Mac's iOS 26.2 simulator: a first launch and a relaunch
+# both took 0.0-2.4 s per page (the text-layer PDF, 0.1 s or less, is floored at 0.5 s). A read fails the smoke only
+# when it is over READ_LIMIT times this, scaled by how much slower than that Mac the runner is (calibration below):
+# a shared CI runner has been 20x slower with nothing wrong in the app.
+MAC_READ_SECONDS = {"sample.png": 1.2, "garden.pdf": 0.5, "garden-scan.pdf": 1.7, "garden-photo.jpg": 1.4,
+                    "garden-photo-head.jpg": 2.1, "garden-photo-side.jpg": 2.4}
+READ_LIMIT = 5
+# calibration_seconds() on the same Mac (CPython + Pillow, no OCR): 0.21 s.
+MAC_CALIBRATION_SECONDS = 0.21
+
+
+def calibration_seconds():
+    # A fixed CPU load with no OCR, so the runner's speed is measured apart from the reader under test.
+    started = time.perf_counter()
+    total = 0
+    for value in range(1_500_000):
+        total += value * value % 7
+    image = Image.new("L", (1200, 1600), 255)
+    for _ in range(6):
+        image = image.filter(ImageFilter.GaussianBlur(2)).resize((1201, 1599)).resize((1200, 1600))
+    return time.perf_counter() - started
+
 
 class SmokeApp(HeOCR):
+    # Until the runner is measured: the first reads after a cold start (the shared-in photo) get a wide margin.
+    slower = 20.0
+
     def startup(self):
         super().startup()
         self.loop.create_task(self.exercise())
 
-    async def wait_for_text(self, expected):
-        for _ in range(60):
+    def read_seconds(self, name):
+        # Time allowed for a warm read of one of the smoke's pages on this runner.
+        return READ_LIMIT * MAC_READ_SECONDS[name] * self.slower
+
+    def wait_seconds(self, name=None):
+        # A page with a read behind it gets its read allowance plus 10 s to render; a page with none gets 12 s.
+        return 12 if name is None else self.read_seconds(name) + 10
+
+    def check_read(self, name):
+        seconds = self.last[0].seconds
+        allowed = self.read_seconds(name)
+        assert seconds <= allowed, (f"{name} took {seconds:.1f} s; allowed {allowed:.1f} s "
+                                    f"({READ_LIMIT} x {MAC_READ_SECONDS[name]} s on the Mac x runner {self.slower:.1f})")
+
+    def measure_runner(self, first_read):
+        measured = min(calibration_seconds() for _ in range(3))
+        self.slower = max(1.0, measured / MAC_CALIBRATION_SECONDS)
+        print(f"HEOCR_IOS_RUNNER first_read={first_read:.1f}s calibration={measured:.3f}s "
+              f"slower={self.slower:.1f} sample_read_allowed={self.read_seconds('sample.png'):.1f}s", flush=True)
+
+    async def wait_for_text(self, expected, name=None):
+        deadline = time.monotonic() + self.wait_seconds(name)
+        while time.monotonic() < deadline:
             page = await self.webview.evaluate_javascript("document.body && document.body.innerText")
             if expected in str(page):
                 return
             await asyncio.sleep(.2)
-        raise AssertionError(f"Did not render {expected!r}")
+        raise AssertionError(f"Did not render {expected!r} within {self.wait_seconds(name):.0f} s")
 
     async def presented(self, native_type):
         parent = controller(self)
@@ -61,17 +108,16 @@ class SmokeApp(HeOCR):
         else:
             picker.delegate.documentPicker_didPickDocumentsAtURLs_(picker, [NSURL.fileURLWithPath_(str(file))])
         picker.dismissViewControllerAnimated_completion_(False, None)
-        await asyncio.wait_for(task, timeout=60)
+        await asyncio.wait_for(task, timeout=60 if file is None else self.wait_seconds(file.name))
         await self.wait_for_dismissal()
 
     async def shared_result(self, name, expected_route):
-        # A slow CI simulator can take ~25 s to read the shared photo after a cold start.
-        for _ in range(300):
-            if self.result_name == name:
-                break
+        # The warm-up: the shared photo is the first read after a cold start; a slow CI simulator took ~25 s.
+        deadline = time.monotonic() + 180
+        while self.result_name != name:
+            if time.monotonic() > deadline:
+                raise AssertionError("Shared document did not reach the result")
             await asyncio.sleep(.2)
-        else:
-            raise AssertionError("Shared document did not reach the result")
         assert self.last[0].routes == {expected_route: 1} and "הדקלים" in self.doc.text
 
     async def share_result(self, kind):
@@ -119,6 +165,7 @@ class SmokeApp(HeOCR):
         for name, digest in expected.items():
             await self.import_file(FIXTURES / name)
             assert self.last[0].kind == "ok", name
+            self.check_read(name)
             assert "ocr_photo_pieces" in self.doc.pages[0].flags, name
             assert "photo_detector:ppocrv5_mobile_det" in self.doc.components, name
             assert "orientation:orient-v1.onnx" in self.doc.components, name
@@ -182,6 +229,7 @@ class SmokeApp(HeOCR):
         try:
             # The Swift item-provider checks staged these in the installed App Group.
             await self.shared_result("garden-photo.png", "ocr")
+            first_read = self.last[0].seconds
             inbox = ios_device.share_inbox()
             assert inbox is not None
             assert [path.name for path in inbox.glob("*/*")] == ["garden.pdf"]
@@ -190,6 +238,7 @@ class SmokeApp(HeOCR):
             await self.shared_result("garden.pdf", "text_layer")
             assert not list(inbox.iterdir())
             print("HEOCR_IOS_SHARED_IN_OK", flush=True)
+            self.measure_runner(first_read)
             for kind in (None, "txt", "docx", "json"):
                 await self.share_result(kind)
             print("HEOCR_IOS_SHARE_SHEETS_OK", flush=True)
@@ -203,7 +252,8 @@ class SmokeApp(HeOCR):
                 raise AssertionError("App did not install the offline guard")
 
             await self.webview.evaluate_javascript("document.querySelector('a[href=\"heocr:sample\"]').click()")
-            await self.wait_for_text("הדקלים")
+            await self.wait_for_text("הדקלים", "sample.png")
+            self.check_read("sample.png")
             print("HEOCR_IOS_WEBVIEW_ACTION_OK", flush=True)
 
             await self.import_file(RESOURCES / "sample" / "sample.png")
@@ -211,6 +261,7 @@ class SmokeApp(HeOCR):
             assert self.last[0].routes == {"ocr": 1}
             assert "heocr_modern_measured" in str(self.last[0].used)
             assert "הדקלים" in self.doc.text
+            self.check_read("sample.png")
             await self.wait_for_text("הדקלים")
             print("HEOCR_IOS_IMAGE_OK", flush=True)
             self.copy()
@@ -222,12 +273,14 @@ class SmokeApp(HeOCR):
             pdf = FIXTURES / "garden.pdf"
             await self.import_file(pdf)
             assert self.last[0].routes == {"text_layer": 1}
+            self.check_read("garden.pdf")
             await self.wait_for_text("הדקלים")
             print("HEOCR_IOS_PDF_OK", flush=True)
 
             scan = FIXTURES / "garden-scan.pdf"
             await self.import_file(scan)
             assert self.last[0].routes == {"ocr": 1}
+            self.check_read("garden-scan.pdf")
             await self.wait_for_text("הדקלים")
             print("HEOCR_IOS_SCANNED_PDF_OK", flush=True)
 
