@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Check the pinned handwriting payload and its compressed size in an Android APK."""
+
+import argparse
+import hashlib
+import io
+import json
+import zipfile
+from pathlib import Path
+
+PINS = Path(__file__).resolve().parents[1] / "android/handwriting/pins.json"
+BUDGET = 10_000_000
+RESOURCES = "heocr_mobile/resources/"
+GRAPH = RESOURCES + "models/handwriting/"
+MODELS = "heocr/models_data/heocr_lines_handwriting."
+
+
+def packed_size(archive, name):
+    member = archive.getinfo(name)
+    if member.file_size == 0:
+        raise ValueError(f"Empty handwriting APK entry: {name}")
+    return member.compress_size
+
+
+def check_apk(path):
+    pins = json.loads(PINS.read_bytes())
+    with zipfile.ZipFile(path) as apk:
+        total = sum(packed_size(apk, f"lib/arm64-v8a/{library}")
+                    for library in ("libonnxruntime.so", "libheocr_handwriting.so"))
+        # Chaquopy stores the nested ZIPs uncompressed in the APK. Their entry sizes
+        # therefore measure each file's compressed contribution to the APK.
+        app, requirements = (apk.getinfo(f"assets/chaquopy/{part}.imy")
+                             for part in ("app", "requirements-common"))
+        if any(part.compress_type != zipfile.ZIP_STORED for part in (app, requirements)):
+            raise ValueError("Expected stored Chaquopy archives in the APK")
+        with (zipfile.ZipFile(io.BytesIO(apk.read(app))) as code,
+              zipfile.ZipFile(io.BytesIO(apk.read(requirements))) as wheel):
+            if json.loads(code.read(GRAPH + "pins.json")) != pins:
+                raise ValueError("The APK handwriting pins differ from the shipping pins")
+            for archive, name, pin in (
+                (code, GRAPH + "reader.ort", "model_sha256"),
+                (wheel, MODELS + "alphabet.json", "alphabet_sha256"),
+                (wheel, MODELS + "priors.json.gz", "priors_sha256"),
+            ):
+                if hashlib.sha256(archive.read(name)).hexdigest() != pins[pin]:
+                    raise ValueError(f"Handwriting APK entry differs from its pin: {name}")
+                total += packed_size(archive, name)
+            total += packed_size(code, GRAPH + "pins.json")
+            total += sum(packed_size(code, RESOURCES + "licenses/" + name) for name in (
+                "android-handwriting-LICENSE.txt", "android-handwriting-NOTICE.txt",
+                "onnxruntime-LICENSE.txt", "onnxruntime-ThirdPartyNotices.txt",
+            ))
+            total += sum(packed_size(code, name) for name in code.namelist()
+                         if name in ("heocr_mobile/handwriting.py", "heocr_mobile/handwriting.pyc"))
+            total += sum(packed_size(wheel, "heocr/models_data/" + name) for name in (
+                "LICENSE.heocr_lines_handwriting", "NOTICE.heocr_lines_handwriting",
+            ))
+    if total > BUDGET:
+        raise ValueError(f"Handwriting payload uses {total:,} bytes; maximum is {BUDGET:,}")
+    return total
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk", type=Path)
+    args = parser.parse_args()
+    try:
+        size = check_apk(args.apk)
+    except (KeyError, ValueError, zipfile.BadZipFile) as error:
+        parser.exit(1, f"Handwriting APK check failed: {error}\n")
+    print(f"Handwriting APK payload {size:,} / {BUDGET:,} bytes; full APK {args.apk.stat().st_size:,} bytes")

@@ -250,6 +250,7 @@ jobs:
             exit 1
           fi
           mkdir -p dist && cp "$apk" dist/HeOCR-android-arm64-debug.apk
+          python scripts/check_android_handwriting_apk.py dist/HeOCR-android-arm64-debug.apk
           ls -l dist/HeOCR-android-arm64-debug.apk
           sha256sum dist/HeOCR-android-arm64-debug.apk
           unzip -l dist/HeOCR-android-arm64-debug.apk | tail -1
@@ -289,6 +290,7 @@ jobs:
           cp app/build/outputs/apk/release/*.apk ../../../../dist/release/HeOCR-android-arm64-release-unsigned.apk
           cp app/build/outputs/bundle/release/*.aab ../../../../dist/release/HeOCR-android-release.aab
           cd ../../../../dist/release && ls -l && sha256sum *
+          python ../../scripts/check_android_handwriting_apk.py HeOCR-android-arm64-release-unsigned.apk
       # Play's upload key. Only on main, tags or by hand (never in a PR), and only once the maintainer has
       # set the four repository secrets; until then the AAB stays unsigned. Google re-signs with the app
       # signing key it keeps (Play App Signing).
