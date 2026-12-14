@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.4.15
+
+Built on HeOCR 0.4.15.
+
+- The old-print and literature Tesseract models move to HeOCR 0.4.15's retrained versions, heocr-tess-oldprint v1.2
+  (`a60a51ca…`) and heocr-tess-literature v1.1 (`bd371300…`), under the gate record HeOCR/heocr-restricted-eval#3452.
+  The pointed and modern models are unchanged. Neither new version has a Zenodo DOI yet, so the About screen leaves the
+  DOI out for them.
+- HeOCR 0.4.15's fixes reach the apps: a scanned PDF page under a partial text layer is read in full, a ruled table of
+  one row on a scan is a table, a text layer's misplaced words go to the cell of their print, DOCX keeps explicit page
+  breaks and XLSX timestamps keep their fractional seconds.
+- The pointed-print line reader is still a download in HeOCR and stays out of the apps.
+- The Windows installer version is 0.4.1500 and Android's version code is 41500. See the [release notes](docs/release-notes/0.4.15.md).
+
 ## 0.4.14
 
 Built on HeOCR 0.4.14.

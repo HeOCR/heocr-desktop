@@ -14,8 +14,8 @@ Status: plan for review (the lead), 2026-11-28. Owner decision 2026-11-28: one a
 | Menu label (EN) | Model | Hugging Face repo | File |
 |---|---|---|---|
 | Modern documents | modern-measured v1.0 | HeOCR/heocr-modern-measured | `modern_measured.traineddata` |
-| Literature | literature-measured v1.0 | HeOCR/heocr-literature-measured | `heocr_literature.traineddata` |
-| Old print | p-hist-measured v1.1 | HeOCR/heocr-p-hist-measured | `phist_v2.traineddata` |
+| Literature | heocr-tess-literature v1.1 | HeOCR/heocr-tess-literature | `heocr-tess-literature-v1.1.traineddata` |
+| Old print | heocr-tess-oldprint v1.2 | HeOCR/heocr-tess-oldprint | `heocr-tess-oldprint-v1.2.traineddata` |
 | Pointed | pointed-measured v1.0 | HeOCR/heocr-pointed-measured | `heocr_pointed.traineddata` |
 
 All are Apache-2.0, with cards and DOIs. The app also keeps stock `heb` (heocr's fallback and escape hatch) and `eng` (the second reading of numbers).

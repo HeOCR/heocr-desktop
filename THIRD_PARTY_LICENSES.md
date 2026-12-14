@@ -9,7 +9,7 @@ HeOCR desktop is Apache-2.0. This is every component its macOS app and Windows i
 
 | Component | Version | Licence | Notes |
 |---|---|---|---|
-| heocr | [0.4.14](https://pypi.org/project/heocr/0.4.14/) from PyPI | Apache-2.0 | Its NOTICE ships in its `dist-info`. heocr's own audit of its dependencies: [THIRD_PARTY_LICENSES.md](https://github.com/HeOCR/heocr/blob/main/THIRD_PARTY_LICENSES.md) |
+| heocr | [0.4.15](https://pypi.org/project/heocr/0.4.15/) from PyPI | Apache-2.0 | Its NOTICE ships in its `dist-info`. heocr's own audit of its dependencies: [THIRD_PARTY_LICENSES.md](https://github.com/HeOCR/heocr/blob/main/THIRD_PARTY_LICENSES.md) |
 | pypdfium2 | 5.15.2 | Apache-2.0 or BSD-3-Clause | Bundles PDFium (BSD-3-Clause) with Abseil, Highway, AGG, Dragonbox, fast_float, FreeType (FTL), HarfBuzz (MIT), ICU (Unicode-3.0), Little CMS (MIT), libjpeg-turbo, OpenJPEG, libpng, libtiff, simdutf, zlib, Brotli, libyuv and LLVM libc pieces, all permissive; listed in heocr's audit |
 | Pillow | 13.0.0 | MIT-CMU (HPND) | Bundles libjpeg-turbo, libtiff, libwebp, OpenJPEG, libpng, zlib-ng, FreeType (FTL), HarfBuzz, Little CMS, libavif, Brotli, liblzma (0BSD), libxcb/libXau (MIT); listed in heocr's audit |
 | defusedxml | 0.7.1 | PSF-2.0 | |
@@ -30,8 +30,8 @@ HeOCR desktop is Apache-2.0. This is every component its macOS app and Windows i
 | Tesseract OCR | 5.5.3 | Apache-2.0 | Built from the release tarball by `scripts/build_tesseract.py`: one static executable; no libcurl, no libarchive, no OpenMP, no training tools. Its `configs` folder ships with it |
 | tessdata_best `heb` (`e12c65a`), tessdata_fast `eng` | 4.1.0 | Apache-2.0 | sha256 `dbaa827a…` and `7d4322bd…`, pinned in `tesseract/pins.json`: the files heocr's release gate ran with |
 | HeOCR modern MEASURED (`modern_measured`) | v1.0 | Apache-2.0 | HeOCR/heocr-modern-measured, doi:10.5281/zenodo.24615080. Bundled with the model menu (`assemble_resources.py --models`) |
-| HeOCR Literature MEASURED (`heocr_literature`) | v1.0 | Apache-2.0 | HeOCR/heocr-literature-measured, doi:10.5281/zenodo.24620176. Bundled with the model menu |
-| HeOCR P-hist MEASURED (`phist_v2`) | v1.1 | Apache-2.0 | HeOCR/heocr-p-hist-measured, doi:10.5281/zenodo.24581274. Bundled with the model menu |
+| heocr-tess-literature (`heocr_literature`) | v1.1 | Apache-2.0 | HeOCR/heocr-tess-literature @ccac0784, no DOI yet. Bundled with the model menu |
+| heocr-tess-oldprint (`heocr_phist_measured`) | v1.2 | Apache-2.0 | HeOCR/heocr-tess-oldprint @57d1addb, no DOI yet. Bundled with the model menu |
 | HeOCR Pointed MEASURED (`heocr_pointed`) | v1.0 | Apache-2.0 | HeOCR/heocr-pointed-measured, doi:10.5281/zenodo.24620184. Bundled with the model menu |
 | Leptonica | 1.87.0 | Leptonica licence (BSD-2-Clause style) | Static, via vcpkg 2026.10.16 |
 | libpng | 1.6.59 | PNG Reference Library License v2 | Static, inside Tesseract |
@@ -108,7 +108,7 @@ ship the corresponding SIL Open Font License 1.1 texts in their resources.
 
 ## Android app
 
-The Android beta packages the Python code from the hash-pinned [heocr 0.4.14 wheel](https://pypi.org/project/heocr/0.4.14/). Tesseract reads scans and recognizes the photo text. Android runs the released PP-OCRv5 detector and orientation classifier with ncnn. The build verifies the original ONNX files and converts them at full precision with pinned pnnx. Android can also read weak single-line images with a compact handwriting reader and reduced ONNX Runtime. The modern and older print line readers, order network and UVDoc remain desktop features. It also bundles the pinned stock Hebrew and English and HeOCR old-print, literature and pointed Tesseract models (Apache-2.0 with bundled licence and NOTICE files). It builds Pillow for Android with `scripts/build_pillow_android.py`.
+The Android beta packages the Python code from the hash-pinned [heocr 0.4.15 wheel](https://pypi.org/project/heocr/0.4.15/). Tesseract reads scans and recognizes the photo text. Android runs the released PP-OCRv5 detector and orientation classifier with ncnn. The build verifies the original ONNX files and converts them at full precision with pinned pnnx. Android can also read weak single-line images with a compact handwriting reader and reduced ONNX Runtime. The modern and older print line readers, order network and UVDoc remain desktop features. It also bundles the pinned stock Hebrew and English and HeOCR old-print, literature and pointed Tesseract models (Apache-2.0 with bundled licence and NOTICE files). It builds Pillow for Android with `scripts/build_pillow_android.py`.
 
 The Android build bundles these components:
 
