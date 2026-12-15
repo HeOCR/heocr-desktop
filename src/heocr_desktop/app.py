@@ -136,7 +136,7 @@ class Api:
                     if self.install_models():
                         self._push("heocr.modelsReady", {})
                 else:
-                    self._push("heocr.modelOffer", {"mb": max(1, (size + 999999) // 1000000)})
+                    self._push("heocr.modelOffer", {"mb": (size + 999999) // 1000000})
         except Exception:
             # Offline, malformed or unsupported responses never interrupt a document.
             return
