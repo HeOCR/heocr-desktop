@@ -40,6 +40,11 @@
   }
   function api() { return (window.pywebview && window.pywebview.api) || null; }
 
+  function labelModelOffer() {
+    setText($("model-question"), modelSize ? "model_question" : "model_local", { mb: modelSize });
+    setText($("model-download"), modelSize ? "model_download" : "model_apply");
+  }
+
   function applyLanguage() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "he" ? "rtl" : "ltr";
@@ -51,7 +56,7 @@
     document.querySelectorAll("[data-label]").forEach(function (el) {
       el.setAttribute("aria-label", t(el.dataset.label));
     });
-    if (modelSize !== null) $("model-question").textContent = t("model_question", { mb: modelSize });
+    if (modelSize !== null) labelModelOffer();
     if (working) showProgress(progress);
     if (currentMessage) localizeMessage();
     if (batchResult) localizeBatch();
@@ -429,7 +434,7 @@
     },
     modelOffer: function (info) {
       modelSize = info.mb;
-      $("model-question").textContent = t("model_question", { mb: modelSize });
+      labelModelOffer();
       $("model-offer").hidden = !$("update-check").checked || $("model-policy").value === "off";
     },
     modelsReady: function () {

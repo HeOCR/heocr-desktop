@@ -95,3 +95,17 @@ def test_activate_complete_pack_and_fallback(monkeypatch, deployed):
     assert registry.locate(registry.PRINT_LINE_READER) == path
     assert registry.LINE_READERS["heocr_phist_measured"][0] == registry.PRINT_LINE_READER
     assert registry.locate(registry.MODELS["heocr_pointed"]).parent == path.parent
+
+
+def test_reverting_to_local_file_needs_no_transfer(monkeypatch, deployed):
+    name = "heocr_lines_print.onnx"
+    fetch = Mock(side_effect=lambda v, n, size, path: path.write_bytes(v.encode()))
+    monkeypatch.setattr(packs, "download", fetch)
+    for version in ("0.4.16", "0.4.17"):
+        pack, size = packs.offer(release(version, {name: version.encode()}), "0.4.15")
+        assert size == len(version) and packs.install(pack)
+    restored, size = packs.offer(release("0.4.18", {name: b"0.4.16"}), "0.4.15")
+    assert size == 0 and packs.install(restored)
+    assert (packs.validate(restored) / name).read_bytes() == b"0.4.16"
+    assert fetch.call_count == 2
+    assert packs.offer(release("0.4.19", {name: b"0.4.16"}), "0.4.15") is None
