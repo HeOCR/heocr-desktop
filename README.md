@@ -94,3 +94,7 @@ Windows builds will be signed by SignPath Foundation (free code signing for open
 Apache-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 HeOCR is an open Hebrew OCR project: [github.com/HeOCR](https://github.com/HeOCR), [heocr.github.io](https://heocr.github.io).
+
+### Automatic app updates
+
+Enable automatic installation in About to download a verified installer in the background and apply it when you quit. It is off by default. If permissions or signing prevent the upgrade, use the banner’s installer link. See the [code-signing and upgrade requirements](docs/code-signing-policy.md#optional-automatic-installation). Turning off the daily check suspends automatic installation too.

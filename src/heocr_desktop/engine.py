@@ -75,6 +75,7 @@ def install_offline_guard() -> None:
     tried would fail loudly instead of sending anything. Loopback stays open because some
     event loops build their wake-up pipe from a local socket pair.
     """
+    os.environ["HEOCR_NO_UPDATE_CHECK"] = "1"  # including mobile and headless consumers
     if getattr(socket, "_heocr_offline", False):
         return
     real_connect = socket.socket.connect

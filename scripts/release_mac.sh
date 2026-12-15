@@ -51,6 +51,7 @@ BUILT=$(ls -t dist/*.dmg | grep -v -- '-macos.dmg' | head -1)
 DMG="dist/HeOCR-${VERSION}-macos.dmg"   # the name the download page links to
 WORK="build/notarize"
 rm -rf "$WORK" "$DMG"; mkdir -p "$WORK"
+rm -f dist/appcast.xml  # A previous release’s feed cannot accompany an unstapled build.
 
 if ! xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
   cp "$BUILT" "$DMG"
@@ -90,3 +91,5 @@ xcrun stapler validate "$DMG"
 spctl -a -vv -t exec "$APP"
 spctl -a -vv -t open --context context:primary-signature "$DMG"
 shasum -a 256 "$DMG"
+"$PY" scripts/write_appcast.py "$DMG" "$VERSION"
+echo "Attach dist/appcast.xml alongside $DMG to the same draft release."
