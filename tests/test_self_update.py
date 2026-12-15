@@ -1,6 +1,7 @@
 import hashlib
-import plistlib
 import contextlib
+import plistlib
+import subprocess
 from unittest.mock import Mock
 
 import pytest
@@ -97,19 +98,46 @@ def test_windows_checks_before_and_after_exit(settings, monkeypatch):
     auto.opted_in(True)
     pending = auto.prepare(data, "0.4.15")
     assert pending and not popen.called
-    assert "Get-AuthenticodeSignature" in auto.run.call_args.args[-1]
+    check = auto.run.call_args.args[-1]
+    assert auto.WINDOWS_CHECK in check and "msiexec" not in check
+    assert check.count("Get-AuthenticodeSignature") == 2 and "Thumbprint" in check
+    env = auto.run.call_args.kwargs["env"]
+    assert env["HEOCR_EXE"] == auto.windows_app()
+    assert env["HEOCR_MSI"] == str(pending.path)
+    assert env["HEOCR_SHA"] == pending.sha
     updates.set_enabled(False)
     auto.on_quit(pending)
     assert not popen.called
     updates.set_enabled(True)
     auto.on_quit(pending)
     script = popen.call_args.args[0][-1]
+    assert auto.WINDOWS_CHECK in script
     assert "WaitForExit" in script and "Thumbprint" in script and "Get-FileHash" in script
     assert "'/qn', '/norestart'" in script and "RunAs" not in script
     assert popen.call_args.kwargs["env"]["HEOCR_PRODUCT_VERSION"] == "0.4.1700"
     pending.path.write_bytes(b"changed")
     auto.on_quit(pending)
     popen.assert_called_once()
+
+
+def test_windows_rejects_failed_signature_check_before_ready(settings, monkeypatch):
+    data, _ = release(monkeypatch, "win32")
+    assert not auto.opted_in()
+    assert auto.prepare(data, "0.4.15") is None
+    assert not auto.run.called and not updates.download_asset.called
+    auto.opted_in(True)
+    error = subprocess.CalledProcessError(1, "powershell")
+    auto.run.side_effect = [error]
+    with pytest.raises(subprocess.CalledProcessError):
+        auto.prepare(data, "0.4.15")
+    assert not updates.download_asset.called
+    # A correct release hash alone cannot authorise a new or cached MSI.
+    for _ in range(2):
+        auto.run.side_effect = [b"", error]
+        with pytest.raises(subprocess.CalledProcessError):
+            auto.prepare(data, "0.4.15")
+        assert auto.WINDOWS_CHECK in auto.run.call_args.args[-1]
+    updates.download_asset.assert_called_once()
 
 
 def test_bad_pins_and_changed_download(monkeypatch, settings):

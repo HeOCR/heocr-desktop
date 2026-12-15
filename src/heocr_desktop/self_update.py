@@ -59,8 +59,8 @@ def pin(release, name, limit):
     return asset["size"], asset["digest"][7:]
 
 
-def run(*args):
-    result = subprocess.run(list(map(str, args)), check=True, timeout=120, capture_output=True,
+def run(*args, env=None):
+    result = subprocess.run(list(map(str, args)), check=True, timeout=120, capture_output=True, env=env,
                             stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return result.stdout + result.stderr
 
@@ -122,22 +122,27 @@ def mac_install(update):
 
 # No shell interpolation of release or filesystem data. Hold the MSI open without write/delete
 # sharing from verification through msiexec. Never request elevation or relax execution policy.
-WINDOWS = r"""
-$ErrorActionPreference = 'Stop'
-$owner = Get-Process -Id ([int]$env:HEOCR_PARENT) -ErrorAction SilentlyContinue
-if ($owner -and !$owner.WaitForExit(120000)) { exit 1 }
-$file = [IO.File]::Open($env:HEOCR_MSI, 'Open', 'Read', 'Read')
-try {
+WINDOWS_CHECK = r"""
   if ((Get-FileHash -Algorithm SHA256 -LiteralPath $env:HEOCR_MSI).Hash -ne $env:HEOCR_SHA) { exit 1 }
   $old = Get-AuthenticodeSignature -LiteralPath $env:HEOCR_EXE
   $new = Get-AuthenticodeSignature -LiteralPath $env:HEOCR_MSI
   if ($old.Status -ne 'Valid' -or $new.Status -ne 'Valid' -or
+      !$old.SignerCertificate.Thumbprint -or !$new.SignerCertificate.Thumbprint -or
       $old.SignerCertificate.Thumbprint -ne $new.SignerCertificate.Thumbprint) { exit 1 }
   $installer = New-Object -ComObject WindowsInstaller.Installer
   $db = $installer.OpenDatabase($env:HEOCR_MSI, 0)
   $query = $db.OpenView("SELECT ``Value`` FROM ``Property`` WHERE ``Property``='ProductVersion'")
   $query.Execute()
   if ($query.Fetch().StringData(1) -ne $env:HEOCR_PRODUCT_VERSION) { exit 1 }
+"""
+
+WINDOWS = r"""
+$ErrorActionPreference = 'Stop'
+$owner = Get-Process -Id ([int]$env:HEOCR_PARENT) -ErrorAction SilentlyContinue
+if ($owner -and !$owner.WaitForExit(120000)) { exit 1 }
+$file = [IO.File]::Open($env:HEOCR_MSI, 'Open', 'Read', 'Read')
+try {
+""" + WINDOWS_CHECK + r"""
   $process = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -Wait -PassThru -ArgumentList @(
     '/i', ('"' + $env:HEOCR_MSI + '"'), '/qn', '/norestart')
 } finally { $file.Dispose() }
@@ -158,11 +163,14 @@ def windows_app():
     return buffer.value
 
 
-def windows_install(update):
+def windows_env(update):
     x, y, z, w = updates.version(update.number)
-    env = dict(os.environ, HEOCR_PARENT=str(os.getpid()), HEOCR_SHA=update.sha,
-               HEOCR_MSI=str(update.path), HEOCR_EXE=windows_app(), HEOCR_PRODUCT_VERSION=f"{x}.{y}.{z * 100 + w}")
-    subprocess.Popen([*powershell(), WINDOWS], env=env, stdin=subprocess.DEVNULL,
+    return dict(os.environ, HEOCR_PARENT=str(os.getpid()), HEOCR_SHA=update.sha,
+                HEOCR_MSI=str(update.path), HEOCR_EXE=windows_app(), HEOCR_PRODUCT_VERSION=f"{x}.{y}.{z * 100 + w}")
+
+
+def windows_install(update):
+    subprocess.Popen([*powershell(), WINDOWS], env=windows_env(update), stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
@@ -208,7 +216,12 @@ def prepare(release, current):
             if digest(source) != sha:
                 return
             os.replace(source, target)
-        return Pending(current, number, target, sha)
+        pending = Pending(current, number, target, sha)
+        if sys.platform == "win32":
+            # Check cached installers too. Never signal installerReady on a failed check.
+            run(*powershell(), "$ErrorActionPreference = 'Stop'\n" + WINDOWS_CHECK, env=windows_env(pending))
+        if opted_in() and updates.enabled():
+            return pending
 
 
 def on_quit(update):
