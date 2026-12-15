@@ -3,9 +3,12 @@
     python scripts/bump_heocr.py 0.4.10 [--wheel heocr-0.4.10-py3-none-any.whl]
 
 It reads the release from PyPI (wheel URL and SHA-256) and GitHub (the tag's commit), checks the wheel against PyPI's
-digest, and takes the line readers' pins from the wheel's own model table. It stops without changing anything when a
+digest, and takes the line readers' pins from the wheel's own model table. When heocr requires companion packages
+(``heocr-models-*``) at exact versions, the script records their wheel URLs and SHA-256 hashes from PyPI in
+pins.json under ``heocr_companions`` for assemble_resources.with_companions. A line reader the wheel newly bundles,
+with its licence and notice in the wheel, is pinned like the others. It stops without changing anything when a
 step needs a person: heocr's Tesseract transport changed (the iOS review), a Tesseract model changed (a new gate
-record), or the wheel lists a line reader the app does not pin yet. The CHANGELOG entry and the release notes are left
+record), or the wheel lists a line reader the app does not pin yet and does not bundle. The CHANGELOG entry and the release notes are left
 to write by hand; the script prints what is left.
 """
 from __future__ import annotations
@@ -61,6 +64,63 @@ def published_wheel(version: str, local: Path | None) -> tuple[str, str, bytes]:
     if sha256(data) != digest:
         sys.exit(f"The heocr {version} wheel does not match PyPI's SHA-256 {digest}")
     return url, digest, data
+
+
+def companion_pins(wheel: bytes) -> dict:
+    """The companions heocr requires (its METADATA), each with its wheel's URL and SHA-256 on PyPI."""
+    import io
+
+    from assemble_resources import COMPANION_REQUIREMENT
+
+    with zipfile.ZipFile(io.BytesIO(wheel)) as archive:
+        metadata = next(n for n in archive.namelist() if n.endswith(".dist-info/METADATA"))
+        lines = archive.read(metadata).splitlines(keepends=True)
+    out = {}
+    for line in lines:
+        if match := COMPANION_REQUIREMENT.match(line):
+            name, version = match.group(1).decode(), match.group(2).decode()
+            try:
+                release = json.loads(fetch(f"https://pypi.org/pypi/{name}/{version}/json"))
+            except urllib.error.HTTPError as error:
+                if error.code == 404:
+                    sys.exit(f"{name} {version}, which heocr requires, is not on PyPI")
+                raise
+            wheels = [f for f in release["urls"] if f["packagetype"] == "bdist_wheel"]
+            if len(wheels) != 1:
+                sys.exit(f"Expected one {name} {version} wheel on PyPI, found {len(wheels)}")
+            out[name] = {"version": version, "url": wheels[0]["url"], "sha256": wheels[0]["digests"]["sha256"]}
+    return out
+
+
+def new_reader_pin(name: str, released, files: set[str]) -> dict:
+    """A pin for a line reader the new wheel bundles with its licence and notice; its hashes are filled in below."""
+    pin = {"revision": released.hf_revision, "url": released.url, "sha256": released.sha256, "size": released.size,
+           "bundled": released.bundled, "licence": released.licence,
+           "license": {"file": f"LICENSE.{name}"}, "notice": {"file": f"NOTICE.{name}"}}
+    if f"heocr/models_data/CREDITS.{name}.txt" in files:
+        pin["credits"] = {"file": f"CREDITS.{name}.txt"}
+    return pin
+
+
+def pin_new_readers(pins: dict, table: dict, files: set[str], new: str) -> list[str]:
+    """Keep explicit exclusions subject to review before pinning any new bundled readers."""
+    # A reader heocr lists but keeps out of its wheel may stay out of the apps too, by name and with a reason.
+    left_out = pins.get("heocr_line_readers_not_shipped", {})
+    for name in left_out:
+        if name not in table:
+            sys.exit(f"pins.json heocr_line_readers_not_shipped names {name}, which heocr {new} no longer lists")
+        if table[name].bundled:
+            sys.exit(f"heocr {new} bundles {name}, which the apps leave out: pin it in heocr_line_readers")
+    unpinned = sorted(name for name in table if name.startswith("heocr_lines_")
+                      and name not in pins["heocr_line_readers"] and name not in left_out)
+    added = []
+    for name in unpinned:
+        released = table[name]
+        if not (released.bundled and {f"heocr/models_data/LICENSE.{name}", f"heocr/models_data/NOTICE.{name}"} <= files):
+            sys.exit(f"heocr {new} has a line reader the app does not pin yet and heocr does not bundle: {name}")
+        pins["heocr_line_readers"][name] = new_reader_pin(name, released, files)
+        added.append(name)
+    return added
 
 
 def tag_commit(version: str) -> str:
@@ -126,17 +186,8 @@ def main() -> None:
         released = table.get(pin["heocr_name"])
         if released is None or released.sha256 != pin["sha256"] or released.hf_revision != pin["revision"]:
             sys.exit(f"heocr {new} changes the Tesseract model {pin['heocr_name']} ({key}): that needs a new gate record")
-    # A reader heocr lists but keeps out of its wheel may stay out of the apps too, by name and with a reason.
-    left_out = pins.get("heocr_line_readers_not_shipped", {})
-    for name in left_out:
-        if name not in table:
-            sys.exit(f"pins.json heocr_line_readers_not_shipped names {name}, which heocr {new} no longer lists")
-        if table[name].bundled:
-            sys.exit(f"heocr {new} bundles {name}, which the apps leave out: pin it in heocr_line_readers")
-    unpinned = sorted(name for name in table if name.startswith("heocr_lines_")
-                      and name not in pins["heocr_line_readers"] and name not in left_out)
-    if unpinned:
-        sys.exit(f"heocr {new} has line readers the app does not pin yet: {', '.join(unpinned)}")
+    added = pin_new_readers(pins, table, set(archive.namelist()), new)
+    companions = companion_pins(wheel)
 
     licences = (ROOT / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8")
     android_wheel = f"heocr {old} wheel](https://pypi.org/project/heocr/{old}/)"
@@ -162,6 +213,8 @@ def main() -> None:
             else:
                 attribution["url"] = re.sub(r"/resolve/[0-9a-f]{40}/", f"/resolve/{released.hf_revision}/", attribution["url"])
                 attribution["sha256"] = sha256(fetch(attribution["url"]))
+    if companions or "heocr_companions" in pins:
+        pins["heocr_companions"] = companions
     pins["heocr_wheel"].update(version=new, url=url, sha256=digest)
     pins["heocr_mobile_wheel"].update(version=new, commit=commit, sha256=digest)
 
@@ -203,6 +256,10 @@ def main() -> None:
     print(f"heocr {old} -> {new}: wheel {digest}, tag commit {commit}")
     print(f"Windows {version_triple(new)}, Android version code {version_code(new)}, iOS {ios_version}")
     print("Changed: " + ", ".join(sorted(set(changed))))
+    if companions:
+        print("Companions: " + ", ".join(f"{name} {pin['version']}" for name, pin in sorted(companions.items())))
+    if added:
+        print(f"Newly pinned line readers: {', '.join(added)}; add each to THIRD_PARTY_LICENSES.md by hand.")
     print(f"Left to write: the CHANGELOG entry and docs/release-notes/{new}.md (from heocr's release notes).")
 
 

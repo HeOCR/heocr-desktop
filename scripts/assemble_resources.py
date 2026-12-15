@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -96,15 +97,74 @@ def published_heocr_wheel(pin):
     sys.exit(f"The published {name} does not match the staged candidate")
 
 
+COMPANION_REQUIREMENT = re.compile(rb"^Requires-Dist: (heocr-models-[a-z]+)==([0-9][0-9a-z.]*)\s*$")
+
+
+def with_companions(wheel: Path) -> Path:
+    """Read the app wheel when heocr requires companion packages at exact versions (``heocr-models-*``, pinned here in pins.json ``heocr_companions``). This puts each
+    companion's files back into ``heocr/models_data/`` and drops those requirements, so the recipes below read every
+    file from one wheel, as before, and a mobile build installs no companion (the desktop app installs heocr from PyPI,
+    which brings them). heocr finds a file there too: it looks in its own package after the companion's. The original
+    wheel is returned when it requires no companion (including heocr 0.4.15)."""
+    import base64
+    import csv
+    import io
+
+    with zipfile.ZipFile(wheel) as source:
+        dist_info = wheel.name.removesuffix("-py3-none-any.whl") + ".dist-info"
+        metadata = source.read(f"{dist_info}/METADATA").splitlines(keepends=True)
+        required = {m.group(1).decode(): m.group(2).decode() for line in metadata if (m := COMPANION_REQUIREMENT.match(line))}
+        if not required:
+            return wheel
+        pins = PINS.get("heocr_companions", {})
+        for name, version in sorted(required.items()):
+            if pins.get(name, {}).get("version") != version:
+                sys.exit(f"heocr requires {name}=={version}; pins.json heocr_companions has {pins.get(name, {}).get('version')}")
+        out = CACHE / "with-companions" / sha256(wheel)[:16] / wheel.name
+        if out.is_file():
+            return out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        members = {}
+        for info in source.infolist():
+            if info.filename != f"{dist_info}/RECORD":
+                members[info.filename] = source.read(info)
+        members[f"{dist_info}/METADATA"] = b"".join(line for line in metadata if not COMPANION_REQUIREMENT.match(line))
+        for name in sorted(required):
+            package = name.replace("-", "_")
+            companion = model(f"{package}-{required[name]}-py3-none-any.whl", pins[name])
+            with zipfile.ZipFile(companion) as archive:
+                for member in archive.namelist():
+                    folder, _, filename = member.partition("/")
+                    if folder != package or "/" in filename or filename in ("", "__init__.py"):
+                        continue
+                    target = "heocr/models_data/" + ("manifest." + package + ".json" if filename == "manifest.json" else filename)
+                    body = archive.read(member)
+                    if target in members and members[target] != body:
+                        sys.exit(f"{name}'s {filename} differs from heocr's own copy")
+                    members[target] = body
+    records = io.StringIO(newline="")
+    writer = csv.writer(records, lineterminator="\n")
+    part = out.with_suffix(".part")
+    with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as merged:
+        for name, body in members.items():
+            merged.writestr(name, body)
+            digest = base64.urlsafe_b64encode(hashlib.sha256(body).digest()).rstrip(b"=").decode("ascii")
+            writer.writerow((name, f"sha256={digest}", len(body)))
+        writer.writerow((f"{dist_info}/RECORD", "", ""))
+        merged.writestr(f"{dist_info}/RECORD", records.getvalue())
+    part.replace(out)
+    return out
+
+
 def heocr_wheel(*, mobile: bool = False) -> Path:
-    """Resolve the hash-pinned HeOCR release wheel."""
+    """Resolve the hash-pinned HeOCR release wheel, with its companions' model files in it (``with_companions``)."""
     import re
 
     key = "heocr_mobile_wheel" if mobile else "heocr_wheel"
     pin = PINS[key]
     name = f"heocr-{pin['version']}-py3-none-any.whl"
     if mobile:
-        return model(name, published_heocr_wheel(pin))
+        return with_companions(model(name, published_heocr_wheel(pin)))
     project = (ROOT / "pyproject.toml").read_text("utf-8").split("[tool.briefcase.app.heocr_mobile]")[0]
     required = set(re.findall(r'"heocr==([^"]+)"', project))
     if required != {pin["version"]}:
@@ -114,7 +174,7 @@ def heocr_wheel(*, mobile: bool = False) -> Path:
         sys.exit(f"{wheel} is missing: run scripts/prebuild_wheels.py first")
     if "sha256" in pin and sha256(wheel) != pin["sha256"]:
         sys.exit(f"{wheel.name} differs from the {key} hash")
-    return wheel
+    return with_companions(wheel)
 
 
 def heocr_model_table(wheel: Path) -> dict:
