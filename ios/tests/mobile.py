@@ -222,8 +222,11 @@ class SmokeApp(HeOCR):
             assert scores.shape == (width // 4, 55)
             assert np.isfinite(scores).all()
 
+        if self.choices.can_try_handwriting_first():
+            self.set_handwriting("auto")
+            assert self.choices.handwriting and self.choices.handwriting_auto_line
         self.set_handwriting("off")
-        assert not self.choices.handwriting
+        assert not self.choices.handwriting and not self.choices.handwriting_auto_line
 
     async def exercise(self):
         try:

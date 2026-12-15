@@ -497,10 +497,16 @@ def settings(t, lang, choices, model_files, free, saved_size, can_set_locale):
     handwriting = ""
     if "handwriting" in available:
         off = radio("set-handwriting", "off", t["handwriting_off"], t["handwriting_off_hint"], not choices.handwriting)
-        on = radio("set-handwriting", "on", t["handwriting_on"], t["handwriting_on_hint"], choices.handwriting)
+        can_try_first = choices.can_try_handwriting_first()
+        first = can_try_first and choices.handwriting and choices.handwriting_auto_line
+        on = radio("set-handwriting", "on", t["handwriting_on"], t["handwriting_on_hint"],
+                   choices.handwriting and not first)
+        auto = ""
+        if can_try_first:
+            auto = radio("set-handwriting", "auto", t["handwriting_auto"], t["handwriting_auto_hint"], first)
         handwriting = (f'<section role="radiogroup" aria-labelledby="handwriting-label">'
                        f'<h2 class="sectionhead" id="handwriting-label">{t["model_handwriting"]}</h2>'
-                       f'{off}{on}</section>')
+                       f'{off}{on}{auto}</section>')
     models = "".join(
         f'<div class="model"><div><strong>{names[key]}</strong><span>Apache-2.0 · {t["model_bundled"]}</span>'
         f'</div><bdi dir="ltr">{size_text(size)}</bdi></div>' for key, size in model_files

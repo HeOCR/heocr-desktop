@@ -11,7 +11,7 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 from time import time_ns
 from uuid import uuid4
 
-from heocr_desktop import models
+from heocr_desktop import engine, models
 
 KINDS = ("modern", "auto", "oldprint", "literature", "pointed")
 LANGS = ("heb", "heb+eng")
@@ -23,6 +23,10 @@ class Choices:
     kind: str = models.DEFAULT
     language: str = "heb"
     handwriting: bool = False
+    handwriting_auto_line: bool = False
+
+    def can_try_handwriting_first(self):
+        return self.kind == models.DEFAULT and self.language == "heb" and engine.supports_auto_line()
 
     def engine_options(self):
         return {"model": self.kind if self.language == "heb" else None, "ocr_lang": self.language}
@@ -56,13 +60,15 @@ def read_choices(root):
     except (OSError, ValueError, AttributeError):
         return Choices()
     return Choices(kind if kind in KINDS else models.DEFAULT, language if language in LANGS else "heb",
-                   state.get("handwriting") is True)
+                   state.get("handwriting") is True,
+                   state.get("handwriting") is True and state.get("handwriting_auto_line") is True)
 
 
 def save_choices(root, choices):
     root.mkdir(parents=True, exist_ok=True)
     write_json(root / "reading.json",
-               {"kind": choices.kind, "language": choices.language, "handwriting": choices.handwriting})
+               {"kind": choices.kind, "language": choices.language, "handwriting": choices.handwriting,
+                "handwriting_auto_line": choices.handwriting_auto_line})
 
 
 class SavedReadings:

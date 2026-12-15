@@ -289,8 +289,10 @@ class HeOCR(toga.App):
             self.show_settings()
 
     def set_handwriting(self, value=""):
-        if self.screen == "settings" and engine.mobile_handwriting_available() and value in ("on", "off"):
-            self.choices = replace(self.choices, handwriting=value == "on")
+        if self.screen != "settings" or not engine.mobile_handwriting_available():
+            return
+        if value in ("on", "off") or (value == "auto" and self.choices.can_try_handwriting_first()):
+            self.choices = replace(self.choices, handwriting=value != "off", handwriting_auto_line=value == "auto")
             preferences.save_choices(self.private_storage, self.choices)
             self.show_settings()
 
@@ -759,6 +761,7 @@ class HeOCR(toga.App):
                 if self.reading is not token:
                     return
                 read = partial(engine.convert, path, report, stop, handwriting_lines=self.choices.handwriting,
+                               handwriting_auto_line=self.choices.handwriting_auto_line,
                                **self.choices.engine_options())
                 result = await loop.run_in_executor(None, read)
         except engine.Cancelled:

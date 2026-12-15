@@ -4,10 +4,11 @@ import ctypes as c
 import os
 import time
 from pathlib import Path
-from types import SimpleNamespace
+from subprocess import CompletedProcess
 
 from PIL import Image
 
+PINNED_VERSION = "0.4.15"
 TSV_HEADER = b"level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
 
 
@@ -51,7 +52,7 @@ class NativeTesseract:
     def run(self, command, timeout):
         """Keep heocr's model verification, TSV/hOCR parsing and record provenance intact."""
         def completed(status=0, stdout=b""):
-            return SimpleNamespace(returncode=status, stdout=stdout, stderr=b"")
+            return CompletedProcess(command, status, stdout, b"")
 
         if command[0] != self.executable:
             return completed(1)
@@ -117,7 +118,11 @@ def install(executable):
     from heocr import __version__
     from heocr.ocr import tesseract
 
-    # heocr/ocr/tesseract.py is unchanged from 0.4.7 to 0.4.15, so the transport review still holds.
-    if __version__ != "0.4.15":
+    # 0.4.16 keeps the same command, TSV and hOCR contracts and adds a public runner hook.
+    if __version__ not in (PINNED_VERSION, "0.4.16"):
         raise RuntimeError("Review the iOS Tesseract transport against the updated reader")
-    tesseract._run = NativeTesseract(executable).run
+    run = NativeTesseract(executable).run
+    if __version__ == "0.4.15":
+        tesseract._run = run
+    else:
+        tesseract.set_runner(run)
