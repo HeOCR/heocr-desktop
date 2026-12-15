@@ -26,3 +26,5 @@ All members use multi-factor authentication on GitHub and SignPath.
 ## Privacy policy
 
 Documents stay on the computer. There is no analytics, crash reporting or telemetry. By default, at launch, the desktop app checks the official GitHub release at most once in 24 hours. GitHub receives a normal HTTPS request and can see the network address. The check sends no user or device identifier, document data, file names or installed version. Turn off checks in About. Installer downloads and release notes open in the browser only on request.
+
+Model downloads use the same official release and its SHA-256 digests. The app asks before downloading changed files unless you choose Always download. Turn them off in About.

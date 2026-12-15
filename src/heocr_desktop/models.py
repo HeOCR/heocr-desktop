@@ -13,7 +13,7 @@ here:
 
 The app ships the four files under those names, in ``resources/models``
 (``scripts/assemble_resources.py --models``) or in heocr's own package, and points heocr's model cache, ``HEOCR_MODELS``, at that
-folder; heocr checks each file's pinned sha256 when it loads it. Nothing is downloaded.
+folder or an active verified model snapshot. heocr checks each pin when loading a model.
 
 The menu is shown only when ``enabled()``: when the build bundled the four models, or with the developer
 switch ``HEOCR_DESKTOP_MODELS=1`` (then heocr's own cache is used). Otherwise the app reads with stock
@@ -79,7 +79,11 @@ def enabled() -> bool:
 
 def use_bundled() -> None:
     """Point heocr's model cache at the app's bundled models, when the build has them."""
-    if len(bundled()) == len(HEOCR_NAME):
+    from heocr_desktop.model_updates import active_path
+
+    if active_path() is not None:
+        os.environ["HEOCR_MODELS"] = str(active_path())
+    elif len(bundled()) == len(HEOCR_NAME):
         os.environ["HEOCR_MODELS"] = str(MODELS_DIR)
 
 

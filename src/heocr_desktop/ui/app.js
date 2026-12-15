@@ -2,6 +2,7 @@
   "use strict";
   var BOOT = window.HEOCR_BOOT || { language: "he", strings: { he: {} } };
   var lang = BOOT.language in BOOT.strings ? BOOT.language : "he";
+  var modelSize = null;
   var current = null; // the last result
   var view = "formatted";
   var zoom = 10;
@@ -50,6 +51,7 @@
     document.querySelectorAll("[data-label]").forEach(function (el) {
       el.setAttribute("aria-label", t(el.dataset.label));
     });
+    if (modelSize !== null) $("model-question").textContent = t("model_question", { mb: modelSize });
     if (working) showProgress(progress);
     if (currentMessage) localizeMessage();
     if (batchResult) localizeBatch();
@@ -422,6 +424,17 @@
 
   // -- called by Python ------------------------------------------------------------------
   window.heocr = {
+    modelOffer: function (info) {
+      modelSize = info.mb;
+      $("model-question").textContent = t("model_question", { mb: modelSize });
+      $("model-offer").hidden = !$("update-check").checked || $("model-policy").value === "off";
+    },
+    modelsReady: function () {
+      $("model-offer").hidden = true;
+      $("model-rollback").hidden = false;
+      $("model-restart").hidden = false;
+      toast(t("model_restart"));
+    },
     updateAvailable: function (info) {
       $("update-version").textContent = info.version;
       $("update").hidden = !$("update-check").checked;
@@ -732,9 +745,35 @@
       applyLanguage();
       if (api()) api().set_language(lang);
     });
+    $("model-policy").value = BOOT.model_policy || "ask";
+    $("model-rollback").hidden = !BOOT.can_rollback;
+    $("model-policy").disabled = !BOOT.updates;
+    $("model-policy").addEventListener("change", async function () {
+      if (api()) this.value = await api().model_policy(this.value);
+      if (this.value === "off") $("model-offer").hidden = true;
+    });
+    $("model-rollback").addEventListener("click", async function () {
+      if (api() && await api().rollback_models()) {
+        this.hidden = true;
+        $("model-restart").hidden = false;
+      }
+    });
+    $("model-dismiss").addEventListener("click", function () { $("model-offer").hidden = true; });
+    ["download", "always"].forEach(function (kind) {
+      $("model-" + kind).addEventListener("click", async function () {
+        if (!api()) return;
+        $("model-offer").hidden = true;
+        if (kind === "always") $("model-policy").value = await api().model_policy("always");
+        if (await api().install_models()) window.heocr.modelsReady();
+      });
+    });
     $("update-check").checked = BOOT.updates === true;
     $("update-check").addEventListener("change", async function () {
-      if (!this.checked) $("update").hidden = true;
+      if (!this.checked) {
+        $("update").hidden = true;
+        $("model-offer").hidden = true;
+      }
+      $("model-policy").disabled = !this.checked;
       if (api()) this.checked = await api().set_updates(this.checked);
     });
     ["download", "notes"].forEach(function (action) {
