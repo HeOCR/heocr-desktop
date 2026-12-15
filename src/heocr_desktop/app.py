@@ -18,7 +18,7 @@ from importlib import metadata
 from pathlib import Path
 from uuid import uuid4
 
-from heocr_desktop import batch, engine, exports, i18n, licences, menus, model_updates, models, render, reveal, updates
+from heocr_desktop import batch, engine, exports, i18n, licences, menus, model_updates, models, render, reveal, self_update, updates
 
 UI = Path(__file__).resolve().parent / "ui"
 APP_NAME = "HeOCR"
@@ -80,6 +80,7 @@ def page_html(language: str) -> str:
         "strings": i18n.STRINGS,
         "version": app_version(),
         "updates": updates.enabled(),
+        "automatic_install": self_update.opted_in(),
         "model_policy": model_updates.preference(),
         "can_rollback": model_updates.can_rollback(),
         "heocr": heocr.__version__,
@@ -106,6 +107,7 @@ class Api:
         self._window = None
         self._update = None
         self._model_pack = None
+        self._installer = None
         self._result: engine.Result | None = None
         self._source: Path | None = None
         self._saved: tuple[str, Path] | None = None
@@ -129,6 +131,13 @@ class Api:
             if number and updates.enabled():
                 self._update = number
                 self._push("heocr.updateAvailable", {"version": number})
+                try:
+                    self._installer = self_update.prepare(release, app_version())
+                except Exception:
+                    pass  # Unsigned or unavailable installers leave manual updates enabled.
+                if self._installer:
+                    self._push("heocr.installerReady", {})
+                    return  # The matching installer already contains these models.
             offer = model_updates.offer(release, app_version())
             if offer and updates.enabled():
                 self._model_pack, size = offer
@@ -161,6 +170,9 @@ class Api:
             return model_updates.rollback()
         except Exception:
             return False
+
+    def set_automatic_install(self, value: bool) -> bool:
+        return self_update.opted_in(value)
 
     def set_updates(self, value: bool) -> bool:
         return updates.set_enabled(value)
@@ -466,6 +478,8 @@ def main() -> None:
     webview.settings["SHOW_DEFAULT_MENUS"] = False
     menu = menus.build(language, menu_action, window.destroy, sys.platform)
     webview.start(_bind_drop, (window, api), private_mode=True, http_server=False, menu=menu)
+    if not check:
+        self_update.on_quit(api._installer)
 
 
 if __name__ == "__main__":

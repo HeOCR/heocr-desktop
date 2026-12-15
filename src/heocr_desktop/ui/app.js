@@ -424,6 +424,9 @@
 
   // -- called by Python ------------------------------------------------------------------
   window.heocr = {
+    installerReady: function () {
+      if ($("automatic-install").checked && $("update-check").checked) toast(t("installer_ready"));
+    },
     modelOffer: function (info) {
       modelSize = info.mb;
       $("model-question").textContent = t("model_question", { mb: modelSize });
@@ -767,12 +770,18 @@
         if (await api().install_models()) window.heocr.modelsReady();
       });
     });
+    $("automatic-install").checked = BOOT.automatic_install === true;
+    $("automatic-install").disabled = !BOOT.updates;
+    $("automatic-install").addEventListener("change", async function () {
+      if (api()) this.checked = await api().set_automatic_install(this.checked);
+    });
     $("update-check").checked = BOOT.updates === true;
     $("update-check").addEventListener("change", async function () {
       if (!this.checked) {
         $("update").hidden = true;
         $("model-offer").hidden = true;
       }
+      $("automatic-install").disabled = !this.checked;
       $("model-policy").disabled = !this.checked;
       if (api()) this.checked = await api().set_updates(this.checked);
     });
