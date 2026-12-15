@@ -14,6 +14,8 @@ from pathlib import Path
 STRINGS: dict[str, dict[str, str]] = {
     "en": {
         "model_question": "Download improved models ({mb} MB)?",
+        "model_local": "Apply the improved models already on this computer?",
+        "model_apply": "Apply",
         "model_download": "Download",
         "model_always": "Always download",
         "model_later": "Later",
@@ -145,7 +147,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "licence": "Licence",
     },
     "he": {
-        "model_question": "להוריד מודלים משופרים ({mb} MB)?",
+        "model_question": "להוריד מודלים משופרים (\u2066{mb} MB\u2069)?",
+        "model_local": "להשתמש במודלים המשופרים שכבר במחשב?",
+        "model_apply": "אישור",
         "model_download": "הורדה",
         "model_always": "תמיד להוריד",
         "model_later": "אחר כך",

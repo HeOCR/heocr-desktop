@@ -135,14 +135,19 @@ def validate(pack):
 
 
 def plan(pack):
-    installed = installed_sources().copy()
-    active = state().get("active")
-    if active:
-        folder = snapshot(active)
-        for name in FILES:
-            if matches(folder / name, pack["files"][name]):
-                installed[name] = folder / name
-    return {n: p if matches(p, pack["files"][n]) else None for n, p in installed.items()}
+    saved = state()
+    folders = []
+    for key in ("active", "previous"):
+        candidate = saved.get(key)
+        if candidate:
+            path = snapshot(candidate)
+            if not path.is_symlink():
+                folders.append(path)
+    sources = {}
+    for name, bundled in installed_sources().items():
+        options = [folder / name for folder in folders] + [bundled]
+        sources[name] = next((path for path in options if matches(path, pack["files"][name])), None)
+    return sources
 
 
 def offer(release, current):
@@ -155,7 +160,11 @@ def offer(release, current):
         return None
     sources = plan(pack)
     size = sum(pack["files"][n]["size"] for n, p in sources.items() if p is None)
-    return (pack, size) if size else None
+    # A newer pack can revert a file to a locally available version with no transfer.
+    active = state().get("active")
+    changed = (active and updates.version(active.get("version")) > updates.version(current)
+               and active.get("files") != pack["files"])
+    return (pack, size) if size or changed else None
 
 
 def download(number, name, size, target):
