@@ -8,14 +8,15 @@ heocr itself is built from pinned upstream source. The bridge uses its document 
   copyleft tool and starts no program it did not bring. Those files get a clear message.
 - **Models** are the pinned stock Tesseract files: Hebrew ``heb`` and English ``eng`` for the numbers check.
   Passing ``ocr_model=None`` explicitly selects the stock language and never looks for a HeOCR model.
-- **Android handwriting** supplies a bundled line reader when the user opts in. HeOCR still decides when
-  the print reading is weak and whether to keep the handwriting result.
+- **Mobile handwriting** supplies a bundled line reader when the user opts in. HeOCR decides which
+  crops to try first and when to reconsider a weak print reading.
 - **Progress** comes from wrapping heocr's per-page step. The wrapper calls the original with
   the same arguments, so the reading is byte for byte what ``heocr.extract`` gives.
 """
 
 from __future__ import annotations
 
+import inspect
 import os
 import socket
 import subprocess
@@ -158,6 +159,11 @@ def mobile_handwriting_available() -> bool:
     return _mobile_handwriting is not None
 
 
+def supports_auto_line() -> bool:
+    """The released engine added the handwriting-first route in 0.4.16."""
+    return "handwriting_auto_line" in inspect.signature(heocr.extract).parameters
+
+
 def _attach_mobile_handwriting(doc, config) -> None:
     key = "_handwriting_lines_reader"
     if key in doc.__dict__:
@@ -172,6 +178,8 @@ def _attach_mobile_handwriting(doc, config) -> None:
         return result
 
     doc.__dict__[key] = SimpleNamespace(read=read)
+    # 0.4.16 uses this for block provenance. The phone runs the distilled student.
+    doc.__dict__["_handwriting_lines_tool"] = "heocr-reader-handwriting-mobile v1.0 INT8"
 
 
 def quiet_onnxruntime() -> None:
@@ -318,6 +326,7 @@ def convert(
     *,
     ocr_lang: str = "heb",
     handwriting_lines: bool | None = None,
+    handwriting_auto_line: bool = False,
 ) -> Result:
     """Read one file with heocr, as the app does: bundled OCR, no conversion, no downloads.
 
@@ -345,6 +354,10 @@ def convert(
             handwriting_lines=(handwriting_reader_available() if handwriting_lines is None
                                else handwriting_lines and mobile_handwriting_available()),
         )
+        # The upstream first pass requires the implicit default Hebrew print preset.
+        if (handwriting_auto_line and _hook_state.mobile_handwriting and tess is not None
+                and model == models.DEFAULT and ocr_lang == "heb" and supports_auto_line()):
+            options["handwriting_auto_line"] = True
         notes: list[str] = []
         doc = heocr.extract(str(path), **options)
     finally:

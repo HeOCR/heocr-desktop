@@ -1,4 +1,10 @@
-The Android app can try a compact CPU reader when the print engine returns a weak result for a single line. Enable Handwriting in Reading settings. The option starts off and is available only in builds that package the reader.
+## Android and iPhone routing
+
+Handwriting starts off. **Print first** keeps the existing opt-in fallback for weak readings (`handwriting_lines=True`). Previously saved choices keep their meaning. With HeOCR 0.4.16, **Handwriting first** additionally enables `--hw-auto-line` in Hebrew with the default Modern documents preset. HeOCR checks for a wide single-frame image with one text band and tries the mobile reader before print. An empty read or a failed attempt returns to ordinary OCR. Other presets and Hebrew + English keep the print-first fallback. Switching back restores the saved preference.
+
+Both phones use the same offline line graph. They do not ship a page segmenter, Kraken, custom model loaders or the non-commercial bundle. The page path, mode and external model flags (`--hw-page-*`) and the NC flags (`--hw-nc`, `--hw-nc-bundle`, `--hw-nc-line`, `--hw-nc-half-char-lm`) are unavailable.
+
+## Model
 
 The Android ORT graph uses the same INT8 CTC student as [HeOCR handwriting mobile v1.0](https://huggingface.co/HeOCR/heocr-reader-handwriting-mobile/tree/34df66cec5b8680cd4007e9de18044e84a60ab99), distilled from the HeOCR v1.2 handwriting reader and adapted with screened Pinkas training lines. `pins.json` records the graph, its ONNX source and the decoder assets from the released HeOCR wheel. The INT8 ONNX weighs 7,933,178 bytes. The Android ORT export weighs 8,054,968 bytes. The model is distributed under Apache-2.0. See LICENSE and NOTICE.
 

@@ -112,7 +112,13 @@ def main() -> None:
 
     # Checks that need a person: nothing is written until they pass.
     transport = "https://raw.githubusercontent.com/HeOCR/heocr/v{}/src/heocr/ocr/tesseract.py"
-    if fetch(transport.format(old)) != fetch(transport.format(new)):
+    before, after = fetch(transport.format(old)), fetch(transport.format(new))
+    # The reviewed 0.4.16 runner hook and tessdata cache keep command construction intact.
+    # Require the exact reviewed source in the tag and the wheel.
+    reviewed = (old == "0.4.15" and new == "0.4.16"
+                and sha256(before) == "63bb72ed4004f78eb131ba4c7cac0701f2e9f433b4e2aafd9e2681ee61fb6da1"
+                and sha256(after) == "09a55993ffc791136554c499218a97bbd89bd58a1ab25b29da92c154191cf77d")
+    if (before != after and not reviewed) or archive.read("heocr/ocr/tesseract.py") != after:
         sys.exit(f"heocr/ocr/tesseract.py changed from {old} to {new}: review src/heocr_mobile/ios_tesseract.py first")
     refs = pins["desktop_heocr_model_refs"]  # the revisions the build uses, over heocr_models (assemble_resources.py)
     for key, base in pins["heocr_models"]["files"].items():
@@ -184,7 +190,7 @@ def main() -> None:
     files.append(edited(ROOT / "src" / "heocr_desktop" / "__init__.py", [(f'__version__ = "{old}"', f'__version__ = "{new}"')]))
     files.append(edited(ROOT / "android" / "tests" / "test_on_device.py", [(f'version("heocr") == "{old}"', f'version("heocr") == "{new}"')]))
     files.append(edited(ROOT / "src" / "heocr_mobile" / "ios_tesseract.py",
-                        [(f"to {old}, so the transport review", f"to {new}, so the transport review"), (f'!= "{old}"', f'!= "{new}"')]))
+                        [(f'PINNED_VERSION = "{old}"', f'PINNED_VERSION = "{new}"')]))
     files.append(edited(ROOT / "README.md", [(f"Status: built with heocr {old}.", f"Status: built with heocr {new}."),
                                              (f"[{old}](https://pypi.org/project/heocr/{old}/)", f"[{new}](https://pypi.org/project/heocr/{new}/)")]))
     files.append(edited(ROOT / "THIRD_PARTY_LICENSES.md", licence_edits, optional=(android_wheel,)))

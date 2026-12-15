@@ -46,3 +46,21 @@ def test_packaged_handwriting_fallback(tmp_path, monkeypatch):
     assert component in on.doc.components, (on.doc.flags, on.doc.pages[0].signals)
     assert on.doc.pages[0].signals["handwriting_lines"]["reason"] == "line_crop_weak"
     assert not any("handwriting_reader_failed" in page.flags for page in on.doc.pages)
+
+
+def test_packaged_handwriting_first(tmp_path):
+    device.prepare()
+    if not engine.supports_auto_line():
+        return
+    choices = preferences.Choices(handwriting=True, handwriting_auto_line=True)
+    options = screens.settings(screens.strings("he"), "he", choices, device.model_files(), 0, 0, False)
+    assert 'heocr:set-handwriting?value=auto" role="radio" aria-checked="true"' in options
+    image = Image.new("L", (512, 64), 255)
+    draw = ImageDraw.Draw(image)
+    for x in range(20, 490, 22):
+        draw.line([(x, 20), (x + 8, 44), (x + 12, 24)], fill=0, width=3)
+    path = tmp_path / "crop.png"
+    image.save(path)
+    result = engine.convert(path, **choices.engine_options(), handwriting_lines=True, handwriting_auto_line=True)
+    assert "handwriting_reader:heocr-android-int8" in result.doc.components
+    assert result.doc.pages[0].signals["handwriting_auto_line"]["chosen"]
