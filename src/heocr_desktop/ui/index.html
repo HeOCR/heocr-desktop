@@ -22,6 +22,12 @@
   <button type="button" class="btn quiet" id="update-notes" data-i18n="update_notes"></button>
   <button type="button" class="btn quiet" id="update-hide" data-i18n="close"></button>
 </aside>
+<aside id="model-offer" class="update" role="status" hidden>
+  <strong id="model-question"></strong>
+  <button type="button" class="btn primary" id="model-download" data-i18n="model_download"></button>
+  <button type="button" class="btn" id="model-always" data-i18n="model_always"></button>
+  <button type="button" class="btn quiet" id="model-dismiss" data-i18n="model_later"></button>
+</aside>
 <main>
 <section id="view-start" class="view" aria-labelledby="start-title">
 <div class="start">
@@ -208,6 +214,11 @@
 <p class="promise"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span><strong data-i18n="offline_a"></strong> <span data-i18n="offline_b"></span></span>
 </p>
 <label class="update-setting"><input type="checkbox" id="update-check"> <span data-i18n="update_check"></span></label>
+<label class="update-setting"><span data-i18n="model_updates"></span>
+<select id="model-policy"><option value="ask" data-i18n="model_ask"></option>
+<option value="always" data-i18n="model_always"></option><option value="off" data-i18n="model_off"></option></select></label>
+<button type="button" class="btn" id="model-rollback" data-i18n="model_rollback" hidden></button>
+<p id="model-restart" data-i18n="model_restart" role="status" hidden></p>
 <h3 data-i18n="about_links"></h3>
 <div class="rows">
   <div><button type="button" class="linkbtn" data-project-link="website"><bdi>heocr.org</bdi><svg class="ico flip" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5H5v14h14v-6M14 4h6v6M20 4l-9 9"/></svg></button></div>

@@ -35,7 +35,7 @@ OCR works without a connection. The optional update check is on by default. It m
 The app separates document handling from this check.
 - the window is one page passed to the system web view as a string, with a content security policy that lets it load nothing (`default-src 'none'`, `connect-src 'none'`);
 - the app's own process refuses every network connection except to itself (`engine.install_offline_guard`); a library that tried to connect would fail instead of sending anything;
-- heocr's optional model download is never called; OCR uses only the bundled models;
+- heocr's optional model download is never called; OCR uses bundled models or a locally verified [model update](docs/model-updates.md). Downloads require approval unless you choose Always download;
 - the app keeps language and update preferences, the last check time and public release metadata locally. The fixed update request uses system curl, outside the offline engine.
 
 ## Inside

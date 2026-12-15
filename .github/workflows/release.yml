@@ -86,4 +86,5 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" --draft --prerelease --title "HeOCR desktop $GITHUB_REF_NAME" --notes "Draft. Built by the Release workflow from $GITHUB_SHA."
           fi
+          python scripts/release_models.py "$GITHUB_REF_NAME" release
           gh release upload "$GITHUB_REF_NAME" release/* --clobber
