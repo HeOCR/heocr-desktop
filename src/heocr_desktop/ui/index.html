@@ -16,6 +16,12 @@
 <button type="button" class="btn quiet" id="about-open"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17"/><path d="M12 11v6"/><path d="M12 7v1"/></svg><span data-i18n="about"></span>
 </button>
 </header>
+<aside id="update" class="update" role="status" hidden>
+  <strong data-i18n="update_available"></strong><bdi id="update-version"></bdi>
+  <button type="button" class="btn primary" id="update-download" data-i18n="update_download"></button>
+  <button type="button" class="btn quiet" id="update-notes" data-i18n="update_notes"></button>
+  <button type="button" class="btn quiet" id="update-hide" data-i18n="close"></button>
+</aside>
 <main>
 <section id="view-start" class="view" aria-labelledby="start-title">
 <div class="start">
@@ -201,6 +207,7 @@
 </p>
 <p class="promise"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span><strong data-i18n="offline_a"></strong> <span data-i18n="offline_b"></span></span>
 </p>
+<label class="update-setting"><input type="checkbox" id="update-check"> <span data-i18n="update_check"></span></label>
 <h3 data-i18n="about_links"></h3>
 <div class="rows">
   <div><button type="button" class="linkbtn" data-project-link="website"><bdi>heocr.org</bdi><svg class="ico flip" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5H5v14h14v-6M14 4h6v6M20 4l-9 9"/></svg></button></div>

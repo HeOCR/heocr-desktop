@@ -19,3 +19,6 @@
 #batch-confirm h2 { font-size: 20px; margin-bottom: 12px; }
 #batch-confirm .fname { margin-bottom: 10px; overflow-wrap: anywhere; }
 #batch-confirm .row { display: flex; gap: 8px; margin-top: 16px; }
+.update { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px;
+  padding: 6px 12px; border-block-end: 1px solid var(--control-line); background: var(--drop-bg); }
+.update-setting { display: flex; align-items: center; gap: 8px; margin-block: 14px; }

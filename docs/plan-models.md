@@ -53,7 +53,7 @@ All are Apache-2.0, with cards and DOIs. The app also keeps stock `heb` (heocr's
 
 ## 4. Updates
 
-- The app makes no network connections, so there is no auto-update. New versions come from heocr.org's download page, as now.
+- The optional desktop update notice links to the official release. OCR continues to work without a network connection.
 - **Models update only with an app release.** About lists each model's version and DOI, so a user can tell which they have.
 - **Windows:** the MSI keeps Briefcase's stable upgrade code, so a new version installs over the old one (to verify in the test matrix). **macOS:** replace the app in Applications.
 - **Version:** this becomes app **0.3.0**.

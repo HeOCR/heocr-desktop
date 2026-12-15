@@ -422,6 +422,10 @@
 
   // -- called by Python ------------------------------------------------------------------
   window.heocr = {
+    updateAvailable: function (info) {
+      $("update-version").textContent = info.version;
+      $("update").hidden = !$("update-check").checked;
+    },
     started: function (p) {
       readingId++;
       working = true;
@@ -728,6 +732,17 @@
       applyLanguage();
       if (api()) api().set_language(lang);
     });
+    $("update-check").checked = BOOT.updates === true;
+    $("update-check").addEventListener("change", async function () {
+      if (!this.checked) $("update").hidden = true;
+      if (api()) this.checked = await api().set_updates(this.checked);
+    });
+    ["download", "notes"].forEach(function (action) {
+      $("update-" + action).addEventListener("click", function () {
+        if (api()) api().open_update(action);
+      });
+    });
+    $("update-hide").addEventListener("click", function () { $("update").hidden = true; });
     $("about-open").addEventListener("click", openAbout);
     document.querySelectorAll("[data-project-link]").forEach(function (button) {
       button.addEventListener("click", function () { openProjectLink(button.dataset.projectLink); });

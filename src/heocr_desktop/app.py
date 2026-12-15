@@ -18,7 +18,7 @@ from importlib import metadata
 from pathlib import Path
 from uuid import uuid4
 
-from heocr_desktop import batch, engine, exports, i18n, licences, menus, models, render, reveal
+from heocr_desktop import batch, engine, exports, i18n, licences, menus, models, render, reveal, updates
 
 UI = Path(__file__).resolve().parent / "ui"
 APP_NAME = "HeOCR"
@@ -79,6 +79,7 @@ def page_html(language: str) -> str:
         "language": language,
         "strings": i18n.STRINGS,
         "version": app_version(),
+        "updates": updates.enabled(),
         "heocr": heocr.__version__,
         "tesseract": tesseract_version(),
         "platform": sys.platform,
@@ -101,6 +102,7 @@ class Api:
 
     def __init__(self) -> None:
         self._window = None
+        self._update = None
         self._result: engine.Result | None = None
         self._source: Path | None = None
         self._saved: tuple[str, Path] | None = None
@@ -114,6 +116,26 @@ class Api:
         self._model = models.DEFAULT
 
     # -- page -> app -------------------------------------------------------------------
+
+    def _check_updates(self) -> None:
+        try:
+            if not updates.enabled():
+                return
+            release = updates.latest()
+            number = updates.available(release, app_version(), sys.platform)
+            if number and updates.enabled():
+                self._update = number
+                self._push("heocr.updateAvailable", {"version": number})
+        except Exception:
+            # Offline, malformed or unsupported responses never interrupt a document.
+            return
+
+    def set_updates(self, value: bool) -> bool:
+        return updates.set_enabled(value)
+
+    def open_update(self, action: str) -> bool:
+        url = updates.link(self._update, action)
+        return bool(url and updates.enabled() and self._open_url(url))
 
     def set_language(self, language: str) -> None:
         if language in i18n.STRINGS:
@@ -253,7 +275,9 @@ class Api:
         """Send a known project URL to the system's browser."""
         if not isinstance(link, str) or link not in PROJECT_LINKS:
             return False
-        url = PROJECT_LINKS[link]
+        return self._open_url(PROJECT_LINKS[link])
+
+    def _open_url(self, url: str) -> bool:
         try:
             if sys.platform == "darwin":
                 return subprocess.run(["/usr/bin/open", url], check=False, timeout=5).returncode == 0
@@ -360,6 +384,8 @@ def _bind_drop(window, api: Api) -> None:
             window.evaluate_js("heocr.dropFailed()")
 
     window.dom.document.events.drop += DOMEventHandler(on_drop, prevent_default=True)
+    if not os.environ.get("HEOCR_DESKTOP_WINDOW_CHECK"):
+        threading.Thread(target=api._check_updates, daemon=True).start()
     # A file named on the command line (Windows "Open with", release screenshots) opens at once.
     first = next((a for a in sys.argv[1:] if not a.startswith("-") and Path(a).is_file()), None)
     if first:
@@ -367,6 +393,7 @@ def _bind_drop(window, api: Api) -> None:
 
 
 def main() -> None:
+    os.environ["HEOCR_NO_UPDATE_CHECK"] = "1"  # desktop owns its one check
     engine.install_offline_guard()
     engine.hide_child_consoles()
 
