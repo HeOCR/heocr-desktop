@@ -70,7 +70,7 @@ def _is_loopback(address) -> bool:
 def install_offline_guard() -> None:
     """Refuse every network connection from this process, except loopback.
 
-    The app makes no network calls. This turns that promise into a check: a library that
+    The document engine and web view have no network access. This turns that promise into a check: a library that
     tried would fail loudly instead of sending anything. Loopback stays open because some
     event loops build their wake-up pipe from a local socket pair.
     """

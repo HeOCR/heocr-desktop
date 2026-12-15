@@ -1,7 +1,7 @@
 """Interface strings in Hebrew and English.
 
 The window starts in Hebrew until the user chooses English. The choice is kept in a small
-settings file in the user's own folder; nothing else is stored.
+settings file in the user's own folder; updater preferences are kept separately.
 """
 
 from __future__ import annotations
@@ -13,6 +13,11 @@ from pathlib import Path
 
 STRINGS: dict[str, dict[str, str]] = {
     "en": {
+        "update_available": "A new version is available",
+        "update_download": "Download installer",
+        "update_notes": "What’s new",
+        "update_check": "Check GitHub for updates on launch, at most once a day",
+
         "unread_picture_title": "{n} part not read:",
         "unread_picture_body": "a picture on page {page}. Details are in the JSON record.",
         "unread_details": "Details are in the JSON record.",
@@ -62,7 +67,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "file_dialog_documents": "Documents",
         "file_dialog_all_files": "All files",
         "or": "or",
-        "offline": "Works fully offline. Your files never leave this computer: no network, no telemetry.",
+        "offline": "Works fully offline. Your files never leave this computer. No telemetry.",
         "reading": "Reading…",
         "page_of": "Page {done} of {total}",
         "page_n_progress": "Page {done}",
@@ -111,7 +116,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "section_footer": "Footers",
         "section_notes": "Speaker notes",
         "section_navigation": "Navigation",
-        "about_body": "HeOCR reads Hebrew text out of PDFs, Word files and images, with the open-source heocr pipeline and Tesseract OCR. It runs entirely on this computer and never connects to the internet. Free and open source under the Apache License 2.0.",
+        "about_body": "HeOCR reads Hebrew text out of PDFs, Word files and images, with the open-source heocr pipeline and Tesseract OCR. It runs entirely on this computer. Free and open source under the Apache License 2.0.",
         "about_components": "Included components and their licences",
         "about_models": "OCR models",
         "about_links": "Links (open in your browser)",
@@ -119,7 +124,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "files_supported": "Supported files",
         "lede": "Drop a file into the window and get its text out: headings, paragraphs, lists and tables.",
         "offline_a": "Works fully offline.",
-        "offline_b": "Your files never leave this computer: no network, no telemetry.",
+        "offline_b": "Your files never leave this computer. No telemetry.",
         "drop_now": "Drop to read the file",
         "drop_sub": "Anywhere in the window",
         "elapsed": "Time so far",
@@ -130,6 +135,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "licence": "Licence",
     },
     "he": {
+        "update_available": "יש גרסה חדשה",
+        "update_download": "הורדת קובץ ההתקנה",
+        "update_notes": "מה חדש",
+        "update_check": "בדיקת עדכונים ב־GitHub בהפעלה, לכל היותר פעם ביום",
+
         "unread_picture_title": "חלק {n} לא נקרא:",
         "unread_picture_body": "תמונה בעמוד {page}. הפרטים ברשומת ה־JSON.",
         "unread_details": "הפרטים ברשומת ה־JSON.",
@@ -179,7 +189,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "file_dialog_documents": "מסמכים",
         "file_dialog_all_files": "כל הקבצים",
         "or": "או",
-        "offline": "עובד במלואו ללא חיבור לרשת. הקבצים שלכם לא יוצאים מהמחשב: בלי רשת, בלי טלמטריה.",
+        "offline": "עובד במלואו ללא חיבור לרשת. הקבצים שלכם לא יוצאים מהמחשב. אין איסוף נתוני שימוש.",
         "reading": "קורא…",
         "page_of": "עמוד {done} מתוך {total}",
         "page_n_progress": "עמוד {done}",
@@ -228,7 +238,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "section_footer": "כותרות תחתונות",
         "section_notes": "הערות דובר",
         "section_navigation": "ניווט",
-        "about_body": "HeOCR קורא טקסט עברי מקובצי PDF, וורד ותמונות, בעזרת צינור העיבוד הפתוח heocr ו-Tesseract OCR. הוא פועל כולו על המחשב הזה ולעולם לא מתחבר לאינטרנט. חינמי וקוד פתוח, ברישיון Apache 2.0.",
+        "about_body": "HeOCR קורא טקסט עברי מקובצי PDF, וורד ותמונות, בעזרת צינור העיבוד הפתוח heocr ו-Tesseract OCR. הוא פועל כולו על המחשב הזה. חינמי וקוד פתוח, ברישיון Apache 2.0.",
         "about_components": "רכיבים כלולים והרישיונות שלהם",
         "about_models": "מודלי OCR",
         "about_links": "קישורים (נפתחים בדפדפן)",
@@ -236,7 +246,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "files_supported": "קבצים נתמכים",
         "lede": "גוררים קובץ לחלון, ומקבלים את הטקסט שבו: כותרות, פסקאות, רשימות וטבלאות.",
         "offline_a": "עובד במלואו ללא חיבור לרשת.",
-        "offline_b": "הקבצים שלכם לא יוצאים מהמחשב: בלי רשת, בלי טלמטריה.",
+        "offline_b": "הקבצים שלכם לא יוצאים מהמחשב. אין איסוף נתוני שימוש.",
         "drop_now": "שחררו כדי לקרוא את הקובץ",
         "drop_sub": "אפשר לשחרר בכל מקום בחלון",
         "elapsed": "זמן שעבר",

@@ -50,7 +50,7 @@ formal_name = "HeOCR"
 description = "Hebrew text out of any document, fully offline"
 long_description = """HeOCR reads Hebrew text out of PDFs, Word files and images. Drop a file \
 into the window and get its text, headings and tables, ready to copy or save as text, \
-Markdown or JSON. It runs entirely on your computer: no network, no telemetry."""
+Markdown or JSON. OCR runs on your computer. GitHub update checks are optional. No telemetry."""
 sources = ["src/heocr_desktop"]
 icon = "icons/heocr"
 requires = [

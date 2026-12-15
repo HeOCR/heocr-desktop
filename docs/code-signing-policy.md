@@ -25,4 +25,4 @@ All members use multi-factor authentication on GitHub and SignPath.
 
 ## Privacy policy
 
-This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. In fact HeOCR desktop has no network feature at all: it makes no connections, collects no telemetry or analytics, and checks for no updates.
+Documents stay on the computer. There is no analytics, crash reporting or telemetry. By default, at launch, the desktop app checks the official GitHub release at most once in 24 hours. GitHub receives a normal HTTPS request and can see the network address. The check sends no user or device identifier, document data, file names or installed version. Turn off checks in About. Installer downloads and release notes open in the browser only on request.

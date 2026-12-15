@@ -2,7 +2,7 @@
 
 **Drop in a PDF, a Word file or an image, and get its Hebrew text out, with its headings, paragraphs and tables.** For macOS and Windows. Free and open source (Apache-2.0).
 
-**Fully offline.** Your files never leave your computer. The app makes no network connections at all: no telemetry, no analytics, no update checks, no downloads. The guarantee is enforced in the app itself, not just promised (see [Privacy](#privacy)).
+**Works offline.** Documents stay on this computer. On launch the desktop app can check GitHub for a newer release. Turn this off in About. There is no telemetry.
 
 It is a window around [heocr](https://github.com/HeOCR/heocr), HeOCR's open pipeline for Hebrew documents, with Tesseract OCR and its Hebrew model built in.
 
@@ -30,11 +30,13 @@ Not yet. Releases will be on [heocr.github.io](https://heocr.github.io) and on t
 
 ## Privacy
 
-HeOCR does not transfer any information to other networked systems. Concretely:
+OCR works without a connection. The optional update check is on by default. It makes one anonymous GET to GitHub’s [latest desktop release](https://api.github.com/repos/HeOCR/heocr-desktop/releases/latest) at most once per 24 hours, even if the request fails. GitHub sees ordinary network information such as the IP address. No identifier, installed version, filename or document data is sent. Click Download installer or What’s new to open the official GitHub link in your browser. A computer still on 0.3.0 needs one manual upgrade to get the notice.
+
+The app separates document handling from this check.
 - the window is one page passed to the system web view as a string, with a content security policy that lets it load nothing (`default-src 'none'`, `connect-src 'none'`);
 - the app's own process refuses every network connection except to itself (`engine.install_offline_guard`); a library that tried to connect would fail instead of sending anything;
 - heocr's optional model download is never called; OCR uses only the bundled models;
-- the only file the app writes on its own is a one-line settings file with your interface language.
+- the app keeps language and update preferences, the last check time and public release metadata locally. The fixed update request uses system curl, outside the offline engine.
 
 ## Inside
 

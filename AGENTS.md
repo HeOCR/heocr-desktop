@@ -13,7 +13,7 @@
 - Do not merge your own PR. Every PR waits for green CI and maintainer review.
 
 ## Hard boundaries
-- **Offline.** The app makes no network connection and has no telemetry. `engine.install_offline_guard` refuses every non-loopback connection in the app's process, and the page loads nothing (a content security policy of `default-src 'none'`). Don't add an update check, crash reporter, analytics or remote font.
+- **Offline.** Documents are processed offline. The only network exception is the optional desktop updater. `engine.install_offline_guard` refuses every non-loopback connection in the app's process, and the page loads nothing (a content security policy of `default-src 'none'`). Keep update traffic outside OCR, disable it for smoke tests, and never send document data or identifiers. No crash reporter, analytics or remote font.
 - **heocr as released.** The app calls `heocr.extract` with the gate's settings (bundled Tesseract, stock models, conversion off). The progress hook wraps heocr's per-page step without changing its arguments or result (`tests/test_engine.py` checks this). Anything that needs a change in heocr goes to heocr as its own PR, after the RC freeze.
 - **Models.** The bundled traineddata are exactly the gate's files, pinned by sha256 in `tesseract/pins.json`. Change them only with a new gate record.
 - **Permissive licences only** in what the app bundles. No copyleft component; LibreOffice stays out, and conversion is off. Every bundled component is listed in `THIRD_PARTY_LICENSES.md`, with its licence text inside the app.
