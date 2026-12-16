@@ -2,10 +2,20 @@
 
 ## Unreleased
 
+## 0.4.16
+
+Built on HeOCR 0.4.16 (wheel `c0bce78b…`, tag commit `d97284ba`).
+
+- HeOCR 0.4.16's new defaults reach the apps: tables on scans are found by the bundled scan-table detector, dense
+  number tables get their columns and spanning headers, detached footnotes and sidebars are read in order, and
+  handwritten answers on ruled forms are compared with the printed reading. Tesseract models are prepared once in a
+  cache instead of a temporary folder per call. Scanned forms read 0.07 points of character error worse than in 0.4.15;
+  see HeOCR's release notes.
+- The Windows installer version is 0.4.1600 and Android's version code is 41600. The Windows installer is unsigned.
 - Android defaults to Print first. When a single line reads poorly, the app tries the smaller offline
   handwriting reader (6.87 MB). You can turn it off in Reading settings. Saved choices are preserved.
 
-### Desktop 0.4.16
+### Desktop
 
 - Check GitHub at launch at most once per day and offer the matching installer and release notes.
   Automatic installation of signed updates on quit requires explicit consent.
