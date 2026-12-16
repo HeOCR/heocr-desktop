@@ -25,3 +25,18 @@ The original TRAIN control predates the reduced graph and Android's Pillow 13 bi
 
 1. In manifest order, call `line_pixels` at each of the three scales. Feed the contiguous little-endian float32 bytes into a single SHA-256 in order.
 2. Decode each original image with `reader.read`. Hash the UTF-8 bytes of `json.dumps(texts, ensure_ascii=False, separators=(",", ":"))` for the ordered list of logical strings.
+
+## Measure a candidate on an arm64 emulator
+
+The timing harness loads the bridge and reduced ONNX Runtime library from a checksum-verified release APK. It checks the shipping pins, measures the bundled reader and optionally measures a second ARM ORT graph in a fresh process on the same emulator. It leaves the APK, its pins and installed apps unchanged.
+
+Start a disposable arm64 emulator and use the serial shown by `adb devices`. Use the app's pinned HeOCR package on the host, the matching Android NDK and a local TRAIN smoke set. Each entry under `lines` needs a relative `image` path, the image's `sha256` and `split` set to `TRAIN`. The top-level `split` must also be `TRAIN`. Use trusted graphs and libraries only.
+
+```sh
+python scripts/benchmark_android_handwriting.py \
+  --apk "$APK" --apk-sha256 "$APK_SHA256" --serial "$SERIAL" \
+  --cc "$TOOLCHAIN/bin/aarch64-linux-android24-clang" \
+  --manifest "$SMOKE/manifest.json" --candidate "$CANDIDATE/reader.ort"
+```
+
+The host prepares input tensors with the release preprocessing code. The harness sends those tensors, the models, two native libraries and a small executable to a fresh temporary directory on the emulator and removes them on exit. It sends no transcripts. The probe warms up on one complete pass, then times three passes by default. Each sample sums the three native calls for one line. The p50 and p95 are nearest-rank milliseconds across all timed lines. They exclude session startup, image preparation, file transfers and beam decoding. Compare runs with identical input hashes and similar host load. Emulator timings do not predict handset latency.
