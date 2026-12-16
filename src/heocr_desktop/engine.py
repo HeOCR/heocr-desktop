@@ -182,7 +182,7 @@ def _attach_mobile_handwriting(doc, config) -> None:
     # Block provenance follows the platform's bundled student. The component records its exact hash.
     doc.__dict__["_handwriting_lines_tool"] = (
         "heocr-reader-handwriting-mobile v1.0 INT8" if platform == "ios"
-        else "heocr-reader-handwriting-mobile regular-stride INT8"
+        else "heocr-reader-handwriting-mobile v1.4A QAT INT8"
     )
 
 
