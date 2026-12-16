@@ -1,4 +1,4 @@
-# Verify one approved main build before tagging. Windows 0.4.16 is manual-install only.
+# Verify one approved main build before tagging. Windows is unsigned (manual install) while SignPath is not configured.
 name: Release
 
 on:
@@ -34,14 +34,20 @@ jobs:
       VERSION: ${{ inputs.version }}
       APPROVED_COMMIT: ${{ inputs.commit }}
     steps:
-      - name: Require approved main revision and release policy
+      - name: Require approved main revision
         shell: pwsh
-        env:
-          SIGNING_CONFIGURED: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_SIGNING_POLICY_SLUG != '' }}
         run: |
           if ($env:GITHUB_REF -ne 'refs/heads/main' -or $env:APPROVED_COMMIT -ne $env:GITHUB_SHA) { throw 'Expected approved main commit' }
-          if ($env:VERSION -cne '0.4.16' -and $env:SIGNING_CONFIGURED -ne 'true') { throw 'SignPath configuration required' }
       - uses: actions/checkout@v4
+      - name: Choose the Windows signing policy
+        id: policy
+        shell: pwsh
+        env:
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          SIGNPATH_TOKEN_SET: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+        run: ./scripts/windows_signing_policy.ps1
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -69,7 +75,7 @@ jobs:
 
       # Manual SignPath approval covers this exact MSI and the HeOCR.exe inside it.
       - name: Sign with SignPath
-        if: inputs.version != '0.4.16'
+        if: steps.policy.outputs.mode == 'authenticode'
         uses: signpath/github-action-submit-signing-request@v1
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -79,14 +85,11 @@ jobs:
           github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: dist/signed
-      - name: Verify the manual Windows installer for 0.4.16
-        if: inputs.version == '0.4.16'
+      - name: Verify the installer and exercise its payload
         shell: pwsh
-        run: ./scripts/verify_windows.ps1 -Version $env:VERSION -Unsigned0416
-      - name: Verify both signatures and exercise the signed payload
-        if: inputs.version != '0.4.16'
-        shell: pwsh
-        run: ./scripts/verify_windows.ps1 -Version $env:VERSION
+        env:
+          SIGNING: ${{ steps.policy.outputs.mode }}
+        run: ./scripts/verify_windows.ps1 -Version $env:VERSION -Unsigned:($env:SIGNING -eq 'unsigned-manual')
       - run: python scripts/release_models.py "v$env:VERSION" release
       - uses: actions/upload-artifact@v4
         with:
@@ -124,7 +127,7 @@ jobs:
           sha=$(sha256sum "release/$msi" | cut -d ' ' -f 1)
           jq -e --arg commit "$GITHUB_SHA" --arg tag "$GITHUB_REF_NAME" --arg sha "$sha" --arg run "$run" \
             '.commit == $commit and .run == $run and ("v" + .version) == $tag and .msiSha256 == $sha and
-             (if $tag == "v0.4.16" then .windowsSigning == "unsigned-manual"
+             (if .windowsSigning == "unsigned-manual" then .signerThumbprint == null
               else .windowsSigning == "authenticode" and (.signerThumbprint | length > 0) end)' windows-verification.json
           cd release
           sha256sum --check SHA256SUMS-windows.txt

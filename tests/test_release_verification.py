@@ -97,7 +97,7 @@ function New-Object($ComObject) {
     $model | Add-Member ScriptMethod OpenView { $this }
     $model | Add-Member ScriptMethod Execute { }
     $model | Add-Member ScriptMethod Fetch { $this }
-    $model | Add-Member ScriptMethod StringData { if ($case -eq 'version') {'0.4.1500'} else {'0.4.1600'} }
+    $model | Add-Member ScriptMethod StringData { if ($case -eq 'version') {'0.4.1600'} else {'0.4.1700'} }
     return $model
 }
 function Start-Process($FilePath, [switch]$Wait, [switch]$PassThru, $ArgumentList) {
@@ -109,14 +109,10 @@ function Start-Process($FilePath, [switch]$Wait, [switch]$PassThru, $ArgumentLis
 }
 function python { $global:LASTEXITCODE = 0 }
 $manual = $env:MANUAL -eq 'yes'
-if ($manual) {
-    try { & $env:VERIFY_SCRIPT -Version 0.4.17 -Unsigned0416; throw 'Accepted wrong release' }
-    catch { if ($_.Exception.Message -notmatch 'limited to 0.4.16') { throw } }
-}
 foreach ($case in 'msi','exe','mismatch','version','cli-only','valid') {
     if ($manual -and $case -eq 'mismatch') { continue }
     if (Test-Path build/verified-payload) { Remove-Item -Recurse build/verified-payload }
-    try { & $env:VERIFY_SCRIPT -Version 0.4.16 -Unsigned0416:$manual }
+    try { & $env:VERIFY_SCRIPT -Version 0.4.17 -Unsigned:$manual }
     catch {
         if ($case -eq 'valid' -or $_.Exception.Message -notmatch 'signature|signer mismatch|product version|one desktop launcher') { throw }
         if (Test-Path release) { throw 'Staged before verification' }
@@ -131,3 +127,27 @@ foreach ($case in 'msi','exe','mismatch','version','cli-only','valid') {
     assert receipt["msiSha256"] == hashlib.sha256(b"fixture").hexdigest()
     assert receipt["signerThumbprint"] == (None if manual else "first")
     assert receipt["windowsSigning"] == ("unsigned-manual" if manual else "authenticode")
+
+
+@pytest.mark.skipif(shutil.which("pwsh") is None, reason="requires PowerShell")
+@pytest.mark.parametrize("names, token, expected", [
+    ((), False, "unsigned-manual"),
+    (("SIGNPATH_ORGANIZATION_ID", "SIGNPATH_PROJECT_SLUG", "SIGNPATH_SIGNING_POLICY_SLUG"), True, "authenticode"),
+    (("SIGNPATH_ORGANIZATION_ID", "SIGNPATH_PROJECT_SLUG", "SIGNPATH_SIGNING_POLICY_SLUG"), False, None),
+    (("SIGNPATH_ORGANIZATION_ID",), True, None),
+    (("SIGNPATH_PROJECT_SLUG",), False, None),
+    ((), True, None),
+])
+def test_windows_signing_policy_is_unsigned_only_without_any_signpath(tmp_path, names, token, expected):
+    script = Path(__file__).resolve().parents[1] / "scripts" / "windows_signing_policy.ps1"
+    out = tmp_path / "out"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SIGNPATH_")}
+    env.update({name: "x" for name in names}, SIGNPATH_TOKEN_SET="true" if token else "false", GITHUB_OUTPUT=str(out))
+    done = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(script)],
+                          env=env, capture_output=True, text=True, timeout=60)
+    if expected is None:
+        assert done.returncode != 0 and "partly configured" in done.stdout + done.stderr
+        assert not out.exists()
+    else:
+        assert done.returncode == 0, done.stderr
+        assert out.read_text("utf-8").strip() == f"mode={expected}"
