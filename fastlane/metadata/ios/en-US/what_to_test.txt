@@ -1,1 +1,1 @@
-Try a page of old print or a literary page, and a scanned PDF whose text can be selected only in part. The old or literary page should read as well as or better than in 0.4.14, and the PDF should come out whole. Check opening and sharing the result from Files.
+Try a printed scan with footnotes or a numeric table. Check reading order and compare small boxed fields with the original. Try opening a page from Files, then sharing the result. Handwriting remains optional.

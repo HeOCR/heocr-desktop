@@ -1,0 +1,1 @@
+Android now tries the smaller handwriting reader when a printed line is hard to read. Change this in Reading settings. Check small boxed fields on scanned forms against the original. OCR runs on your device.

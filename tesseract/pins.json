@@ -111,14 +111,14 @@
     }
   },
   "heocr_wheel": {
-    "version": "0.4.15",
-    "url": "https://files.pythonhosted.org/packages/b8/6e/14441e51c66a0f5372c7c5be5f149a322632672907fd8f2357218e19c228/heocr-0.4.15-py3-none-any.whl",
-    "sha256": "d3fca23fa5b88e23d10709b0a7d4b5f1bebaa599b832da21dc59f46498cd06f8"
+    "version": "0.4.16",
+    "url": "https://files.pythonhosted.org/packages/46/e2/cc1691721dafa3b3e160df6b49c6135722442b486823711d9766c22d0647/heocr-0.4.16-py3-none-any.whl",
+    "sha256": "c0bce78b2cf96c294ff3d9c23803ce3ab0364f26bb967a2ad2765a906ff981ab"
   },
   "heocr_mobile_wheel": {
-    "version": "0.4.15",
-    "commit": "2c04ec4dfa883d88c1410278770788334d358d5a",
-    "sha256": "d3fca23fa5b88e23d10709b0a7d4b5f1bebaa599b832da21dc59f46498cd06f8"
+    "version": "0.4.16",
+    "commit": "d97284ba754705d4c8068e35e1c0aaa1cd06cf89",
+    "sha256": "c0bce78b2cf96c294ff3d9c23803ce3ab0364f26bb967a2ad2765a906ff981ab"
   },
   "desktop_heocr_model_refs": {
     "modern": {
