@@ -52,16 +52,17 @@ def write_json(path, value):
         temporary.unlink(missing_ok=True)
 
 
-def read_choices(root):
+def read_choices(root, *, android=False):
+    """Android defaults to Print first. Explicit choices from older versions take priority."""
     try:
         state = json.loads((root / "reading.json").read_text("utf-8"))
         kind = state.get("kind")
         language = state.get("language")
     except (OSError, ValueError, AttributeError):
-        return Choices()
+        return Choices(handwriting=android)
+    handwriting = state.get("handwriting", android) is True
     return Choices(kind if kind in KINDS else models.DEFAULT, language if language in LANGS else "heb",
-                   state.get("handwriting") is True,
-                   state.get("handwriting") is True and state.get("handwriting_auto_line") is True)
+                   handwriting, state.get("handwriting") is True and state.get("handwriting_auto_line") is True)
 
 
 def save_choices(root, choices):

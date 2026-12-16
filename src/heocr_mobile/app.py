@@ -79,7 +79,7 @@ class HeOCR(toga.App):
         device.prepare()
         camera.clear_abandoned_sessions(Path(self.paths.cache))
         self.private_storage = device.private_storage()
-        self.choices = preferences.read_choices(self.private_storage)
+        self.choices = preferences.read_choices(self.private_storage, android=not IOS)
         self.saved_readings = preferences.SavedReadings(self.private_storage)
         self.active_saved_id = None
         self.before_settings = "home"

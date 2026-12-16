@@ -354,7 +354,7 @@ def convert(
         options = dict(
             ocr=tess is not None, tesseract=str(tess) if tess else None,
             convert=False, ocr_lang=ocr_lang, ocr_model=ocr_model,
-            # Mobile explicitly opts in to the bundled provider. Desktop keeps the released reader.
+            # Mobile passes its saved setting or platform default. Desktop keeps the released reader.
             handwriting_lines=(handwriting_reader_available() if handwriting_lines is None
                                else handwriting_lines and mobile_handwriting_available()),
         )

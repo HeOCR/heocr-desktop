@@ -53,6 +53,37 @@ def test_mobile_provenance(monkeypatch, platform, variant):
 
 
 @pytest.mark.parametrize("lang", ["he", "en"])
+def test_android_default_and_platform_isolation(tmp_path, lang, monkeypatch):
+    monkeypatch.setattr(engine, "supports_auto_line", lambda: True)
+    default = preferences.read_choices(tmp_path, android=True)
+    assert default == preferences.Choices(handwriting=True)
+    assert preferences.read_choices(tmp_path, android=False) == preferences.Choices()
+    assert not (tmp_path / "reading.json").exists()
+    options = screens.settings(screens.strings(lang), lang, default, [("handwriting", 6_874_224)], 0, 0, False)
+    assert 'set-handwriting?value=on" role="radio" aria-checked="true"' in options
+    for saved in (preferences.Choices(), default, replace(default, handwriting_auto_line=True)):
+        preferences.save_choices(tmp_path, saved)
+        assert preferences.read_choices(tmp_path, android=True) == saved
+
+
+@pytest.mark.parametrize("state,enabled", [
+    ('{"kind":"pointed"}', True),
+    ('{"handwriting":true}', True),
+    ('{"handwriting":false}', False),
+    ('{"handwriting":false,"handwriting_auto_line":true}', False),
+    ('{"handwriting_auto_line":true}', True),
+    ('invalid', True),
+])
+def test_android_upgrade_respects_previous_choice(tmp_path, state, enabled):
+    (tmp_path / "reading.json").write_text(state, encoding="utf-8")
+    choice = preferences.read_choices(tmp_path, android=True)
+    assert choice.handwriting is enabled
+    assert not choice.handwriting_auto_line
+    if "pointed" in state:
+        assert choice.kind == "pointed"
+
+
+@pytest.mark.parametrize("lang", ["he", "en"])
 def test_handwriting_order(tmp_path, monkeypatch, lang):
     def menu(choices, installed=True):
         files = [("handwriting", 6_874_224)] if installed else []
