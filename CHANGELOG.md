@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.4.16
+
+Built on [HeOCR 0.4.16](https://github.com/HeOCR/heocr/tree/v0.4.16).
+
+- Scanned documents gain reading-order fixes for footnotes and sidebars, and automatic
+  column and header detection on dense numeric tables. Some scanned forms can lose short
+  field grids. Check the output against the original before using form values.
+
 - Android defaults to Print first. When a single line reads poorly, the app tries the smaller offline
   handwriting reader (6.87 MB). You can turn it off in Reading settings. Saved choices are preserved.
 
