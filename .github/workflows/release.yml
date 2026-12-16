@@ -1,35 +1,51 @@
-# Release builds: run by hand (workflow_dispatch) or by a maintainer pushing a v* tag.
-# Builds the Windows MSI from the tagged source, smoke-tests it, submits it to SignPath for
-# signing when SignPath is configured (each request is approved by hand there), and attaches it
-# to a DRAFT GitHub release. A maintainer publishes the draft; nothing here publishes anything.
-# The macOS DMG is signed and notarized on the maintainer's Mac (scripts/release_mac.sh) and
-# uploaded to the same draft.
+# Sign and verify an approved main commit before tagging. A tag only promotes those bytes.
 name: Release
 
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published engine and desktop version, without v
+        required: true
+        type: string
+      commit:
+        description: Full approved commit on main with green CI
+        required: true
+        type: string
   push:
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  # For the Mac build on the maintainer's machine. The Windows job doesn't wait for it: GitHub's Macs can be hours away.
   tesseract:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.commit == github.sha
     uses: ./.github/workflows/tesseract.yml
 
   windows:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     permissions:
-      contents: write   # the draft release
-      actions: read     # SignPath reads the artifact
+      contents: read
+      actions: read
       id-token: write
+    env:
+      VERSION: ${{ inputs.version }}
+      APPROVED_COMMIT: ${{ inputs.commit }}
     steps:
+      - name: Require approved main revision and SignPath
+        shell: pwsh
+        env:
+          SIGNING_CONFIGURED: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_SIGNING_POLICY_SLUG != '' }}
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/main' -or $env:APPROVED_COMMIT -ne $env:GITHUB_SHA) { throw 'Expected approved main commit' }
+          if ($env:SIGNING_CONFIGURED -ne 'true') { throw 'SignPath configuration required' }
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python scripts/release_check.py "$env:VERSION" "$env:APPROVED_COMMIT"
       - uses: ./.github/actions/tesseract
         with:
           target: windows-x64
@@ -48,12 +64,8 @@ jobs:
           name: heocr-windows-msi-unsigned
           path: dist/*.msi
 
-      # --- Code signing slot (SignPath Foundation) ------------------------------------------
-      # Enabled once the SignPath project exists: set the repository variables
-      # SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG and SIGNPATH_SIGNING_POLICY_SLUG,
-      # and the secret SIGNPATH_API_TOKEN. The signing policy requires manual approval.
+      # Manual SignPath approval covers this exact MSI and the HeOCR.exe inside it.
       - name: Sign with SignPath
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
         uses: signpath/github-action-submit-signing-request@v1
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -63,28 +75,43 @@ jobs:
           github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: dist/signed
-      - name: Pick the MSI to release
-        shell: bash
+      - name: Verify both signatures and exercise the signed payload
+        shell: pwsh
+        run: ./scripts/verify_windows.ps1 -Version $env:VERSION
+      - run: python scripts/release_models.py "v$env:VERSION" release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-windows-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            windows-verification.json
+            release/
+
+  draft:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Reuse the verified main build without rebuilding or signing on tag
         run: |
-          mkdir -p release
-          if ls dist/signed/*.msi >/dev/null 2>&1; then cp dist/signed/*.msi release/; else cp dist/*.msi release/; fi
-          cd release && for f in *.msi; do mv "$f" "HeOCR-${GITHUB_REF_NAME#v}-windows-x64.msi" 2>/dev/null || true; done; ls -la
-          sha256sum *.msi > SHA256SUMS-windows.txt
-      - name: Draft release (not published)
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
+          run=$(gh run list --workflow release.yml --event workflow_dispatch --branch main \
+            --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          test -n "$run" || { echo "No successful pre-tag verification for this commit"; exit 1; }
+          gh run download "$run" --name "verified-windows-$GITHUB_SHA" --dir verified
+          cd verified
+          msi="HeOCR-${GITHUB_REF_NAME#v}-windows-x64.msi"
+          sha=$(sha256sum "release/$msi" | cut -d ' ' -f 1)
+          jq -e --arg commit "$GITHUB_SHA" --arg tag "$GITHUB_REF_NAME" --arg sha "$sha" --arg run "$run" \
+            '.commit == $commit and .run == $run and ("v" + .version) == $tag and .msiSha256 == $sha' windows-verification.json
+          cd release
+          sha256sum --check SHA256SUMS-windows.txt
+      - name: Create an unpublished draft for the existing tag
         run: |
-          # Only ever into a draft. A published release (the macOS-only v0.1.0, say) is never touched:
-          # the MSI stays in this run's artifacts, and a maintainer adds it to a release by hand.
-          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft -q .isDraft 2>/dev/null); then
-            if [ "$draft" != "true" ]; then
-              echo "::error::Release $GITHUB_REF_NAME is already published; not uploading to it. The MSI is in this run's artifacts."
-              exit 1
-            fi
-          else
-            gh release create "$GITHUB_REF_NAME" --draft --prerelease --title "HeOCR desktop $GITHUB_REF_NAME" --notes "Draft. Built by the Release workflow from $GITHUB_SHA."
-          fi
-          python scripts/release_models.py "$GITHUB_REF_NAME" release
-          gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease \
+            --title "HeOCR desktop $GITHUB_REF_NAME" --notes "Verified desktop commit $GITHUB_SHA. Awaiting Mac assets and approval." \
+            verified/release/*

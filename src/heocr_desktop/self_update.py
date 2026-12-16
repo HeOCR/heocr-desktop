@@ -16,9 +16,9 @@ from heocr_desktop import updates
 
 APPCAST = "appcast.xml"
 BUNDLE = "io.github.heocr.heocr_desktop"
-REQUIREMENT = (f'anchor apple generic and identifier "{BUNDLE}" and '
-               'certificate leaf[subject.OU] = "8X657D2YAU" and '
-               'certificate leaf[field.1.2.840.113635.100.6.1.13] exists')
+DEVELOPER_ID = ('anchor apple generic and certificate leaf[subject.OU] = "8X657D2YAU" and '
+                'certificate leaf[field.1.2.840.113635.100.6.1.13] exists')
+REQUIREMENT = f'{DEVELOPER_ID} and identifier "{BUNDLE}"'
 
 
 def opted_in(value=None):
