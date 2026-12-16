@@ -126,6 +126,19 @@ def _reads_photos() -> bool:
     return importlib.util.find_spec("heocr.ocr.pieces") is not None
 
 
+def _worksheet_runtime_problems() -> list[str]:
+    """Exercise the native barcode check used before comparing handwritten responses."""
+    try:
+        import zxingcpp
+        from PIL import Image
+
+        if zxingcpp.read_barcodes(Image.new("L", (120, 80), 255), return_errors=True):
+            return ["Unexpected code on blank worksheet"]
+    except Exception as exc:
+        return [f"Worksheet checks unavailable ({type(exc).__name__})"]
+    return []
+
+
 def _runtime_problems() -> list[str]:
     """On Windows, the C++ runtime files onnxruntime needs that the app does not ship (the build machine has
     its own copies, a clean PC may not)."""
@@ -231,7 +244,8 @@ def _default_no_worse(path: Path) -> dict:
     return entry
 
 
-def run(folder: str, *, resources: Path | None = None, learned_photos: bool = True) -> int:
+def run(folder: str, *, resources: Path | None = None, learned_photos: bool = True,
+        check_worksheet: bool = False) -> int:
     """Run fixture and font licence checks using the packaged app's resources."""
     if resources is None:
         resources = engine.RESOURCES
@@ -298,7 +312,7 @@ def run(folder: str, *, resources: Path | None = None, learned_photos: bool = Tr
         report["files"][name] = entry
         if sys.stdout is not None:  # a Windows GUI app may have no console at all
             print(name, "OK" if not entry["problems"] else entry["problems"], flush=True)
-    if problems := _runtime_problems():
+    if problems := _runtime_problems() + (_worksheet_runtime_problems() if check_worksheet else []):
         report["runtime"] = problems
         failures += 1
     if menu.enabled():

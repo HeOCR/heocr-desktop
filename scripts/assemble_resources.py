@@ -319,7 +319,7 @@ def main(dirs: list[str]) -> None:
     # Licence texts the bundled wheels do not carry themselves (third_party/<name>/). WebView2 is
     # Windows-only, and the NDK notice belongs only to Android.
     for folder in sorted((ROOT / "third_party").iterdir()):
-        if folder.name == ("webview2" if android else "android"):
+        if folder.name in ({"webview2", "zxing-cpp"} if android else {"android"}):
             continue
         for text in sorted(folder.glob("*.txt")):
             shutil.copy2(text, resources / "licenses" / f"{folder.name}-{text.name}")
