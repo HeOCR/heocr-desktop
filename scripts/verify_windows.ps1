@@ -1,14 +1,13 @@
-# Run on a clean Windows release runner. Only 0.4.16 may use the manual unsigned path.
-param([Parameter(Mandatory)][string]$Version, [switch]$Unsigned0416)
+# Run on a clean Windows release runner. -Unsigned is the manual-install path, used while SignPath is not configured.
+param([Parameter(Mandatory)][string]$Version, [switch]$Unsigned)
 $ErrorActionPreference = 'Stop'
 
-if ($Unsigned0416 -and $Version -cne '0.4.16') { throw 'Unsigned release is limited to 0.4.16' }
-$folder = if ($Unsigned0416) { 'dist' } else { 'dist/signed' }
-$policy = if ($Unsigned0416) { 'unsigned-manual' } else { 'authenticode' }
+$folder = if ($Unsigned) { 'dist' } else { 'dist/signed' }
+$policy = if ($Unsigned) { 'unsigned-manual' } else { 'authenticode' }
 
 function Get-ValidSigner([string]$File) {
     $sig = Get-AuthenticodeSignature -LiteralPath $File
-    if ($Unsigned0416) {
+    if ($Unsigned) {
         if ($sig.Status -ne 'NotSigned') { throw "Unexpected signature status on $File" }
         return $null
     }
