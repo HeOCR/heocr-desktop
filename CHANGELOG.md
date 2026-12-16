@@ -7,7 +7,7 @@
 - Check GitHub at launch at most once per day and offer the matching installer and release notes.
   Automatic installation of signed updates on quit requires explicit consent.
 - Ask before downloading compatible model updates, reuse unchanged files and keep the previous set for rollback.
-- Verify the notarized Mac disk image and app, and the signed Windows MSI and its executable, before tagging.
+- Verify the notarized Mac disk image and app, and the unsigned Windows MSI and its executable, before tagging.
   See the [desktop release checklist](docs/desktop-release.md) and [release notes](docs/release-notes/0.4.16.md).
 - The app build can now read models from companion wheels when HeOCR requires them at exact versions.
   It verifies the pins, keeps mobile builds self-contained and lets the desktop model menu find installed companions.
