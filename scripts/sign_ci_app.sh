@@ -62,3 +62,8 @@ xcrun stapler validate "$DMG"
 spctl -a -vv -t exec "$APP"
 spctl -a -vv -t open --context context:primary-signature "$DMG"
 shasum -a 256 "$DMG"
+
+# Only a standard release name can accompany the public update feed.
+if [ -z "$SUFFIX" ]; then
+  python3 scripts/verify_mac.py "$DMG" "$VERSION" | tee "$WORK/mac-verification.json"
+fi

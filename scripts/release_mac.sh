@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build, sign and (when the notary profile exists) notarize the macOS DMG, on the maintainer's Mac.
+# Build, sign and notarize the macOS DMG, on the maintainer's Mac.
 #
 #   scripts/release_mac.sh build/tess/macos-arm64 build/tess/macos-x86_64
 #
@@ -10,8 +10,8 @@
 #      identity, hardened runtime on (Briefcase does this);
 #   3. smoke-tests the signed app on the fixtures;
 #   4. builds the DMG and signs it;
-#   5. notarizes and staples the app, then the DMG, only if `xcrun notarytool history --keychain-profile heocr-notary`
-#      works. The maintainer creates that profile himself (`xcrun notarytool store-credentials
+#   5. requires the notary profile before building, then notarizes and staples both artifacts.
+#      The maintainer creates that profile himself (`xcrun notarytool store-credentials
 #      heocr-notary`); this script never asks for, reads or prints a password.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,6 +21,10 @@ PROFILE="${HEOCR_NOTARY_PROFILE:-heocr-notary}"
 PY="${PYTHON:-python3}"
 [ $# -eq 2 ] || { echo "usage: $0 <tess-arm64-dir> <tess-x86_64-dir>"; exit 2; }
 
+xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1 || {
+  echo "A working notary profile is required for release." >&2
+  exit 1
+}
 "$PY" scripts/prebuild_wheels.py --release
 "$PY" scripts/assemble_resources.py --models "$1" "$2"
 
@@ -53,15 +57,6 @@ WORK="build/notarize"
 rm -rf "$WORK" "$DMG"; mkdir -p "$WORK"
 rm -f dist/appcast.xml  # A previous release’s feed cannot accompany an unstapled build.
 
-if ! xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
-  cp "$BUILT" "$DMG"
-  codesign --verify --verbose=2 "$DMG"
-  echo "No notary profile '$PROFILE' yet: the DMG is signed but NOT notarized."
-  echo "Gatekeeper will warn on other Macs until it is. Rerun this script once the profile exists."
-  shasum -a 256 "$DMG"
-  exit 0
-fi
-
 # 1. Notarize the app itself and staple its ticket, so it opens offline even when copied out
 #    of the DMG (many HeOCR users work without internet; Gatekeeper needs the ticket then).
 ditto -c -k --keepParent "$APP" "$WORK/HeOCR-app.zip"
@@ -91,5 +86,5 @@ xcrun stapler validate "$DMG"
 spctl -a -vv -t exec "$APP"
 spctl -a -vv -t open --context context:primary-signature "$DMG"
 shasum -a 256 "$DMG"
-"$PY" scripts/write_appcast.py "$DMG" "$VERSION"
+"$PY" scripts/verify_mac.py "$DMG" "$VERSION" | tee "$WORK/mac-verification.json"
 echo "Attach dist/appcast.xml alongside $DMG to the same draft release."

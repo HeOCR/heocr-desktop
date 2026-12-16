@@ -4,7 +4,7 @@ The desktop app checks GitHub’s latest stable desktop release. The launch requ
 
 ## Publishing
 
-The Windows draft release job runs `python scripts/release_models.py vX.Y.Z release` using the already verified desktop wheel. The same command can prepare a compatible model-only release with a higher stable version. Keep all original assets together. The script checks each model against the engine registry. Verify compatibility, licences, accuracy and provenance before publishing. The protocol covers the four print models, modern and print line readers, handwriting reader, photo detector and page flattener. Changes to the engine, decoding, auxiliary data, preprocessing, licences or tensor signatures need an installer and a new manifest format. Never reuse v1 for those.
+The pre-tag Windows verification job runs `python scripts/release_models.py vX.Y.Z release` using the already verified desktop wheel. The same command can prepare a compatible model-only release with a higher stable version. Keep all original assets together. The script checks each model against the engine registry. Verify compatibility, licences, accuracy and provenance before publishing. The protocol covers the four print models, modern and print line readers, handwriting reader, photo detector and page flattener. Changes to the engine, decoding, auxiliary data, preprocessing, licences or tensor signatures need an installer and a new manifest format. Never reuse v1 for those.
 
 ## Installing and reverting
 

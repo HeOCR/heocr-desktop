@@ -6,13 +6,13 @@ This text also appears, shortened, on the [download page](https://heocr.github.i
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-- **What is signed:** only the HeOCR desktop installer (`HeOCR-<version>-windows-x64.msi`) and the app's entry point `HeOCR.exe` in it, built from this repository's tagged source by the **Release** workflow on GitHub Actions. Nothing built on a personal computer is signed for Windows.
+- **What is signed:** only the HeOCR desktop installer (`HeOCR-<version>-windows-x64.msi`) and the app's entry point `HeOCR.exe` in it, built from an approved commit on this repository’s main branch by the **Release** workflow on GitHub Actions. Nothing built on a personal computer is signed for Windows.
 - **What is not signed with this certificate:** every upstream binary inside the installer, unmodified: for example Python's DLLs, the Microsoft C runtime and WebView2 SDK DLLs, PDFium, and `tesseract.exe` (upstream Tesseract, built by our CI from its pinned source). They keep their publishers' signatures or none.
-- **Every signing request is approved by hand**, by an approver below, after checking that the build came from a tagged commit on `main` that passed CI.
+- **Every signing request is approved by hand**, by an approver below, after checking that the build came from the approved commit on `main` that passed CI. The tag follows verification of both signed installers.
 
 ## macOS
 
-Signed with the maintainer's Apple Developer ID (`Developer ID Application: Shay Palachy Affek (8X657D2YAU)`), with the hardened runtime, and notarized by Apple. macOS builds are made on the maintainer's Mac by `scripts/release_mac.sh` from the same tagged commit.
+Signed with the maintainer's Apple Developer ID (`Developer ID Application: Shay Palachy Affek (8X657D2YAU)`), with the hardened runtime, and notarized by Apple. macOS builds are made on the maintainer's Mac by `scripts/release_mac.sh` from the same approved commit. Follow the [pre-tag checks](desktop-release.md).
 
 ## Team roles
 
