@@ -142,3 +142,19 @@ def available(release, current, platform):
         if any(isinstance(a, dict) and a.get("name") == name and a.get("state") == "uploaded"
                for a in release.get("assets", [])):
             return number
+
+
+def download_asset(number, name, size, target):
+    """Fetch a fixed release asset. GitHub redirects downloads to HTTPS storage."""
+    if not version(number) or not re.fullmatch(r"[A-Za-z0-9_.-]+", name) or name.startswith("."):
+        raise ValueError("Invalid release asset")
+    subprocess.run(
+        [curl(), "-q", "--silent", "--fail", "--proto", "=https", "--proto-redir", "=https",
+         "--location", "--max-redirs", "3", "--noproxy", "*", "--max-time", "300",
+         "--max-filesize", str(size), "--user-agent", "research-crawler/1.0",
+         "--output", str(target), f"{RELEASES}/download/v{number}/{name}"],
+        stdin=subprocess.DEVNULL, capture_output=True, timeout=310, check=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    if target.stat().st_size != size:
+        raise ValueError("Incomplete release asset")

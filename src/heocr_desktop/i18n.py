@@ -13,6 +13,20 @@ from pathlib import Path
 
 STRINGS: dict[str, dict[str, str]] = {
     "en": {
+        "model_question": "Download improved models ({mb} MB)?",
+        "model_local": "Apply the improved models already on this computer?",
+        "model_apply": "Apply",
+        "model_download": "Download",
+        "model_always": "Always download",
+        "model_later": "Later",
+        "model_updates": "Model updates",
+        "automatic_install": "Automatically download signed app updates and install on quit",
+        "installer_ready": "Update ready to install when you quit",
+        "model_ask": "Ask first",
+        "model_off": "Off",
+        "model_rollback": "Restore previous models",
+        "model_restart": "Model changes take effect at next launch.",
+
         "update_available": "A new version is available",
         "update_download": "Download installer",
         "update_notes": "What’s new",
@@ -135,6 +149,20 @@ STRINGS: dict[str, dict[str, str]] = {
         "licence": "Licence",
     },
     "he": {
+        "model_question": "להוריד מודלים משופרים (\u2066{mb} MB\u2069)?",
+        "model_local": "להשתמש במודלים המשופרים שכבר במחשב?",
+        "model_apply": "אישור",
+        "model_download": "הורדה",
+        "model_always": "תמיד להוריד",
+        "model_later": "אחר כך",
+        "model_updates": "עדכוני מודלים",
+        "automatic_install": "להוריד עדכוני יישום חתומים אוטומטית ולהתקין ביציאה",
+        "installer_ready": "העדכון מוכן להתקנה ביציאה מהיישום",
+        "model_ask": "לשאול קודם",
+        "model_off": "ללא הורדות",
+        "model_rollback": "חזרה למודלים הקודמים",
+        "model_restart": "השינוי ייכנס לתוקף בהפעלה הבאה.",
+
         "update_available": "יש גרסה חדשה",
         "update_download": "הורדת קובץ ההתקנה",
         "update_notes": "מה חדש",

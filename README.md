@@ -35,7 +35,7 @@ OCR works without a connection. The optional update check is on by default. It m
 The app separates document handling from this check.
 - the window is one page passed to the system web view as a string, with a content security policy that lets it load nothing (`default-src 'none'`, `connect-src 'none'`);
 - the app's own process refuses every network connection except to itself (`engine.install_offline_guard`); a library that tried to connect would fail instead of sending anything;
-- heocr's optional model download is never called; OCR uses only the bundled models;
+- heocr's optional model download is never called; OCR uses bundled models or a locally verified [model update](docs/model-updates.md). Downloads require approval unless you choose Always download;
 - the app keeps language and update preferences, the last check time and public release metadata locally. The fixed update request uses system curl, outside the offline engine.
 
 ## Inside
@@ -94,3 +94,7 @@ Windows builds will be signed by SignPath Foundation (free code signing for open
 Apache-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 HeOCR is an open Hebrew OCR project: [github.com/HeOCR](https://github.com/HeOCR), [heocr.github.io](https://heocr.github.io).
+
+### Automatic app updates
+
+Enable automatic installation in About to download a verified installer in the background and apply it when you quit. It is off by default. If permissions or signing prevent the upgrade, use the banner’s installer link. See the [code-signing and upgrade requirements](docs/code-signing-policy.md#optional-automatic-installation). Turning off the daily check suspends automatic installation too.
