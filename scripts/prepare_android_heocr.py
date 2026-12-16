@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import platform
+import re
 import shutil
 import subprocess
 import tempfile
@@ -17,6 +18,27 @@ from assemble_resources import JNILIBS, MOBILE_RESOURCES, PINS, ROOT, heocr_whee
 
 PHOTO_RUNTIME = json.loads((ROOT / "android/photo-runtime-pins.json").read_text("utf-8"))
 PHOTO_MODELS = PHOTO_RUNTIME["models"]
+
+
+def mobile_metadata(metadata: bytes) -> bytes:
+    """Remove only the reviewed native desktop requirements from the phone wheel."""
+    # The phones run the INT8 line reader through their native bridge. The full
+    # page reader and its ZXing check are desktop-only. Keep extras and the
+    # description intact, including lines that look like dependency headers.
+    lines = metadata.splitlines(keepends=True)
+    end = next((i for i, line in enumerate(lines) if line in (b"\n", b"\r\n")), len(lines))
+    headers = lines[:end]
+    for package in (b"onnxruntime", b"zxing-cpp"):
+        requirement = re.compile(rb"Requires-Dist: " + re.escape(package) + rb"(?=[\s<>=!~(]|$)")
+        required = [line for line in headers if requirement.match(line) and b";" not in line]
+        if not required and package == b"zxing-cpp":  # 0.4.15
+            continue
+        if len(required) != 1:
+            raise ValueError(f"Review the mobile wheel recipe: {package.decode()} requirement changed")
+        if package == b"zxing-cpp" and required[0].rstrip() != b"Requires-Dist: zxing-cpp<3,>=2.3":
+            raise ValueError("Review the mobile wheel recipe: zxing-cpp requirement changed")
+        headers.remove(required[0])
+    return b"".join(headers + lines[end:])
 
 
 def stage(output=ROOT / "build" / "android-wheels", *, source=None) -> None:
@@ -35,14 +57,7 @@ def stage(output=ROOT / "build" / "android-wheels", *, source=None) -> None:
         for name, expected in PHOTO_MODELS.items():
             if hashlib.sha256(original.read(f"heocr/models_data/{name}.onnx")).hexdigest() != expected["sha256"]:
                 raise ValueError(f"HeOCR wheel contains the wrong {name}")
-        metadata = original.read(metadata_path).splitlines(keepends=True)
-        dependencies = [
-            line for line in metadata
-            if line.startswith(b"Requires-Dist: onnxruntime") and b";" not in line
-        ]
-        if len(dependencies) != 1:
-            raise ValueError("Review the mobile wheel recipe: the ONNX requirement changed")
-        metadata.remove(dependencies[0])
+        metadata = mobile_metadata(original.read(metadata_path))
         # Both apps run the detector and classifier using ncnn. Keep the released
         # code and notices, and rewrite RECORD for the mobile wheel.
         records = io.StringIO(newline="")
@@ -56,7 +71,7 @@ def stage(output=ROOT / "build" / "android-wheels", *, source=None) -> None:
                 if (name.startswith("heocr/models_data/") and name.endswith(".onnx")
                         and name.rsplit("/", 1)[-1].removesuffix(".onnx") not in PHOTO_MODELS):
                     continue
-                data = b"".join(metadata) if name == metadata_path else original.read(member)
+                data = metadata if name == metadata_path else original.read(member)
                 android.writestr(member, data)
                 digest = urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode("ascii")
                 record.writerow((name, f"sha256={digest}", len(data)))
