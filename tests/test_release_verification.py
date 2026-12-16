@@ -82,6 +82,7 @@ def test_signed_windows_payload(tmp_path):
 $ErrorActionPreference = 'Stop'
 function Get-AuthenticodeSignature($LiteralPath) {
     $exe = $LiteralPath.EndsWith('.exe')
+    if ($LiteralPath -like '*app_packages*') { throw 'Selected CLI instead of desktop' }
     $bad = ($case -eq 'msi' -and !$exe) -or ($case -eq 'exe' -and $exe)
     $key = if ($case -eq 'mismatch' -and $exe) {'second'} else {'first'}
     @{Status=$(if ($bad) {'NotSigned'} else {'Valid'}); SignerCertificate=@{Thumbprint=$key}}
@@ -96,18 +97,18 @@ function New-Object($ComObject) {
     return $model
 }
 function Start-Process($FilePath, [switch]$Wait, [switch]$PassThru, $ArgumentList) {
-    Set-Content build/verified-payload/HeOCR.exe 'fixture'
+    $app = 'build/verified-payload/PFiles64/HeOCR'
+    New-Item -ItemType Directory -Path "$app/app_packages/bin" -Force | Out-Null
+    Set-Content "$app/app_packages/bin/heocr.exe" 'cli'
+    if ($case -ne 'cli-only') { Set-Content "$app/HeOCR.exe" 'fixture' }
     return @{ExitCode=0}
 }
 function python { $global:LASTEXITCODE = 0 }
-foreach ($case in 'msi','exe','mismatch','version','valid') {
-    if (Test-Path build/verified-payload/HeOCR.exe) {
-        Remove-Item build/verified-payload/HeOCR.exe
-        Remove-Item build/verified-payload
-    }
+foreach ($case in 'msi','exe','mismatch','version','cli-only','valid') {
+    if (Test-Path build/verified-payload) { Remove-Item -Recurse build/verified-payload }
     try { & $env:VERIFY_SCRIPT -Version 0.4.16 }
     catch {
-        if ($case -eq 'valid' -or $_.Exception.Message -notmatch 'signature|signer mismatch|product version') { throw }
+        if ($case -eq 'valid' -or $_.Exception.Message -notmatch 'signature|signer mismatch|product version|one desktop launcher') { throw }
         if (Test-Path release) { throw 'Staged before verification' }
         continue
     }

@@ -27,8 +27,11 @@ $root = (New-Item -ItemType Directory -Path build/verified-payload).FullName
 $process = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -Wait -PassThru `
     -ArgumentList "/a `"$msi`" /qn /norestart TARGETDIR=`"$root`""
 if ($process.ExitCode -ne 0) { throw "MSI extraction failed with $($process.ExitCode)" }
-$apps = @(Get-ChildItem -LiteralPath $root -Recurse -File -Filter 'HeOCR.exe')
-if ($apps.Count -ne 1) { throw 'Expected one HeOCR.exe in the signed MSI' }
+# Briefcase also bundles the Python CLI as app_packages/bin/heocr.exe.
+# Select the desktop entry point in INSTALLFOLDER and reject ambiguous layouts.
+$apps = @(Get-ChildItem -LiteralPath $root -Recurse -File -Filter 'HeOCR.exe' |
+    Where-Object { $_.Directory.Name -ieq 'HeOCR' })
+if ($apps.Count -ne 1) { throw 'Expected one desktop launcher in the signed MSI' }
 $exe = $apps[0].FullName
 if ((Get-ValidSigner $exe) -ne $signer) { throw 'EXE and MSI signer mismatch' }
 python scripts/smoke_app.py $exe
