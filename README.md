@@ -78,7 +78,7 @@ python scripts/smoke_app.py macos                     # the packaged app reads e
 Instead of building Tesseract, you can download the `tesseract-<target>` artifacts of the **Tesseract** workflow into `build/tess/`.
 
 - **macOS release:** `scripts/release_mac.sh build/tess/macos-arm64 build/tess/macos-x86_64` signs with the Developer ID Application identity (hardened runtime), smoke-tests the signed app, builds and signs the DMG, and requires notarization and stapling of both the app and the DMG. See the [desktop release checklist](docs/desktop-release.md).
-- **Windows:** CI builds the MSI on `windows-latest`, smoke-tests the built app, installs the MSI silently and smoke-tests the installed app. Release builds will be signed through SignPath Foundation; see [docs/code-signing-policy.md](docs/code-signing-policy.md).
+- **Windows:** CI builds the MSI on `windows-latest`, smoke-tests the built app, installs the MSI silently and smoke-tests the installed app. Version 0.4.16 uses an unsigned MSI for manual installation; see [docs/code-signing-policy.md](docs/code-signing-policy.md).
 
 In development, without bundled resources, point the app at a local Tesseract:
 `HEOCR_DESKTOP_DEV_TESSERACT=/path/to/tesseract HEOCR_DESKTOP_DEV_TESSDATA=/path/to/tessdata python -m heocr_desktop`.
@@ -87,7 +87,7 @@ Test fixtures in `tests/fixtures/` hold invented text only (a made-up community-
 
 ## Code signing policy
 
-Windows builds will be signed by SignPath Foundation (free code signing for open source), after a manual approval for each release. The policy, the team's roles and what gets signed are in [docs/code-signing-policy.md](docs/code-signing-policy.md). macOS builds are signed with the maintainer's Apple Developer ID and notarized by Apple.
+Windows 0.4.16 is unsigned and requires manual installation. Automatic installation requires signed builds. The policy, the team's roles and what gets signed are in [docs/code-signing-policy.md](docs/code-signing-policy.md). macOS builds are signed with the maintainer's Apple Developer ID and notarized by Apple.
 
 ## Licence
 

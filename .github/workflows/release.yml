@@ -1,4 +1,4 @@
-# Sign and verify an approved main commit before tagging. A tag only promotes those bytes.
+# Verify one approved main build before tagging. Windows 0.4.16 is manual-install only.
 name: Release
 
 on:
@@ -34,13 +34,13 @@ jobs:
       VERSION: ${{ inputs.version }}
       APPROVED_COMMIT: ${{ inputs.commit }}
     steps:
-      - name: Require approved main revision and SignPath
+      - name: Require approved main revision and release policy
         shell: pwsh
         env:
           SIGNING_CONFIGURED: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_SIGNING_POLICY_SLUG != '' }}
         run: |
           if ($env:GITHUB_REF -ne 'refs/heads/main' -or $env:APPROVED_COMMIT -ne $env:GITHUB_SHA) { throw 'Expected approved main commit' }
-          if ($env:SIGNING_CONFIGURED -ne 'true') { throw 'SignPath configuration required' }
+          if ($env:VERSION -cne '0.4.16' -and $env:SIGNING_CONFIGURED -ne 'true') { throw 'SignPath configuration required' }
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -66,6 +66,7 @@ jobs:
 
       # Manual SignPath approval covers this exact MSI and the HeOCR.exe inside it.
       - name: Sign with SignPath
+        if: inputs.version != '0.4.16'
         uses: signpath/github-action-submit-signing-request@v1
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -75,7 +76,12 @@ jobs:
           github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: dist/signed
+      - name: Verify the manual Windows installer for 0.4.16
+        if: inputs.version == '0.4.16'
+        shell: pwsh
+        run: ./scripts/verify_windows.ps1 -Version $env:VERSION -Unsigned0416
       - name: Verify both signatures and exercise the signed payload
+        if: inputs.version != '0.4.16'
         shell: pwsh
         run: ./scripts/verify_windows.ps1 -Version $env:VERSION
       - run: python scripts/release_models.py "v$env:VERSION" release
@@ -107,7 +113,9 @@ jobs:
           msi="HeOCR-${GITHUB_REF_NAME#v}-windows-x64.msi"
           sha=$(sha256sum "release/$msi" | cut -d ' ' -f 1)
           jq -e --arg commit "$GITHUB_SHA" --arg tag "$GITHUB_REF_NAME" --arg sha "$sha" --arg run "$run" \
-            '.commit == $commit and .run == $run and ("v" + .version) == $tag and .msiSha256 == $sha' windows-verification.json
+            '.commit == $commit and .run == $run and ("v" + .version) == $tag and .msiSha256 == $sha and
+             (if $tag == "v0.4.16" then .windowsSigning == "unsigned-manual"
+              else .windowsSigning == "authenticode" and (.signerThumbprint | length > 0) end)' windows-verification.json
           cd release
           sha256sum --check SHA256SUMS-windows.txt
       - name: Create an unpublished draft for the existing tag

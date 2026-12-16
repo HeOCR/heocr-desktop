@@ -71,10 +71,11 @@ def test_mac_checks_embedded_app_before_writing_feed(tmp_path, monkeypatch, vali
 
 
 @pytest.mark.skipif(not shutil.which("pwsh"), reason="PowerShell unavailable")
-def test_signed_windows_payload(tmp_path):
+@pytest.mark.parametrize("manual", [False, True])
+def test_windows_payload(tmp_path, manual):
     # Run the actual release script with invented file, certificate, MSI and smoke responses.
     verifier = ROOT / "scripts/verify_windows.ps1"
-    signed = tmp_path / "dist/signed"
+    signed = tmp_path / ("dist" if manual else "dist/signed")
     signed.mkdir(parents=True)
     (signed / "HeOCR.msi").write_bytes(b"fixture")
     (tmp_path / "build").mkdir()
@@ -84,6 +85,9 @@ function Get-AuthenticodeSignature($LiteralPath) {
     $exe = $LiteralPath.EndsWith('.exe')
     if ($LiteralPath -like '*app_packages*') { throw 'Selected CLI instead of desktop' }
     $bad = ($case -eq 'msi' -and !$exe) -or ($case -eq 'exe' -and $exe)
+    if ($manual) {
+        return @{Status=$(if ($bad) {'HashMismatch'} else {'NotSigned'})}
+    }
     $key = if ($case -eq 'mismatch' -and $exe) {'second'} else {'first'}
     @{Status=$(if ($bad) {'NotSigned'} else {'Valid'}); SignerCertificate=@{Thumbprint=$key}}
 }
@@ -104,9 +108,15 @@ function Start-Process($FilePath, [switch]$Wait, [switch]$PassThru, $ArgumentLis
     return @{ExitCode=0}
 }
 function python { $global:LASTEXITCODE = 0 }
+$manual = $env:MANUAL -eq 'yes'
+if ($manual) {
+    try { & $env:VERIFY_SCRIPT -Version 0.4.17 -Unsigned0416; throw 'Accepted wrong release' }
+    catch { if ($_.Exception.Message -notmatch 'limited to 0.4.16') { throw } }
+}
 foreach ($case in 'msi','exe','mismatch','version','cli-only','valid') {
+    if ($manual -and $case -eq 'mismatch') { continue }
     if (Test-Path build/verified-payload) { Remove-Item -Recurse build/verified-payload }
-    try { & $env:VERIFY_SCRIPT -Version 0.4.16 }
+    try { & $env:VERIFY_SCRIPT -Version 0.4.16 -Unsigned0416:$manual }
     catch {
         if ($case -eq 'valid' -or $_.Exception.Message -notmatch 'signature|signer mismatch|product version|one desktop launcher') { throw }
         if (Test-Path release) { throw 'Staged before verification' }
@@ -116,7 +126,8 @@ foreach ($case in 'msi','exe','mismatch','version','cli-only','valid') {
 }
 """
     subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", script], check=True,
-                   env=dict(os.environ, VERIFY_SCRIPT=str(verifier)), cwd=tmp_path, timeout=60)
+                   env=dict(os.environ, VERIFY_SCRIPT=str(verifier), MANUAL="yes" if manual else "no"), cwd=tmp_path, timeout=60)
     receipt = json.loads((tmp_path / "windows-verification.json").read_text("utf-8"))
     assert receipt["msiSha256"] == hashlib.sha256(b"fixture").hexdigest()
-    assert receipt["signerThumbprint"] == "first"
+    assert receipt["signerThumbprint"] == (None if manual else "first")
+    assert receipt["windowsSigning"] == ("unsigned-manual" if manual else "authenticode")

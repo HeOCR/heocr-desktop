@@ -23,7 +23,7 @@ Check the [Foundation conditions](https://signpath.org/terms) and confirm applic
 | Defined roles: committers/reviewers, approvers | ✅ drafted | `docs/code-signing-policy.md` |
 | "Code signing policy" section on the home and download pages, with the SignPath attribution, the team roles and the privacy statement | ✅ live, in both languages | site |
 | Manual approval of every signing request | ✅ policy; set in SignPath's project config ("approval required") when the project exists | — |
-| Release workflow ready to submit signing requests | Requires the SignPath setup below. No unsigned fallback. | `.github/workflows/release.yml` |
+| Release workflow ready to submit signing requests | Requires the SignPath setup below. Only 0.4.16 uses a separately verified unsigned installer. A signing failure always stops a signed release. | `.github/workflows/release.yml` |
 
 Draft form answers are not in this repository; they go to the maintainer for review first.
 
