@@ -3,7 +3,9 @@ HeOCR Android handwriting line reader
 Copyright HeOCR contributors. The compact CTC reader is distilled from
 heocr-reader-handwriting v1.2. The weights are licensed under Apache-2.0.
 HeOCR adapted the student with screened Pinkas training lines and converted
-the INT8 graph to ORT for the Android CPU runtime.
+the INT8 graph to ORT for the Android CPU runtime. For this Android
+variant HeOCR reduced visual and sequence widths using generated TRAIN
+lines, retained the original stride and requantized the student to INT8.
 
 # heocr-reader-handwriting-v1.2 attribution
 

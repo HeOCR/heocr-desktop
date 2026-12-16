@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Android defaults to Print first. When a single line reads poorly, the app tries the smaller offline
+  handwriting reader (6.87 MB). You can turn it off in Reading settings. Saved choices are preserved.
+
 ### Desktop 0.4.16
 
 - Check GitHub at launch at most once per day and offer the matching installer and release notes.

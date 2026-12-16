@@ -179,8 +179,11 @@ def _attach_mobile_handwriting(doc, config) -> None:
         return result
 
     doc.__dict__[key] = SimpleNamespace(read=read)
-    # 0.4.16 uses this for block provenance. The phone runs the distilled student.
-    doc.__dict__["_handwriting_lines_tool"] = "heocr-reader-handwriting-mobile v1.0 INT8"
+    # Block provenance follows the platform's bundled student. The component records its exact hash.
+    doc.__dict__["_handwriting_lines_tool"] = (
+        "heocr-reader-handwriting-mobile v1.0 INT8" if platform == "ios"
+        else "heocr-reader-handwriting-mobile regular-stride INT8"
+    )
 
 
 def quiet_onnxruntime() -> None:
@@ -351,7 +354,7 @@ def convert(
         options = dict(
             ocr=tess is not None, tesseract=str(tess) if tess else None,
             convert=False, ocr_lang=ocr_lang, ocr_model=ocr_model,
-            # Mobile explicitly opts in to the bundled provider. Desktop keeps the released reader.
+            # Mobile passes its saved setting or platform default. Desktop keeps the released reader.
             handwriting_lines=(handwriting_reader_available() if handwriting_lines is None
                                else handwriting_lines and mobile_handwriting_available()),
         )
