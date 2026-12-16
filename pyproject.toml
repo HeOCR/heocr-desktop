@@ -18,7 +18,7 @@ dependencies = []
 [project.optional-dependencies]
 test = ["pytest>=8"]
 # The desktop app from a checkout (python -m heocr_desktop) and its unit tests.
-desktop = ["heocr==0.4.15", "numpy==2.5.5", "onnxruntime==1.23.2", "pywebview==6.2.1"]
+desktop = ["heocr==0.4.15", "numpy==2.5.5", "onnxruntime==1.23.2", "zxing-cpp==2.3.0", "pywebview==6.2.1"]
 
 [project.urls]
 Homepage = "https://heocr.github.io"
@@ -58,6 +58,7 @@ requires = [
   # heocr reads photos with these. 1.23.2 is the last onnxruntime with wheels for Intel Macs and for macOS 13.
   "numpy==2.5.5",
   "onnxruntime==1.23.2",
+  "zxing-cpp==2.3.0",
   "pypdfium2==5.15.2",
   "Pillow==13.0.0",
   "defusedxml==0.7.1",
