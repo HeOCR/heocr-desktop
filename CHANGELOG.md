@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Android now uses a 7.79 MB INT8 handwriting reader distilled from HeOCR v1.4A.
+  The new reader runs offline in both handwriting modes. Saved choices, including
+  Off, stay in place. The iPhone reader is unchanged.
+
 ## 0.4.16
 
 Built on [HeOCR 0.4.16](https://github.com/HeOCR/heocr/tree/v0.4.16).
