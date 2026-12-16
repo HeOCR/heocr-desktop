@@ -244,7 +244,8 @@ def _default_no_worse(path: Path) -> dict:
     return entry
 
 
-def run(folder: str, *, resources: Path | None = None, learned_photos: bool = True) -> int:
+def run(folder: str, *, resources: Path | None = None, learned_photos: bool = True,
+        check_worksheet: bool = False) -> int:
     """Run fixture and font licence checks using the packaged app's resources."""
     if resources is None:
         resources = engine.RESOURCES
@@ -311,7 +312,7 @@ def run(folder: str, *, resources: Path | None = None, learned_photos: bool = Tr
         report["files"][name] = entry
         if sys.stdout is not None:  # a Windows GUI app may have no console at all
             print(name, "OK" if not entry["problems"] else entry["problems"], flush=True)
-    if problems := _runtime_problems() + (_worksheet_runtime_problems() if learned_photos else []):
+    if problems := _runtime_problems() + (_worksheet_runtime_problems() if check_worksheet else []):
         report["runtime"] = problems
         failures += 1
     if menu.enabled():

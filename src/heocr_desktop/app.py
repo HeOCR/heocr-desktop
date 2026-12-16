@@ -445,7 +445,7 @@ def main() -> None:
     if smoke:
         from heocr_desktop.smoke import run
 
-        sys.exit(run(smoke))
+        sys.exit(run(smoke, check_worksheet=True))
 
     import webview
 
