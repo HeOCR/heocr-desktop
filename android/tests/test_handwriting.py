@@ -30,7 +30,8 @@ def test_packaged_handwriting_fallback(tmp_path, monkeypatch):
         draw.line(stroke, fill="#322c26", width=3, joint="curve")
     image.rotate(-3, fillcolor="#dfd7cc").save(path, quality=88)
     # Check native model creation directly before heocr's fallback can handle an error.
-    factory, _ = engine._mobile_handwriting
+    factory, pin = engine._mobile_handwriting
+    assert pin == "5f43e0ddb603a82d303202b3aa5e7a8efee45b673ce0514b61e6842b4899c9fc"
     reader = factory()
     with Image.open(path) as photo:
         text, confidence = reader.read(photo)
@@ -43,7 +44,7 @@ def test_packaged_handwriting_fallback(tmp_path, monkeypatch):
     off = engine.convert(path, handwriting_lines=False)
     on = engine.convert(path, handwriting_lines=True)
     assert component not in off.doc.components
-    assert component in on.doc.components, (on.doc.flags, on.doc.pages[0].signals)
+    assert on.doc.components.get(component) == f"sha256:{pin}", (on.doc.flags, on.doc.pages[0].signals)
     assert on.doc.pages[0].signals["handwriting_lines"]["reason"] == "line_crop_weak"
     assert not any("handwriting_reader_failed" in page.flags for page in on.doc.pages)
 

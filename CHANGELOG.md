@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Android ships a smaller offline handwriting line reader (6.87 MB). Handwriting stays off by default.
+
 ### Desktop 0.4.16
 
 - Check GitHub at launch at most once per day and offer the matching installer and release notes.

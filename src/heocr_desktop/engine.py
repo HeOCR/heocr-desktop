@@ -179,8 +179,11 @@ def _attach_mobile_handwriting(doc, config) -> None:
         return result
 
     doc.__dict__[key] = SimpleNamespace(read=read)
-    # 0.4.16 uses this for block provenance. The phone runs the distilled student.
-    doc.__dict__["_handwriting_lines_tool"] = "heocr-reader-handwriting-mobile v1.0 INT8"
+    # Block provenance follows the platform's bundled student. The component records its exact hash.
+    doc.__dict__["_handwriting_lines_tool"] = (
+        "heocr-reader-handwriting-mobile v1.0 INT8" if platform == "ios"
+        else "heocr-reader-handwriting-mobile regular-stride INT8"
+    )
 
 
 def quiet_onnxruntime() -> None:

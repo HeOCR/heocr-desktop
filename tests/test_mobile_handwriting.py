@@ -18,21 +18,44 @@ from heocr_mobile import ios_tesseract, preferences, screens
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_same_mobile_graph_and_released_decoder():
-    pins = json.loads((ROOT / "android/handwriting/pins.json").read_bytes())
-    for platform in ("android", "ios"):
-        directory = ROOT / platform / "handwriting"
-        assert json.loads((directory / "pins.json").read_bytes()) == pins
-        assert hashlib.sha256((directory / "reader.ort").read_bytes()).hexdigest() == pins["model_sha256"]
+@pytest.mark.parametrize("platform, expected_size, expected_pin", [
+    ("android", 6_874_224, "5f43e0ddb603a82d303202b3aa5e7a8efee45b673ce0514b61e6842b4899c9fc"),
+    ("ios", 8_054_968, "28775dc92a94c50fbdeaec26148920435533af69a356779abc680541487248b9"),
+])
+def test_platform_graph_and_released_decoder(platform, expected_size, expected_pin):
+    directory = ROOT / platform / "handwriting"
+    pins = json.loads((directory / "pins.json").read_bytes())
+    graph = directory / "reader.ort"
+    assert graph.stat().st_size == expected_size
+    assert hashlib.sha256(graph.read_bytes()).hexdigest() == pins["model_sha256"] == expected_pin
     for key, suffix in (("alphabet", "alphabet.json"), ("priors", "priors.json.gz")):
         asset = bundled_dir() / f"heocr_lines_handwriting.{suffix}"
         assert hashlib.sha256(asset.read_bytes()).hexdigest() == pins[f"{key}_sha256"]
 
 
+def test_mobile_runtime_pins_stay_in_sync():
+    android, ios = (json.loads((ROOT / platform / "handwriting/pins.json").read_bytes())
+                    for platform in ("android", "ios"))
+    for key in ("format", "onnxruntime_version", "onnxruntime_commit"):
+        assert android[key] == ios[key]
+
+
+@pytest.mark.parametrize("platform, variant", [("android", "regular-stride"), ("ios", "v1.0")])
+def test_mobile_provenance(monkeypatch, platform, variant):
+    pin = json.loads((ROOT / platform / "handwriting/pins.json").read_bytes())["model_sha256"]
+    doc = SimpleNamespace(components={})
+    monkeypatch.setattr(engine.sys, "platform", platform)
+    engine._attach_mobile_handwriting(doc, (lambda: SimpleNamespace(read=lambda image: ("", 0.0)), pin))
+    assert doc._handwriting_lines_tool == f"heocr-reader-handwriting-mobile {variant} INT8"
+    assert not doc.components
+    doc._handwriting_lines_reader.read(None)
+    assert doc.components == {f"handwriting_reader:heocr-{platform}-int8": f"sha256:{pin}"}
+
+
 @pytest.mark.parametrize("lang", ["he", "en"])
 def test_handwriting_order(tmp_path, monkeypatch, lang):
     def menu(choices, installed=True):
-        files = [("handwriting", 8054968)] if installed else []
+        files = [("handwriting", 6_874_224)] if installed else []
         return screens.settings(screens.strings(lang), lang, choices, files, 0, 0, False)
 
     (tmp_path / "reading.json").write_text('{"handwriting":true}')
@@ -105,7 +128,7 @@ def test_mobile_first_pass(tmp_path, monkeypatch, text):
     assert "handwriting_reader:heocr-android-int8" in result.doc.components
     if text:
         assert result.doc.text.strip() == text
-        assert result.doc.blocks[0].tool == "heocr-reader-handwriting-mobile v1.0 INT8"
+        assert result.doc.blocks[0].tool == "heocr-reader-handwriting-mobile regular-stride INT8"
         assert result.doc.pages[0].signals["handwriting_auto_line"]["chosen"]
     else:
         assert not result.doc.text.strip()
