@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the pinned handwriting payload and its compressed size, and the scan-table detector, in an Android APK."""
+"""Check the pinned handwriting payload and its compressed size, and the table models and theirs, in an Android APK."""
 
 import argparse
 import hashlib
@@ -10,6 +10,8 @@ from pathlib import Path
 
 PINS = Path(__file__).resolve().parents[1] / "android/handwriting/pins.json"
 BUDGET = 10_000_000
+# The table cell reader keeps heocr's float16 weights (int8 changed 3% of cell readings): 15.6 MB compressed.
+TABLE_READER_BUDGET = 16_000_000
 RESOURCES = "heocr_mobile/resources/"
 GRAPH = RESOURCES + "models/handwriting/"
 MODELS = "heocr/models_data/heocr_lines_handwriting."
@@ -57,10 +59,10 @@ def check_apk(path):
             total += sum(packed_size(wheel, "heocr/models_data/" + name) for name in (
                 "LICENSE.heocr_lines_handwriting", "NOTICE.heocr_lines_handwriting",
             ))
-            check_tables(code, wheel)
+            reader = check_tables(code, wheel)
     if total > BUDGET:
         raise ValueError(f"Handwriting payload uses {total:,} bytes; maximum is {BUDGET:,}")
-    return total
+    return total, reader
 
 
 def check_tables(code, wheel):
@@ -72,6 +74,12 @@ def check_tables(code, wheel):
         raise ValueError("Scan-table graph in the APK differs from its pin")
     if hashlib.sha256(wheel.read("heocr/models_data/scan_tables.onnx")).hexdigest() != pins["source_onnx_sha256"]:
         raise ValueError("The APK's heocr carries another scan-table detector than the bundled graph")
+    if hashlib.sha256(code.read(TABLES + "table_reader.ort")).hexdigest() != pins["table_reader"]["model_sha256"]:
+        raise ValueError("Table cell reader graph in the APK differs from its pin")
+    size = packed_size(code, TABLES + "table_reader.ort")
+    if size > TABLE_READER_BUDGET:
+        raise ValueError(f"Table cell reader uses {size:,} bytes; maximum is {TABLE_READER_BUDGET:,}")
+    return size
 
 
 if __name__ == "__main__":
@@ -79,7 +87,8 @@ if __name__ == "__main__":
     parser.add_argument("apk", type=Path)
     args = parser.parse_args()
     try:
-        size = check_apk(args.apk)
+        size, reader = check_apk(args.apk)
     except (KeyError, ValueError, zipfile.BadZipFile) as error:
         parser.exit(1, f"Handwriting APK check failed: {error}\n")
-    print(f"Handwriting APK payload {size:,} / {BUDGET:,} bytes; full APK {args.apk.stat().st_size:,} bytes")
+    print(f"Handwriting APK payload {size:,} / {BUDGET:,} bytes; table cell reader {reader:,} / {TABLE_READER_BUDGET:,} "
+          f"bytes; full APK {args.apk.stat().st_size:,} bytes")

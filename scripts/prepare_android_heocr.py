@@ -19,6 +19,7 @@ from assemble_resources import JNILIBS, MOBILE_RESOURCES, PINS, ROOT, heocr_whee
 PHOTO_RUNTIME = json.loads((ROOT / "android/photo-runtime-pins.json").read_text("utf-8"))
 PHOTO_MODELS = PHOTO_RUNTIME["models"]
 TABLE_DETECTOR = "heocr/models_data/scan_tables.onnx"
+TABLE_FILES = ("scan_tables.ort", "table_reader.ort", "pins.json")
 
 
 def mobile_metadata(metadata: bytes) -> bytes:
@@ -139,18 +140,22 @@ def stage_handwriting_model(resources, *, prefix):
 
 
 def stage_tables_model(resources):
-    """Stage the phones' ORT copy of the scan-table detector and check its content hash."""
+    """Stage the phones' ORT copies of the scan-table detector and the table cell reader; check their hashes."""
     source = ROOT / "android" / "tables"
     pins = json.loads((source / "pins.json").read_text("utf-8"))
     if sha256(source / "scan_tables.ort") != pins["model_sha256"]:
         raise ValueError("Scan-table detector graph differs from its pin")
+    if sha256(source / "table_reader.ort") != pins["table_reader"]["model_sha256"]:
+        raise ValueError("Table cell reader graph differs from its pin")
     target = resources / "models/tables"
     target.mkdir(parents=True, exist_ok=True)
-    for name in ("scan_tables.ort", "pins.json"):
+    for name in TABLE_FILES:
         shutil.copyfile(source / name, target / name)
     licences = resources / "licenses"
     licences.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source / "NOTICE", licences / "scan-tables-NOTICE.txt")
+    for part in ("LICENSE", "NOTICE", "CREDITS"):
+        shutil.copyfile(source / f"table_reader-{part}.txt", licences / f"table-reader-{part}.txt")
 
 
 def stage_handwriting():
@@ -161,7 +166,7 @@ def stage_handwriting():
     if not any(path.is_file() for path in libraries):
         for name in ("reader.ort", "pins.json"):
             (target / name).unlink(missing_ok=True)
-        for name in ("scan_tables.ort", "pins.json"):
+        for name in TABLE_FILES:
             (MOBILE_RESOURCES / "models" / "tables" / name).unlink(missing_ok=True)
         return
     if not all(path.is_file() for path in libraries):
