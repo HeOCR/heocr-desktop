@@ -4,5 +4,16 @@
   "onnxruntime_commit": "fab30a46491a40f5e4c968b80e8a59acbbb91b53",
   "name": "heocr-scan-table-detector-v1.3",
   "source_onnx_sha256": "18c081c0cfd0834b3e9a709f0eccd6e722bb6626fa74e1ea569b4a9b2e16dfaa",
-  "model_sha256": "0413dff3f173d4a89556220dfe94fd163a2f51139003d20ca0795a0fc7654529"
+  "model_sha256": "0413dff3f173d4a89556220dfe94fd163a2f51139003d20ca0795a0fc7654529",
+  "table_reader": {
+    "name": "heocr-reader-table-v1.0",
+    "heocr_name": "heocr_lines_table",
+    "source_onnx_sha256": "179904567a8c16b993443de443217669d3621c8356bc6e2144593c6936c2c34a",
+    "source_revision": "05c21f4acf64d4280a173982b57d9fd8080697e1",
+    "model_sha256": "7e50dd0dda69690e237e43265c91ccc82a949a5d3eed982014d91b68324d440c",
+    "optimization_level": "disable",
+    "height": 48,
+    "min_confidence": 0.94,
+    "alphabet": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~£§°±²·¼½¾×÷ְֱֲֳִֵֶַָֹֺֻּ־ׁׂ׃ׇאבגדהוזחטיךכלםמןנסעףפץצקרשת׳״–—‘’“”„•…₪€⅓≤≥☐☑☒"
+  }
 }
