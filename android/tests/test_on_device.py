@@ -51,7 +51,8 @@ def test_preview_engine_and_modern_hebrew_model():
     assert hashlib.sha256(weights.read_bytes()).hexdigest() == (
         "17b957f3998d334efda3208bdd49e334e7c4d4da760291e73fec7b013d5ca680"
     )
-    assert {path.stem for path in weights.parent.glob("*.onnx")} == {"ppocrv5_mobile_det", "orient-v1"}
+    # The photo models (run with ncnn) and the scan-table detector (its pin; the phone runs an ORT copy).
+    assert {path.stem for path in weights.parent.glob("*.onnx")} == {"ppocrv5_mobile_det", "orient-v1", "scan_tables"}
     result = engine.convert(FIXTURES / "garden-scan.jpg", model="modern")
     assert result.kind == "ok"
     assert "heocr_modern_measured" in view.ocr_models(result.doc)
