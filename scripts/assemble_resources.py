@@ -163,6 +163,18 @@ def heocr_wheel(*, mobile: bool = False) -> Path:
     key = "heocr_mobile_wheel" if mobile else "heocr_wheel"
     pin = PINS[key]
     name = f"heocr-{pin['version']}-py3-none-any.whl"
+    if mobile and pin.get("prestage"):
+        # ci/prestage-* branches only, never merged: heocr's release commit is not tagged or on PyPI yet, so the
+        # mobile builds use the same wheel the desktop builds from that commit (scripts/prebuild_wheels.py).
+        from prebuild_wheels import PIN as desktop_pin, build_heocr
+
+        if desktop_pin.get("commit") != pin["commit"]:
+            sys.exit("prestage: heocr_wheel and heocr_mobile_wheel must name the same commit")
+        wheel = ROOT / "build" / "wheels" / name
+        if not wheel.is_file():
+            wheel.parent.mkdir(parents=True, exist_ok=True)
+            build_heocr(wheel.parent)
+        return with_companions(wheel)
     if mobile:
         return with_companions(model(name, published_heocr_wheel(pin)))
     project = (ROOT / "pyproject.toml").read_text("utf-8").split("[tool.briefcase.app.heocr_mobile]")[0]

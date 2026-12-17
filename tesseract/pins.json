@@ -111,14 +111,13 @@
     }
   },
   "heocr_wheel": {
-    "version": "0.4.16",
-    "url": "https://files.pythonhosted.org/packages/46/e2/cc1691721dafa3b3e160df6b49c6135722442b486823711d9766c22d0647/heocr-0.4.16-py3-none-any.whl",
-    "sha256": "c0bce78b2cf96c294ff3d9c23803ce3ab0364f26bb967a2ad2765a906ff981ab"
+    "version": "0.4.17",
+    "commit": "e6a8d08f6e2e77ba6ac069df6d668fb9447aca52"
   },
   "heocr_mobile_wheel": {
-    "version": "0.4.16",
-    "commit": "d97284ba754705d4c8068e35e1c0aaa1cd06cf89",
-    "sha256": "c0bce78b2cf96c294ff3d9c23803ce3ab0364f26bb967a2ad2765a906ff981ab"
+    "version": "0.4.17",
+    "commit": "e6a8d08f6e2e77ba6ac069df6d668fb9447aca52",
+    "prestage": true
   },
   "desktop_heocr_model_refs": {
     "modern": {
@@ -188,11 +187,31 @@
       "licence": "Apache-2.0",
       "notice": {
         "file": "NOTICE.heocr_lines_handwriting",
-        "sha256": "40e48b8ad2e1ac2e8870ffa72f9deb25b2e890d778e0692bb5deedb75633c426"
+        "sha256": "176c944af222fc4164bffd7642d59effecbb86d5180ffc7f51786c0f6342fd06"
       },
       "license": {
         "file": "LICENSE.heocr_lines_handwriting",
         "sha256": "da0d7089f8a95029e024c7f09e7172220b7525244d9076dfea0b309be661fb62"
+      }
+    },
+    "heocr_lines_table": {
+      "revision": "05c21f4acf64d4280a173982b57d9fd8080697e1",
+      "url": "https://huggingface.co/HeOCR/heocr-reader-table/resolve/05c21f4acf64d4280a173982b57d9fd8080697e1/heocr-reader-table-v1.0.onnx",
+      "sha256": "179904567a8c16b993443de443217669d3621c8356bc6e2144593c6936c2c34a",
+      "size": 16933301,
+      "bundled": false,
+      "licence": "Apache-2.0",
+      "notice": {
+        "url": "https://huggingface.co/HeOCR/heocr-reader-table/resolve/05c21f4acf64d4280a173982b57d9fd8080697e1/NOTICE",
+        "sha256": "ae5497dfa3640bf6bee66d6702608be593f146e580176e91d1d5e1fc1e639c39"
+      },
+      "credits": {
+        "url": "https://huggingface.co/HeOCR/heocr-reader-table/resolve/05c21f4acf64d4280a173982b57d9fd8080697e1/CREDITS.heocr_lines_modern.txt",
+        "sha256": "79119a28371edc8a914f7b666fe362044bf097594f802080a99ff3ddf23205ff"
+      },
+      "license": {
+        "url": "https://huggingface.co/HeOCR/heocr-reader-table/resolve/05c21f4acf64d4280a173982b57d9fd8080697e1/LICENSE",
+        "sha256": "c95bae1d1ce0235ecccd3560b772ec1efb97f348a79f0fbe0a634f0c2ccefe2c"
       }
     }
   },
