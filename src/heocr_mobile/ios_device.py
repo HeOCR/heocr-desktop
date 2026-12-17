@@ -48,6 +48,10 @@ def prepare():
     configure_handwriting(frameworks / "onnxruntime.framework/onnxruntime",
                           frameworks / "HeOCRHandwriting.framework/HeOCRHandwriting",
                           RESOURCES / "models/handwriting")
+    from heocr_mobile.tables import configure as configure_tables
+
+    configure_tables(frameworks / "onnxruntime.framework/onnxruntime",
+                     frameworks / "HeOCRHandwriting.framework/HeOCRHandwriting", RESOURCES / "models/tables")
     executable = frameworks / "Tesseract.framework/Tesseract"
     install(executable)
     engine.configure(tesseract=executable, tessdata=RESOURCES / "tessdata")

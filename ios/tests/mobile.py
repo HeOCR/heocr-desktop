@@ -228,6 +228,20 @@ class SmokeApp(HeOCR):
         self.set_handwriting("off")
         assert not self.choices.handwriting and not self.choices.handwriting_auto_line
 
+    def check_tables(self):
+        # The scan-table detector runs from its ORT copy through the handwriting bridge.
+        from heocr.pdf import scantables
+
+        assert scantables.available()
+        session = scantables._session(scantables.PATH)
+        heat, boxes = session.run(["center_logits", "box_ltrb"], {
+            "page_ink": np.zeros((1, 1, scantables.HEIGHT, scantables.WIDTH), dtype=np.float32),
+            "pair_features": np.zeros((1, 68), dtype=np.float32)})
+        rows, cols = scantables.HEIGHT // scantables.STRIDE, scantables.WIDTH // scantables.STRIDE
+        assert heat.shape == (1, 1, rows, cols) and boxes.shape == (1, 4, rows, cols)
+        assert np.isfinite(heat).all() and np.isfinite(boxes).all()
+        assert scantables.detect(Image.new("L", (1240, 1754), 255)) == []
+
     async def exercise(self):
         try:
             # The Swift item-provider checks staged these in the installed App Group.
@@ -294,6 +308,7 @@ class SmokeApp(HeOCR):
             await self.photo_text_matches_desktop()
             print("HEOCR_IOS_VISIONKIT_HANDOFF_OK", flush=True)
             self.check_handwriting()
+            self.check_tables()
             print("HEOCR_IOS_HANDWRITING_OK", flush=True)
             print("HEOCR_IOS_SMOKE_OK", flush=True)
         except Exception:

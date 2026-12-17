@@ -18,6 +18,7 @@ from assemble_resources import JNILIBS, MOBILE_RESOURCES, PINS, ROOT, heocr_whee
 
 PHOTO_RUNTIME = json.loads((ROOT / "android/photo-runtime-pins.json").read_text("utf-8"))
 PHOTO_MODELS = PHOTO_RUNTIME["models"]
+TABLE_DETECTOR = "heocr/models_data/scan_tables.onnx"
 
 
 def mobile_metadata(metadata: bytes) -> bytes:
@@ -58,7 +59,8 @@ def stage(output=ROOT / "build" / "android-wheels", *, source=None) -> None:
             if hashlib.sha256(original.read(f"heocr/models_data/{name}.onnx")).hexdigest() != expected["sha256"]:
                 raise ValueError(f"HeOCR wheel contains the wrong {name}")
         metadata = mobile_metadata(original.read(metadata_path))
-        # Both apps run the detector and classifier using ncnn. Keep the released
+        # Both apps run the detector and classifier using ncnn, and the scan-table detector from an ORT copy
+        # pinned to the wheel's file (heocr checks that file before using the detector). Keep the released
         # code and notices, and rewrite RECORD for the mobile wheel.
         records = io.StringIO(newline="")
         record = csv.writer(records, lineterminator="\n")
@@ -69,7 +71,8 @@ def stage(output=ROOT / "build" / "android-wheels", *, source=None) -> None:
                 if name == record_path:
                     continue
                 if (name.startswith("heocr/models_data/") and name.endswith(".onnx")
-                        and name.rsplit("/", 1)[-1].removesuffix(".onnx") not in PHOTO_MODELS):
+                        and name.rsplit("/", 1)[-1].removesuffix(".onnx") not in PHOTO_MODELS
+                        and name != TABLE_DETECTOR):
                     continue
                 data = metadata if name == metadata_path else original.read(member)
                 android.writestr(member, data)
@@ -135,6 +138,21 @@ def stage_handwriting_model(resources, *, prefix):
     shutil.copyfile(source / "NOTICE", licences / f"{prefix}-handwriting-NOTICE.txt")
 
 
+def stage_tables_model(resources):
+    """Stage the phones' ORT copy of the scan-table detector and check its content hash."""
+    source = ROOT / "android" / "tables"
+    pins = json.loads((source / "pins.json").read_text("utf-8"))
+    if sha256(source / "scan_tables.ort") != pins["model_sha256"]:
+        raise ValueError("Scan-table detector graph differs from its pin")
+    target = resources / "models/tables"
+    target.mkdir(parents=True, exist_ok=True)
+    for name in ("scan_tables.ort", "pins.json"):
+        shutil.copyfile(source / name, target / name)
+    licences = resources / "licenses"
+    licences.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source / "NOTICE", licences / "scan-tables-NOTICE.txt")
+
+
 def stage_handwriting():
     """Bundle the pinned ORT weights only when the reduced Android runtime was built."""
     jni = JNILIBS / "arm64-v8a"
@@ -143,10 +161,13 @@ def stage_handwriting():
     if not any(path.is_file() for path in libraries):
         for name in ("reader.ort", "pins.json"):
             (target / name).unlink(missing_ok=True)
+        for name in ("scan_tables.ort", "pins.json"):
+            (MOBILE_RESOURCES / "models" / "tables" / name).unlink(missing_ok=True)
         return
     if not all(path.is_file() for path in libraries):
         raise ValueError("Build both Android handwriting libraries before staging the reader")
     stage_handwriting_model(MOBILE_RESOURCES, prefix="android")
+    stage_tables_model(MOBILE_RESOURCES)
     licences = MOBILE_RESOURCES / "licenses"
     notices = ROOT / "build" / "ort-min" / "student" / "notices"
     for name in ("onnxruntime-LICENSE.txt", "onnxruntime-ThirdPartyNotices.txt"):
