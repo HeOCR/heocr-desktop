@@ -1,1 +1,1 @@
-Try a printed scan with footnotes or a numeric table. Check reading order and compare small boxed fields with the original. Try opening a page from Files, then sharing the result. Handwriting remains optional.
+Try a scanned page with a ruled table, a numeric sheet or a form. Check the cell text against the original. Try a two-column page and check that paragraphs are not cut in two. Handwriting remains optional.
