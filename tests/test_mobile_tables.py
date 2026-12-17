@@ -35,8 +35,8 @@ def test_graph_matches_its_pins_and_the_released_detector():
 
 def test_runtime_config_has_the_detector_operators():
     config = (ROOT / "android/ort-min/configs/student.required_operators_and_types.config").read_text("utf-8")
-    for needed in ('Sigmoid{"inputs": {"0": ["float"]}}', 'Gemm{"inputs": {"0": ["float"]}}',
-                   'QuantizeLinear{"outputs": {"0": ["int8_t", "uint8_t"]}}',
+    for needed in ('QLinearConv{"inputs": {"0": ["int8_t"]}}', 'Sigmoid{"inputs": {"0": ["float"]}}',
+                   'Gemm{"inputs": {"0": ["float"]}}', 'QuantizeLinear{"outputs": {"0": ["int8_t", "uint8_t"]}}',
                    'DequantizeLinear{"inputs": {"0": ["int32_t", "int8_t", "uint8_t"]}}'):
         assert needed in config
 

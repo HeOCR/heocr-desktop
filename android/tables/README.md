@@ -15,22 +15,28 @@ the handwriting reader (`android/handwriting/reader.c`, `heocr_ort_run`). The sa
 
 ## Making the graph
 
-Convert the released ONNX file with ONNX Runtime 1.32.0, the same way as the handwriting reader:
+Convert the released ONNX file with ONNX Runtime 1.32.0. Use the `extended` level, not the handwriting reader's
+`basic`: it fuses the int8 convolutions (QLinearConv) as the desktop runtime does, so the phones get the same scores.
 
 ```bash
-ORT_CONVERT_ONNX_MODELS_TO_ORT_OPTIMIZATION_LEVEL=basic python -m onnxruntime.tools.convert_onnx_models_to_ort \
+ORT_CONVERT_ONNX_MODELS_TO_ORT_OPTIMIZATION_LEVEL=extended python -m onnxruntime.tools.convert_onnx_models_to_ort \
   --target_platform arm --optimization_style Fixed --enable_type_reduction <directory with scan_tables.onnx>
 ```
 
-Rename `scan_tables.basic.ort` to `scan_tables.ort` and update `model_sha256` in `pins.json`. Regenerate
+Rename `scan_tables.extended.ort` to `scan_tables.ort` and update `model_sha256` in `pins.json`. Regenerate
 `android/ort-min/configs/student.required_operators_and_types.config` from this graph and both handwriting graphs
 (`onnxruntime.tools.ort_format_model.create_config_from_models`, with type reduction), because both apps build their
 runtime from it.
 
 ## Checks
 
-On 41 invented pages (ruled and partly ruled tables, prose, a blank page), the bridge with this graph found the
-same tables as heocr 0.4.16 with the ONNX file. Centre probabilities differed by at most 0.0021, box values by at
-most 0.0101, and link logits by 0. The ORT copy keeps the quantize and dequantize steps that the desktop runtime
-fuses. `android/tests/test_tables.py` checks the APK's detector on an invented ruled table against the desktop
-result. The iPhone smoke runs the graph through the bridge.
+The bridge with this graph (built against ONNX Runtime 1.32.0 on an arm64 Mac) gave the same tables, scores and boxes
+as heocr 0.4.16 with the ONNX file, to the last digit, on 40 real scanned pages and 41 invented ones:
+
+- 40 pages from two public-domain scans of US Statistical Abstracts (1902, 1914, archive.org). heocr found 25
+  tables on 25 pages; centre probabilities and box outputs matched exactly.
+- 41 invented pages (ruled and partly ruled tables, prose, a blank page); link logits for invented pairs matched too.
+
+A `basic` graph keeps the int8 steps unfused. On the real pages it differed by up to 0.044 in centre probability and
+found one more table, scoring 0.254 against heocr's 0.25 threshold. `android/tests/test_tables.py` checks the APK's
+detector on an invented ruled table against the desktop result. The iPhone smoke runs the graph through the bridge.

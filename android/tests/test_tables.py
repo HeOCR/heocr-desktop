@@ -7,7 +7,7 @@ from heocr.pdf import scantables
 from heocr_mobile import device
 
 # heocr 0.4.16's detector (ONNX Runtime 1.32.0, macOS arm64) on this page: one table, score 0.718,
-# box [83, 284, 1150, 899]. The phone runs an ORT-format copy whose scores differ by at most about 0.002.
+# box [83, 284, 1150, 899]. The ORT copy gives the same on that Mac; the margins allow for the phone's CPU.
 EXPECTED_SCORE, EXPECTED_BOX = 0.718, (83, 284, 1150, 899)
 
 
@@ -36,8 +36,8 @@ def test_packaged_scan_table_detector():
     assert scantables.available()
     assert scantables.detect(Image.new("L", (1240, 1754), 255)) == []
     (score, box), = scantables.detect(invented_table_page())
-    assert abs(score - EXPECTED_SCORE) < 0.02
-    assert max(abs(a - b) for a, b in zip(box, EXPECTED_BOX)) < 12
+    assert abs(score - EXPECTED_SCORE) < 0.01
+    assert max(abs(a - b) for a, b in zip(box, EXPECTED_BOX)) < 6
     session = scantables._session(scantables.PATH)
     links, = session.run(["continuation_logit"], {
         "page_ink": np.zeros((1, 1, scantables.HEIGHT, scantables.WIDTH), dtype=np.float32),

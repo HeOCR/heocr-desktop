@@ -4,5 +4,5 @@
   "onnxruntime_commit": "fab30a46491a40f5e4c968b80e8a59acbbb91b53",
   "name": "heocr-scan-table-detector-v1.3",
   "source_onnx_sha256": "18c081c0cfd0834b3e9a709f0eccd6e722bb6626fa74e1ea569b4a9b2e16dfaa",
-  "model_sha256": "bf19e5aa0fa7a806e6a4d60a401a4772daf16d705c346c8c10d0b8c5212fcbb1"
+  "model_sha256": "0413dff3f173d4a89556220dfe94fd163a2f51139003d20ca0795a0fc7654529"
 }
