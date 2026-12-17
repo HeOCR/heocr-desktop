@@ -1,0 +1,1 @@
+Tables on scanned pages are now found and their cells read by a dedicated table reader, offline. Android uses a new 7.79 MB handwriting reader. Fewer paragraphs are cut in two. OCR runs on your device.

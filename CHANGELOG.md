@@ -2,9 +2,27 @@
 
 ## Unreleased
 
+## 0.4.17
+
+Built on [HeOCR 0.4.17](https://github.com/HeOCR/heocr/tree/v0.4.17).
+
+- Table cells on modern scans are read by heocr-reader-table v1.0 (16.9 MB). The desktop app ships the
+  model at its pinned revision, so nothing is downloaded on first use. Fewer paragraphs are cut in two on
+  scanned pages, across columns and in PDF text layers. Word output keeps heading and list numbers after a
+  manual page break. Short ruled fields on scanned forms are kept again (they could be lost in 0.4.16). The
+  handwriting word prior now comes from public-domain and CC0 texts.
+
 - Android now uses a 7.79 MB INT8 handwriting reader distilled from HeOCR v1.4A.
   The new reader runs offline in both handwriting modes. Saved choices, including
   Off, stay in place. The iPhone reader is unchanged.
+
+- Android and iPhone find tables on scanned pages with heocr's scan-table detector (v1.3) and read their cells
+  with heocr-reader-table v1.0, both bundled as reduced ONNX Runtime graphs. The phone cell reader gives the
+  same text as the desktop on the tested cells.
+
+- The welcome and About screens say that reading is offline and name the daily update check.
+
+See the [release notes](docs/release-notes/0.4.17.md).
 
 ## 0.4.16
 
