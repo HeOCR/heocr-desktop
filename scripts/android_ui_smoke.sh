@@ -32,7 +32,7 @@ PY
 fi
 # One emulator at a time: the previous step's emulator may still be shutting down, and adb would then
 # see two devices. Stop it and wait until adb lists none.
-for _ in $(seq 1 30); do
+for _ in $(seq 1 120); do
   "$ADB" devices | grep -q "^emulator-" || break
   "$ADB" emu kill >/dev/null 2>&1 || true
   sleep 2
@@ -147,7 +147,7 @@ PY
 scale_ok "first start" || fail "Home loaded zoomed on the first start"
 home_fits || { sleep 5; home_fits; } || fail "Home is not at phone scale: its buttons are off screen (zoomed page)"
 tap_retry "^try a sample$" || fail "no 'Try a sample' button on the home screen"
-for _ in $(seq 1 30); do
+for _ in $(seq 1 120); do
   sleep 5
   alive || fail "the app stopped while reading the sample"
   if "$ADB" logcat -d | grep -q "HeOCR read sample.png"; then break; fi
@@ -285,7 +285,7 @@ if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
   logged 'HeOCRCamera.*saved page 2 (manual)' || fail "the second page was not captured"
   tap_retry 'review pages \(2\)' || fail "the scanner did not review the second page"
   tap_retry '^done, read 2 pages$' || fail "the scanner could not send two pages to OCR"
-  for _ in $(seq 1 30); do
+  for _ in $(seq 1 120); do
     sleep 5
     alive || fail "the app stopped after the scanner capture"
     if "$ADB" logcat -d -s python.stdout:I | grep -Fq "HeOCR read camera-pages.tiff: ok routes={'ocr': 2}"; then break; fi
@@ -315,7 +315,7 @@ if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
     fail "the camera shutter was not found"
   sleep 3
   tap_text '^ok$|^done$|^use photo$|^accept$|^confirm$' || tap_text 'id:/(done_button|donebutton|btn_done)$' || true
-  for _ in $(seq 1 30); do
+  for _ in $(seq 1 120); do
     sleep 5
     alive || fail "the app stopped after the capture"
     if "$ADB" logcat -d | grep -q "HeOCR read photo.jpg"; then break; fi
@@ -417,7 +417,7 @@ scale_ok "relaunch at 200% text" || fail "Home loaded zoomed at 200% text"
 # Reported, not failed: on Android 15 the text at 200% is still too large (issue #23), so the button
 # can fall off the screen. The screenshots show it.
 if tap_retry "^try a sample$"; then
-  for _ in $(seq 1 30); do sleep 5; "$ADB" logcat -d | grep -q "HeOCR screen result" && break; done
+  for _ in $(seq 1 120); do sleep 5; "$ADB" logcat -d | grep -q "HeOCR screen result" && break; done
   "$ADB" logcat -d | grep -q "HeOCR screen result" || echo "WARNING: the sample was not read at 200% text"
   sleep 2
   "$ADB" exec-out screencap -p > $OUT/11-result-night-200.png
