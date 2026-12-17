@@ -44,6 +44,10 @@ def prepare() -> None:
 
     configure_handwriting(native_dir / "libonnxruntime.so", native_dir / "libheocr_handwriting.so",
                           RESOURCES / "models" / "handwriting")
+    from heocr_mobile.tables import configure as configure_tables
+
+    configure_tables(native_dir / "libonnxruntime.so", native_dir / "libheocr_handwriting.so",
+                     RESOURCES / "models" / "tables")
     os.environ["HEOCR_MODELS"] = str(RESOURCES / "models")
     engine.configure(tesseract=native_dir / EXECUTABLE, tessdata=RESOURCES / "tessdata")
 

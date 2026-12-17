@@ -1,4 +1,4 @@
-/* A narrow ABI for a single CPU handwriting session per mobile process. */
+/* A narrow ABI for small CPU ONNX Runtime sessions in a mobile process (handwriting reader, scan-table detector). */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -73,5 +73,57 @@ int heocr_hw_run(Reader *reader, float *pixels, int width, float *scores, char *
     }
     if (input) api->ReleaseValue(input);
     if (output) api->ReleaseValue(output);
+    return bad;
+}
+
+#define HEOCR_MAX_TENSORS 4
+#define HEOCR_MAX_RANK 4
+#define HEOCR_MAX_ELEMENTS (64 * 1024 * 1024)
+
+static size_t elements(const int64_t *shape, int rank) {
+    size_t count = 1;
+    for (int i = 0; i < rank; i++) {
+        if (shape[i] < 1 || shape[i] > HEOCR_MAX_ELEMENTS || count > HEOCR_MAX_ELEMENTS / (size_t)shape[i]) return 0;
+        count *= (size_t)shape[i];
+    }
+    return count;
+}
+
+/* Run float32 tensors through a session opened with heocr_hw_open. The caller owns every buffer and gives each
+   output's shape. Shapes are packed one after another; ranks give each tensor's share. */
+int heocr_ort_run(Reader *reader, int n_in, const char **in_names, float **in_data, const int64_t *in_shapes,
+                  const int *in_ranks, int n_out, const char **out_names, float **out_data,
+                  const int64_t *out_shapes, const int *out_ranks, char *error, size_t size) {
+    if (!reader || n_in < 1 || n_in > HEOCR_MAX_TENSORS || n_out < 1 || n_out > HEOCR_MAX_TENSORS) return 1;
+    const OrtApi *api = reader->api;
+    OrtValue *inputs[HEOCR_MAX_TENSORS] = {0};
+    OrtValue *outputs[HEOCR_MAX_TENSORS] = {0};
+    int bad = 0;
+    const int64_t *shape = in_shapes;
+    for (int i = 0; i < n_in && !bad; i++) {
+        size_t count = in_ranks[i] >= 1 && in_ranks[i] <= HEOCR_MAX_RANK ? elements(shape, in_ranks[i]) : 0;
+        bad = !count || failed(api, api->CreateTensorWithDataAsOrtValue(reader->memory, in_data[i],
+                  count * sizeof(float), shape, in_ranks[i], ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &inputs[i]),
+                  error, size);
+        shape += in_ranks[i] > 0 ? in_ranks[i] : 0;
+    }
+    shape = out_shapes;
+    for (int i = 0; i < n_out && !bad; i++) {
+        size_t count = out_ranks[i] >= 1 && out_ranks[i] <= HEOCR_MAX_RANK ? elements(shape, out_ranks[i]) : 0;
+        bad = !count || failed(api, api->CreateTensorWithDataAsOrtValue(reader->memory, out_data[i],
+                  count * sizeof(float), shape, out_ranks[i], ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &outputs[i]),
+                  error, size);
+        shape += out_ranks[i] > 0 ? out_ranks[i] : 0;
+    }
+    if (!bad) {
+        bad = failed(api, api->Run(reader->session, NULL, in_names, (const OrtValue *const *)inputs, (size_t)n_in,
+                                   out_names, (size_t)n_out, outputs), error, size);
+    } else if (size && !error[0]) {
+        snprintf(error, size, "Invalid tensor shape");
+    }
+    for (int i = 0; i < HEOCR_MAX_TENSORS; i++) {
+        if (inputs[i]) api->ReleaseValue(inputs[i]);
+        if (outputs[i]) api->ReleaseValue(outputs[i]);
+    }
     return bad;
 }

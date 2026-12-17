@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the pinned handwriting payload and its compressed size in an Android APK."""
+"""Check the pinned handwriting payload and its compressed size, and the scan-table detector, in an Android APK."""
 
 import argparse
 import hashlib
@@ -13,6 +13,8 @@ BUDGET = 10_000_000
 RESOURCES = "heocr_mobile/resources/"
 GRAPH = RESOURCES + "models/handwriting/"
 MODELS = "heocr/models_data/heocr_lines_handwriting."
+TABLE_PINS = PINS.parents[1] / "tables/pins.json"
+TABLES = RESOURCES + "models/tables/"
 
 
 def packed_size(archive, name):
@@ -55,9 +57,21 @@ def check_apk(path):
             total += sum(packed_size(wheel, "heocr/models_data/" + name) for name in (
                 "LICENSE.heocr_lines_handwriting", "NOTICE.heocr_lines_handwriting",
             ))
+            check_tables(code, wheel)
     if total > BUDGET:
         raise ValueError(f"Handwriting payload uses {total:,} bytes; maximum is {BUDGET:,}")
     return total
+
+
+def check_tables(code, wheel):
+    """The detector's ORT graph and the released ONNX file it was made from (heocr checks that file's pin)."""
+    pins = json.loads(TABLE_PINS.read_bytes())
+    if json.loads(code.read(TABLES + "pins.json")) != pins:
+        raise ValueError("The APK scan-table pins differ from the shipping pins")
+    if hashlib.sha256(code.read(TABLES + "scan_tables.ort")).hexdigest() != pins["model_sha256"]:
+        raise ValueError("Scan-table graph in the APK differs from its pin")
+    if hashlib.sha256(wheel.read("heocr/models_data/scan_tables.onnx")).hexdigest() != pins["source_onnx_sha256"]:
+        raise ValueError("The APK's heocr carries another scan-table detector than the bundled graph")
 
 
 if __name__ == "__main__":

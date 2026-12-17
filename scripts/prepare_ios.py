@@ -15,7 +15,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from assemble_resources import MOBILE_RESOURCES, PINS, ROOT, check_heocr_pins, heocr_models, heocr_wheel, model, sha256
 from build_ios_handwriting import build as build_handwriting_runtime
 from build_ios_photo_runtime import build as build_photo_runtime
-from prepare_android_heocr import stage as stage_heocr, stage_handwriting_model, stage_photo_models
+from prepare_android_heocr import stage as stage_heocr, stage_handwriting_model, stage_photo_models, stage_tables_model
 
 SOURCES = ROOT / "build/ios-sources"
 WHEELS = ROOT / "build/ios-wheels"
@@ -193,6 +193,7 @@ def main():
     build_handwriting_runtime()
     stage_resources(resources, wheel, bundled_models=args.bundled_models)
     stage_handwriting_model(resources, prefix="ios")
+    stage_tables_model(resources)
     stage_photo_models(wheel, resources / "models/photo")
     shutil.copyfile(ROOT / "third_party/android/ncnn-LICENSE.txt", resources / "licenses/ncnn-LICENSE.txt")
     build_photo_runtime()
