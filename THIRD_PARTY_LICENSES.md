@@ -9,7 +9,7 @@ HeOCR desktop is Apache-2.0. This is every component its macOS app and Windows i
 
 | Component | Version | Licence | Notes |
 |---|---|---|---|
-| heocr | [0.4.18](https://pypi.org/project/heocr/0.4.18/) from PyPI | Apache-2.0 | Its NOTICE ships in its `dist-info`. heocr's own audit of its dependencies: [THIRD_PARTY_LICENSES.md](https://github.com/HeOCR/heocr/blob/main/THIRD_PARTY_LICENSES.md) |
+| heocr | [0.4.19](https://pypi.org/project/heocr/0.4.19/) from PyPI | Apache-2.0 | Its NOTICE ships in its `dist-info`. heocr's own audit of its dependencies: [THIRD_PARTY_LICENSES.md](https://github.com/HeOCR/heocr/blob/main/THIRD_PARTY_LICENSES.md) |
 | pypdfium2 | 5.15.2 | Apache-2.0 or BSD-3-Clause | Bundles PDFium (BSD-3-Clause) with Abseil, Highway, AGG, Dragonbox, fast_float, FreeType (FTL), HarfBuzz (MIT), ICU (Unicode-3.0), Little CMS (MIT), libjpeg-turbo, OpenJPEG, libpng, libtiff, simdutf, zlib, Brotli, libyuv and LLVM libc pieces, all permissive; listed in heocr's audit |
 | Pillow | 13.0.0 | MIT-CMU (HPND) | Bundles libjpeg-turbo, libtiff, libwebp, OpenJPEG, libpng, zlib-ng, FreeType (FTL), HarfBuzz, Little CMS, libavif, Brotli, liblzma (0BSD), libxcb/libXau (MIT); listed in heocr's audit |
 | defusedxml | 0.7.1 | PSF-2.0 | |
@@ -23,6 +23,10 @@ HeOCR desktop is Apache-2.0. This is every component its macOS app and Windows i
 | onnxruntime | 1.23.2 | MIT | Runs the photo, orientation, flattening and line-reading models. Its `ThirdPartyNotices.txt` ships with it. Its conversion tools and its separate C library are removed by `scripts/prune_desktop_bundle.py`; the packages only those use (sympy, protobuf, flatbuffers, coloredlogs, packaging) are not installed. Microsoft's Windows build emits trace events by default; the app switches them off before any model is loaded (`engine.quiet_onnxruntime`). Desktop only |
 | [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp/tree/v2.3.0) | 2.3.0 | Apache-2.0 | Offline barcode protection for handwritten responses. See `licenses/zxing-cpp-LICENSE.txt`. |
 | NumPy | 2.5.5 | BSD-3-Clause | Bundles OpenBLAS and LAPACK (BSD-3-Clause) with parts of GCC's runtime (GPL-3.0 with the GCC Runtime Library Exception, see below); its licence texts are in its `dist-info`. Desktop only |
+| SciPy | 1.18.1 | BSD-3-Clause | heocr's `handwriting-lite` extra (manuscript pages, desktop only). Bundles OpenBLAS and parts of GCC's runtime like NumPy; its licence texts are in its `dist-info` |
+| scikit-image | 0.26.0 | BSD-3-Clause | heocr's `handwriting-lite` extra, desktop only. Needs networkx (BSD-3-Clause 3.7), imageio (BSD-2-Clause 2.38.2), tifffile (BSD-3-Clause 2026.12.12), lazy_loader (BSD-3-Clause 0.6) and packaging (Apache-2.0 or BSD-2-Clause 26.4), all installed with their licence files |
+| Shapely | 2.2.0 | BSD-3-Clause | heocr's `handwriting-lite` extra, desktop only. Its wheel carries GEOS 3.14.1 (LGPL-2.1) as separate shared libraries (`libgeos`, `libgeos_c`) under `shapely/.dylibs`, with `LICENSE_GEOS` in its `dist-info`; they are unmodified and replaceable |
+| HeOCR handwriting line segmenter (ONNX) | [Pinned release](https://huggingface.co/HeOCR/heocr-seg-handwriting/tree/99ad4f5ccaf96cb28d7ade2f7b77a6d3d7cb6ca4) | Apache-2.0 | 5.1 MB, `heocr_seg_handwriting.onnx` in `resources/models`, checked against heocr's own pin by `scripts/assemble_resources.py`. Not in the heocr wheel; the desktop bundle carries it so manuscript pages read offline |
 
 ## OCR
 
@@ -109,7 +113,7 @@ ship the corresponding SIL Open Font License 1.1 texts in their resources.
 
 ## Android app
 
-The Android beta packages the Python code from the hash-pinned [heocr 0.4.18 wheel](https://pypi.org/project/heocr/0.4.18/). Tesseract reads scans and recognizes the photo text. Android runs the released PP-OCRv5 detector and orientation classifier with ncnn. The build verifies the original ONNX files and converts them at full precision with pinned pnnx. Android can also read weak single-line images with a compact handwriting reader and reduced ONNX Runtime. The modern and older print line readers, order network and UVDoc remain desktop features. It also bundles the pinned stock Hebrew and English and HeOCR old-print, literature and pointed Tesseract models (Apache-2.0 with bundled licence and NOTICE files). It builds Pillow for Android with `scripts/build_pillow_android.py`.
+The Android beta packages the Python code from the hash-pinned [heocr 0.4.19 wheel](https://pypi.org/project/heocr/0.4.19/). Tesseract reads scans and recognizes the photo text. Android runs the released PP-OCRv5 detector and orientation classifier with ncnn. The build verifies the original ONNX files and converts them at full precision with pinned pnnx. Android can also read weak single-line images with a compact handwriting reader and reduced ONNX Runtime. The modern and older print line readers, order network and UVDoc remain desktop features. It also bundles the pinned stock Hebrew and English and HeOCR old-print, literature and pointed Tesseract models (Apache-2.0 with bundled licence and NOTICE files). It builds Pillow for Android with `scripts/build_pillow_android.py`.
 
 The Android build bundles these components:
 

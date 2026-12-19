@@ -149,6 +149,19 @@ def _runtime_problems() -> list[str]:
             if not (capi / name).is_file()]
 
 
+def _handwriting_problems(resources: Path) -> list[str]:
+    """Manuscript pages read offline: heocr's handwriting-lite packages import and the ONNX segmenter is bundled."""
+    problems = []
+    for module in ("scipy", "skimage", "shapely"):
+        try:
+            __import__(module)
+        except Exception as exc:  # noqa: BLE001
+            problems.append(f"{module} does not import: {type(exc).__name__}: {exc}")
+    if not (resources / "models" / "heocr_seg_handwriting.onnx").is_file():
+        problems.append("the handwriting segmenter heocr_seg_handwriting.onnx is not bundled")
+    return problems
+
+
 def line_reader_problem(reader, components: dict, not_shipped, shipped: dict) -> tuple[str | None, str | None]:
     """The line reader a menu choice used, and the problem with it if any.
 
@@ -312,7 +325,7 @@ def run(folder: str, *, resources: Path | None = None, learned_photos: bool = Tr
         report["files"][name] = entry
         if sys.stdout is not None:  # a Windows GUI app may have no console at all
             print(name, "OK" if not entry["problems"] else entry["problems"], flush=True)
-    if problems := _runtime_problems() + (_worksheet_runtime_problems() if check_worksheet else []):
+    if problems := _runtime_problems() + _handwriting_problems(resources) + (_worksheet_runtime_problems() if check_worksheet else []):
         report["runtime"] = problems
         failures += 1
     if menu.enabled():
