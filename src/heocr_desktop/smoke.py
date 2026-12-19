@@ -157,6 +157,13 @@ def _handwriting_problems(resources: Path) -> list[str]:
             __import__(module)
         except Exception as exc:  # noqa: BLE001
             problems.append(f"{module} does not import: {type(exc).__name__}: {exc}")
+    try:  # the geometry gate every automatic read of a scan or photo runs first
+        from heocr.handwriting_page import _gate_score
+        from PIL import Image
+
+        _gate_score(Image.effect_noise((160, 120), 40).convert("L"))
+    except Exception as exc:  # noqa: BLE001
+        problems.append(f"the handwriting gate fails: {type(exc).__name__}: {exc}")
     if not (resources / "models" / "heocr_seg_handwriting.onnx").is_file():
         problems.append("the handwriting segmenter heocr_seg_handwriting.onnx is not bundled")
     return problems
