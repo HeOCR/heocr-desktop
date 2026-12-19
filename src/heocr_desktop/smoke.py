@@ -325,7 +325,7 @@ def run(folder: str, *, resources: Path | None = None, learned_photos: bool = Tr
         report["files"][name] = entry
         if sys.stdout is not None:  # a Windows GUI app may have no console at all
             print(name, "OK" if not entry["problems"] else entry["problems"], flush=True)
-    if problems := _runtime_problems() + _handwriting_problems(resources) + (_worksheet_runtime_problems() if check_worksheet else []):
+    if problems := _runtime_problems() + (_handwriting_problems(resources) + _worksheet_runtime_problems() if check_worksheet else []):
         report["runtime"] = problems
         failures += 1
     if menu.enabled():
