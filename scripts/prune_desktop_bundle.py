@@ -21,11 +21,12 @@ from pathlib import Path
 
 # Required by onnxruntime, imported only by its conversion tools, and not installed.
 UNUSED = {"sympy", "coloredlogs", "protobuf", "flatbuffers", "packaging"}
+# numpy/f2py stays: SciPy (handwriting-lite) imports it.
 PATHS = (
     "PyObjCTest",
     "onnxruntime/quantization", "onnxruntime/tools", "onnxruntime/transformers", "onnxruntime/datasets", "onnxruntime/backend",
     "onnxruntime/capi/libonnxruntime*.dylib", "onnxruntime/capi/onnxruntime.dll",
-    "numpy/f2py", "numpy/tests", "numpy/*/tests", "numpy/_core/include", "numpy/_core/lib", "numpy/random/lib",
+    "numpy/tests", "numpy/*/tests", "numpy/_core/include", "numpy/_core/lib", "numpy/random/lib",
     "numpy/_core/_*_tests*", "numpy/_core/_operand_flag_tests*", "numpy/**/*.pyi",
 )
 # The files onnxruntime's Windows library imports from the Visual C++ runtime.
