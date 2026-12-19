@@ -67,7 +67,7 @@ xcrun stapler validate "$APP"
 
 # 2. Put the stapled app into Briefcase's DMG (same layout), without re-signing the app.
 hdiutil convert "$BUILT" -format UDRW -o "$WORK/rw.dmg" -quiet
-hdiutil resize -size 400m "$WORK/rw.dmg" -quiet
+hdiutil resize -size "$(( $(du -sm "$APP" | cut -f1) + 300 ))m" "$WORK/rw.dmg" -quiet  # the app plus room; a fixed 400m broke at 632 MB
 MNT="$WORK/mnt"; mkdir -p "$MNT"
 hdiutil attach "$WORK/rw.dmg" -nobrowse -noautoopen -mountpoint "$MNT" -quiet
 rm -rf "$MNT/HeOCR.app"
