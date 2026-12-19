@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.4.18
+
+Built on [HeOCR 0.4.18](https://github.com/HeOCR/heocr/tree/v0.4.18). No new models: every model, including the
+table and handwriting readers and the handwriting word prior, is unchanged.
+
+- Hebrew scan repairs: slanted gershayim and geresh, missing spaces and closing quotes, ה versus ח, missing list
+  numbers, split words in headings and contact fields are fixed and logged. Rows below a boxed header stay in
+  their table, small ruled tables stay apart from prose, and pale ruled forms keep questions, answers and notes
+  together. Handwriting keeps row order and reads margin notes after the body.
+- Faster on sparse forms and small tables.
+- Mobile: the same engine pin; the phones' models, settings and handwriting prior are unchanged.
+
+See the [release notes](docs/release-notes/0.4.18.md).
+
 ## 0.4.17
 
 Built on [HeOCR 0.4.17](https://github.com/HeOCR/heocr/tree/v0.4.17).
