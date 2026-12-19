@@ -45,3 +45,11 @@ Saved settings are preserved. Handwriting starts off on iOS.
 
 Wait for both files to appear on [PyPI](https://pypi.org/project/heocr/0.4.18/)
 and verify their hashes before building or distributing release apps.
+
+## App Store review approval
+
+Shay approved submitting iOS 0.4.18 for App Store review on 2026-12-19, in his own words in the lead chat:
+"כן, תגישו ל-App Store" ("Yes, submit to the App Store"). TestFlight build 0.4.18 (1) was uploaded as
+internal-only (`testFlightInternalTestingOnly`) and cannot be submitted, so the App Store submission uses
+build 0.4.18 (2), exported without that option from the same commit (`3faec14`). The release type is manual:
+a public release after approval is a separate decision.
