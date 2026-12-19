@@ -235,6 +235,20 @@ def line_readers(folder: Path, licences: Path, wheel: Path, table: dict) -> None
             print(f"Line reader {name}: {released.size} bytes, SHA-256 verified")
 
 
+def segmenters(folder: Path, table: dict) -> None:
+    """The handwriting line segmenter (ONNX, 5 MB) kept out of heocr's wheel: bundled so handwriting pages read offline.
+    heocr finds it in ``HEOCR_MODELS`` under the name ``heocr_seg_handwriting.onnx`` and checks its sha256 when it loads it."""
+    for name, pin in PINS["heocr_segmenters"].items():
+        released = table[name]
+        if (released.hf_revision, released.sha256, released.size, released.url) != (pin["revision"], pin["sha256"], pin["size"], pin["url"]):
+            sys.exit(f"pins.json heocr_segmenters.{name} differs from the heocr wheel")
+        source = model(pin["file"], pin)
+        if source.stat().st_size != released.size:
+            sys.exit(f"Incorrect size for {pin['file']}")
+        shutil.copy2(source, folder / pin["file"])
+        print(f"Segmenter {name}: {released.size} bytes, SHA-256 verified")
+
+
 def heocr_models(resources: Path, *, include_line_readers: bool = True, mobile: bool = False,
                  wheel: Path | None = None) -> None:
     """The four HeOCR models with their NOTICE and LICENSE, into ``resources/models`` and ``licenses``.
@@ -260,6 +274,7 @@ def heocr_models(resources: Path, *, include_line_readers: bool = True, mobile: 
     (folder / "models.json").write_text(json.dumps(model_pins, indent=2) + "\n", "utf-8")
     if include_line_readers:
         line_readers(folder, resources / "licenses", wheel, table)
+        segmenters(folder, table)
 
 
 def android_pdf_font(resources: Path) -> None:

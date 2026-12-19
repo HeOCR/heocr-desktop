@@ -111,14 +111,14 @@
     }
   },
   "heocr_wheel": {
-    "version": "0.4.18",
-    "url": "https://files.pythonhosted.org/packages/67/1f/72d950fd0f641b789cb4e95a7280ee21e575ec1bbd99d6232ba2774252bf/heocr-0.4.18-py3-none-any.whl",
-    "sha256": "8b778ffc378bdbeb9123bd1d50c0d0f3ae6aa6fca79db90e93db2fe0544d0d86"
+    "version": "0.4.19",
+    "url": "https://files.pythonhosted.org/packages/7b/3c/7556de99bd5f4cbc755307b93627ec7d2dbe664b94c26f4db676d51e8248/heocr-0.4.19-py3-none-any.whl",
+    "sha256": "f387c08ed54fc7aa89536f9661165e2f8aa8abbc109455c9db8062db4eb53f77"
   },
   "heocr_mobile_wheel": {
-    "version": "0.4.18",
-    "commit": "082bd0f1661922fa56a19752d5a224534ffaa4f3",
-    "sha256": "8b778ffc378bdbeb9123bd1d50c0d0f3ae6aa6fca79db90e93db2fe0544d0d86"
+    "version": "0.4.19",
+    "commit": "a06e6740ca49b30662332b1cf7732acbc98167d4",
+    "sha256": "f387c08ed54fc7aa89536f9661165e2f8aa8abbc109455c9db8062db4eb53f77"
   },
   "desktop_heocr_model_refs": {
     "modern": {
@@ -218,5 +218,15 @@
   },
   "heocr_line_readers_not_shipped": {
     "heocr_lines_pointed": "heocr 0.4.14's pointed print reader is a download, not in the wheel; the apps read like a fresh pip install of heocr (the measured defaults), so pointed print goes to the print reader (flag pointed_line_reader_unavailable)."
+  },
+  "heocr_segmenters": {
+    "heocr_seg_handwriting_onnx": {
+      "file": "heocr_seg_handwriting.onnx",
+      "revision": "99ad4f5ccaf96cb28d7ade2f7b77a6d3d7cb6ca4",
+      "url": "https://huggingface.co/HeOCR/heocr-seg-handwriting/resolve/99ad4f5ccaf96cb28d7ade2f7b77a6d3d7cb6ca4/heocr-seg-handwriting-v1.onnx",
+      "sha256": "da590ab68fa879aef0c360c2f1427fe94dd7d10379d99123b235c0da037ce1bd",
+      "size": 5078708,
+      "licence": "Apache-2.0"
+    }
   }
 }

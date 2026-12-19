@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.4.19
+
+Built on [HeOCR 0.4.19](https://github.com/HeOCR/heocr/tree/v0.4.19). Benchmark figures are unchanged against 0.4.18.
+
+- Born-digital files: PDF endnotes are linked to their anchors, brackets around Latin identifiers in Hebrew PDF
+  text are recovered, side-by-side PowerPoint text boxes are separated and DOCX list items state their level.
+- Desktop: manuscript pages now go through heocr's handwriting route offline. The app bundles the
+  `handwriting-lite` packages (SciPy, scikit-image, Shapely and what they need) and the 5 MB ONNX line
+  segmenter, so nothing is downloaded on first use. The installer is larger because of them.
+- Mobile: the same engine pin. The phones still read handwriting pages as print, as in 0.4.18.
+
+See the [release notes](docs/release-notes/0.4.19.md).
+
 ## 0.4.18
 
 Built on [HeOCR 0.4.18](https://github.com/HeOCR/heocr/tree/v0.4.18). No new models: every model, including the
