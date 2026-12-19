@@ -1,0 +1,1 @@
+Hebrew scan repairs, better tables and forms, handwriting rows kept in order, faster on sparse forms. No new models. OCR runs on your device.
