@@ -34,7 +34,7 @@ def build():
     WORK.mkdir(parents=True, exist_ok=True)
     pins = json.loads((ASSETS / "pins.json").read_bytes())
     source = runtime_source(pins)
-    config = ROOT / "android/ort-min/configs/student.required_operators_and_types.config"
+    config = ROOT / "android/ort-min/configs/page.required_operators_and_types.config"
     for sdk in SDKS:
         output = WORK / sdk
         subprocess.run([
