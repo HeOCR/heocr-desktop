@@ -19,6 +19,9 @@ import numpy as np
 from heocr_mobile.tables import _Native
 
 STRIDE = 4  # the maps are a quarter of the input size, rounded up
+# The network's input height. 1800 is what it was trained at; 1600 takes a fifth less memory and time, and on Pinkas DEV
+# (4 pages, the bundled student reading one view) its CER is 26.60 against 26.71 at 1800.
+HEIGHT = 1600
 
 
 def configure(runtime, bridge, segmenter_resources, reader, reader_pin):
@@ -36,7 +39,8 @@ def configure(runtime, bridge, segmenter_resources, reader, reader_pin):
     register(handwriting_page.PhoneRuntime(
         segmenter_model=graph, segmenter_sha256=pins["model_sha256"],
         session=lambda path: PageSession(runtime, bridge, Path(path), pins["model_sha256"]),
-        reader_model=reader_model, reader_sha256=reader_sha256, reader=reader))
+        reader_model=reader_model, reader_sha256=reader_sha256, reader=reader,
+        **({"segmenter_height": HEIGHT} if "segmenter_height" in handwriting_page.PhoneRuntime.__dataclass_fields__ else {})))
     return True
 
 

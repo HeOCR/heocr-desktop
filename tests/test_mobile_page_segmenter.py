@@ -96,6 +96,7 @@ def test_configure_registers_the_route_when_heocr_supports_it(tmp_path, monkeypa
         assert config.segmenter_model == GRAPH / "segmenter.ort"
         assert config.segmenter_sha256 == json.loads((GRAPH / "pins.json").read_bytes())["model_sha256"]
         assert config.reader_sha256 == "a" * 64
+        assert getattr(handwriting_page._phone, "segmenter_height", page_segmenter.HEIGHT) == page_segmenter.HEIGHT
         assert page_segmenter.configure(tmp_path / "missing", tmp_path / "bridge", GRAPH, object, (tmp_path / "r", "0" * 64)) is False
     finally:
         handwriting_page.register_phone_runtime(None)
