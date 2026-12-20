@@ -99,3 +99,14 @@ def test_configure_registers_the_route_when_heocr_supports_it(tmp_path, monkeypa
         assert page_segmenter.configure(tmp_path / "missing", tmp_path / "bridge", GRAPH, object, (tmp_path / "r", "0" * 64)) is False
     finally:
         handwriting_page.register_phone_runtime(None)
+
+
+def test_page_reader_reads_one_width_view_and_leaves_the_line_reader_alone():
+    from heocr_mobile import handwriting
+
+    class Reader:
+        scales = (1.0, 0.9, 1.1)
+
+    line = Reader()
+    page = handwriting.page_reader(line)
+    assert page.scales == (1.0,) and line.scales == (1.0, 0.9, 1.1) and page is not line
