@@ -17,6 +17,9 @@ GRAPH = RESOURCES + "models/handwriting/"
 MODELS = "heocr/models_data/heocr_lines_handwriting."
 TABLE_PINS = PINS.parents[1] / "tables/pins.json"
 TABLES = RESOURCES + "models/tables/"
+SEGMENTER_PINS = PINS.parents[1] / "segmenter/pins.json"
+SEGMENTER = RESOURCES + "models/segmenter/"
+SEGMENTER_BUDGET = 5_000_000  # the page segmenter's ORT graph: 4.7 MB compressed
 
 
 def packed_size(archive, name):
@@ -60,9 +63,10 @@ def check_apk(path):
                 "LICENSE.heocr_lines_handwriting", "NOTICE.heocr_lines_handwriting",
             ))
             reader = check_tables(code, wheel)
+            segmenter = check_segmenter(code, wheel)
     if total > BUDGET:
         raise ValueError(f"Handwriting payload uses {total:,} bytes; maximum is {BUDGET:,}")
-    return total, reader
+    return total, reader, segmenter
 
 
 def check_tables(code, wheel):
@@ -82,13 +86,26 @@ def check_tables(code, wheel):
     return size
 
 
+def check_segmenter(code, wheel):
+    """The page segmenter's ORT graph, and (when heocr ships it) the released ONNX file it was made from."""
+    pins = json.loads(SEGMENTER_PINS.read_bytes())
+    if json.loads(code.read(SEGMENTER + "pins.json")) != pins:
+        raise ValueError("The APK page-segmenter pins differ from the shipping pins")
+    if hashlib.sha256(code.read(SEGMENTER + "segmenter.ort")).hexdigest() != pins["model_sha256"]:
+        raise ValueError("Page segmenter graph in the APK differs from its pin")
+    size = packed_size(code, SEGMENTER + "segmenter.ort")
+    if size > SEGMENTER_BUDGET:
+        raise ValueError(f"Page segmenter uses {size:,} bytes; maximum is {SEGMENTER_BUDGET:,}")
+    return size
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path)
     args = parser.parse_args()
     try:
-        size, reader = check_apk(args.apk)
+        size, reader, segmenter = check_apk(args.apk)
     except (KeyError, ValueError, zipfile.BadZipFile) as error:
         parser.exit(1, f"Handwriting APK check failed: {error}\n")
     print(f"Handwriting APK payload {size:,} / {BUDGET:,} bytes; table cell reader {reader:,} / {TABLE_READER_BUDGET:,} "
-          f"bytes; full APK {args.apk.stat().st_size:,} bytes")
+          f"bytes; page segmenter {segmenter:,} / {SEGMENTER_BUDGET:,} bytes; full APK {args.apk.stat().st_size:,} bytes")
