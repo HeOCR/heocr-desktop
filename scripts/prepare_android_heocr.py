@@ -158,6 +158,21 @@ def stage_tables_model(resources):
         shutil.copyfile(source / f"table_reader-{part}.txt", licences / f"table-reader-{part}.txt")
 
 
+def stage_segmenter_model(resources):
+    """Stage the phones' ORT copy of the handwriting page segmenter (shared by both phones); check its hash."""
+    source = ROOT / "android" / "segmenter"
+    pins = json.loads((source / "pins.json").read_text("utf-8"))
+    if sha256(source / "segmenter.ort") != pins["model_sha256"]:
+        raise ValueError("Page segmenter graph differs from its pin")
+    target = resources / "models/segmenter"
+    target.mkdir(parents=True, exist_ok=True)
+    for name in ("segmenter.ort", "pins.json"):
+        shutil.copyfile(source / name, target / name)
+    licences = resources / "licenses"
+    licences.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source / "NOTICE", licences / "page-segmenter-NOTICE.txt")
+
+
 def stage_handwriting():
     """Bundle the pinned ORT weights only when the reduced Android runtime was built."""
     jni = JNILIBS / "arm64-v8a"
@@ -168,13 +183,16 @@ def stage_handwriting():
             (target / name).unlink(missing_ok=True)
         for name in TABLE_FILES:
             (MOBILE_RESOURCES / "models" / "tables" / name).unlink(missing_ok=True)
+        for name in ("segmenter.ort", "pins.json"):
+            (MOBILE_RESOURCES / "models" / "segmenter" / name).unlink(missing_ok=True)
         return
     if not all(path.is_file() for path in libraries):
         raise ValueError("Build both Android handwriting libraries before staging the reader")
     stage_handwriting_model(MOBILE_RESOURCES, prefix="android")
     stage_tables_model(MOBILE_RESOURCES)
+    stage_segmenter_model(MOBILE_RESOURCES)
     licences = MOBILE_RESOURCES / "licenses"
-    notices = ROOT / "build" / "ort-min" / "student" / "notices"
+    notices = ROOT / "build" / "ort-min" / "page" / "notices"
     for name in ("onnxruntime-LICENSE.txt", "onnxruntime-ThirdPartyNotices.txt"):
         shutil.copyfile(notices / name, licences / name)
 

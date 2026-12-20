@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import ctypes
 import hashlib
 import json
@@ -29,6 +30,23 @@ def configure(runtime, bridge, resources):
                       pins["alphabet_sha256"], pins["priors_sha256"], bundled_dir())
 
     engine.configure_mobile_handwriting(load_reader, pins["model_sha256"])
+    # Whole manuscript pages: the bundled page segmenter beside the reader's files, with the same reader for the lines.
+    from heocr_mobile import page_segmenter
+
+    page_segmenter.configure(runtime, bridge, resources.parent / "segmenter", lambda: page_reader(load_reader()),
+                             (resources / "reader.ort", pins["model_sha256"]))
+
+
+PAGE_SCALES = (1.0,)  # whole pages read each line at one width (a third of the time; CER on Pinkas DEV: 27.94 vs 28.00)
+
+
+def page_reader(line_reader):
+    """The line reader for whole pages: the same session and decoder, reading one width view per line.
+
+    A copy, so the single-line route keeps its three views. heocr's reader takes its views from ``scales``."""
+    page = copy.copy(line_reader)
+    page.scales = PAGE_SCALES
+    return page
 
 
 @lru_cache(maxsize=1)

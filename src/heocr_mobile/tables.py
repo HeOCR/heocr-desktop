@@ -88,6 +88,10 @@ class _Native:
         self._finalizer = weakref.finalize(self, api.heocr_hw_close, self._session)
         self._what = what
 
+    def close(self):
+        """Release the native session and its memory now rather than when the object is collected."""
+        self._finalizer()
+
     def _run(self, in_names, arrays, out_names, outputs):
         error = ctypes.create_string_buffer(512)
         failed = self._api.heocr_ort_run(
