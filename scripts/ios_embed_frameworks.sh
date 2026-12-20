@@ -16,3 +16,12 @@ for framework in Tesseract pdfium HeOCRPhoto onnxruntime HeOCRHandwriting; do
         codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none "$destination"
     fi
 done
+# Python's _ssl and _hashlib embed OpenSSL, which App Store Connect lists as a commonly used SDK (ITMS-91061): each needs its own manifest.
+for framework in _ssl _hashlib; do
+    destination="$target/$framework.framework"
+    test -f "$destination/$framework"
+    /bin/cp "$root/ios/OpenSSLPrivacyInfo.xcprivacy" "$destination/PrivacyInfo.xcprivacy"
+    if [ "${CODE_SIGNING_ALLOWED:-NO}" = YES ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
+        codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none "$destination"
+    fi
+done
