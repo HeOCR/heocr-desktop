@@ -1,0 +1,15 @@
+{
+  "format": "ORT",
+  "onnxruntime_version": "1.32.0",
+  "onnxruntime_commit": "fab30a46491a40f5e4c968b80e8a59acbbb91b53",
+  "name": "heocr-seg-handwriting-v1",
+  "heocr_name": "heocr_seg_handwriting_onnx",
+  "source_onnx_sha256": "da590ab68fa879aef0c360c2f1427fe94dd7d10379d99123b235c0da037ce1bd",
+  "source_revision": "99ad4f5ccaf96cb28d7ade2f7b77a6d3d7cb6ca4",
+  "model_sha256": "a31a0df56a6d6d00573900e0eb26f4103821512c25872bbd990b91f40b45b141",
+  "optimization_level": "basic",
+  "target_platform": "arm",
+  "input": "image",
+  "output": "maps",
+  "stride": 4
+}

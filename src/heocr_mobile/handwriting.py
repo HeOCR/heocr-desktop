@@ -29,6 +29,11 @@ def configure(runtime, bridge, resources):
                       pins["alphabet_sha256"], pins["priors_sha256"], bundled_dir())
 
     engine.configure_mobile_handwriting(load_reader, pins["model_sha256"])
+    # Whole manuscript pages: the bundled page segmenter beside the reader's files, with the same reader for the lines.
+    from heocr_mobile import page_segmenter
+
+    page_segmenter.configure(runtime, bridge, resources.parent / "segmenter", load_reader,
+                             (resources / "reader.ort", pins["model_sha256"]))
 
 
 @lru_cache(maxsize=1)

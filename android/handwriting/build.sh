@@ -7,10 +7,10 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NDK="$ANDROID_SDK/ndk/${NDK_VERSION:-30.0.16248370}"
 PIN=$("${PYTHON:-python3}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["onnxruntime_commit"])' "$ROOT/android/handwriting/pins.json")
 test "$(git -C "$ORT_SRC" rev-parse HEAD)" = "$PIN"
-"$ROOT/android/ort-min/build.sh" student --no_kleidiai
+"$ROOT/android/ort-min/build.sh" page --no_kleidiai
 TOOLCHAIN=("$NDK"/toolchains/llvm/prebuilt/*/bin)
 JNI="$ROOT/build/android/jniLibs/arm64-v8a"
-OUT="$ROOT/build/ort-min/student"
+OUT="$ROOT/build/ort-min/page"
 mkdir -p "$JNI"
 cp "$OUT/libonnxruntime.stripped.so" "$JNI/libonnxruntime.so"
 # Android loads the library from the installed native directory before opening the bridge.
