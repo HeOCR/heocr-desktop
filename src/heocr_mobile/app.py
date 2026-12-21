@@ -781,7 +781,8 @@ class HeOCR(toga.App):
         self.last = (result, size, declared)
         # One line in the device log per reading (the file's name, never its text), for CI and bug reports.
         used_models = sorted({str(m) for m in view.ocr_models(result.doc)}) if result.doc is not None else []
-        print(f"HeOCR read {name}: {result.kind} routes={result.routes} models={used_models} seconds={result.seconds:.1f}", flush=True)
+        print(f"HeOCR read {name}: {result.kind} routes={result.routes} models={used_models} seconds={result.seconds:.1f}"
+              f"{self._handwriting_route(result)}", flush=True)
         from heocr.api import IMAGE_FORMATS
 
         image = result.format in IMAGE_FORMATS
@@ -903,6 +904,20 @@ class HeOCR(toga.App):
             print("HeOCR copied", flush=True)
             if IOS or device.api_level() < 33:
                 self.toast(self.t["copied"])
+
+    @staticmethod
+    def _handwriting_route(result):
+        """The handwriting routes' decisions per page for the device log (gate score, veto, whether the page route read it);
+        numbers and codes only, never text."""
+        if result.doc is None:
+            return ""
+        out = []
+        for page in result.doc.pages:
+            auto = (page.signals or {}).get("hw_page_auto") or {}
+            route = (page.signals or {}).get("handwriting_page") or {}
+            out.append({"gate": auto.get("gate"), "veto": auto.get("veto"), "handwritten": auto.get("handwritten"),
+                        "routed": auto.get("routed"), "page_route": bool(route), "route_keys": sorted(route)[:6]})
+        return f" handwriting={out}"
 
     def copy_diagnostics(self):
         """Copy how the last file was read (structure only, no text, no file name), for a bug report."""
