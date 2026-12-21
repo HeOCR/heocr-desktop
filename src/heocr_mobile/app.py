@@ -771,6 +771,11 @@ class HeOCR(toga.App):
             async with self.document_io:
                 if self.reading is not token:
                     return
+                try:
+                    from heocr_mobile import hwdiag
+                    hwdiag.install()
+                except Exception:  # noqa: BLE001 - diagnostics only
+                    pass
                 read = partial(engine.convert, path, report, stop, handwriting_lines=self.choices.handwriting,
                                handwriting_auto_line=self.choices.handwriting_auto_line,
                                **self.choices.engine_options())
@@ -931,7 +936,9 @@ class HeOCR(toga.App):
                         "manuscript": _plain((page.signals or {}).get("hw_page_manuscript")), "gate": auto.get("gate"), "veto": auto.get("veto"), "handwritten": auto.get("handwritten"),
                         "routed": auto.get("routed"), "page_route": bool(route), "route_keys": sorted(route)[:6]})
         options = sorted(k for k in (result.doc.options or {}) if "handwriting" in k)
-        return f" handwriting={out} options={options} flags={sorted(f for f in result.doc.flags if 'hw' in f or 'hand' in f)}"
+        from heocr_mobile import hwdiag
+        events = list(hwdiag.EVENTS); hwdiag.EVENTS.clear()
+        return f" hwdiag={events} handwriting={out} options={options} flags={sorted(f for f in result.doc.flags if 'hw' in f or 'hand' in f)}"
 
     def copy_diagnostics(self):
         """Copy how the last file was read (structure only, no text, no file name), for a bug report."""
