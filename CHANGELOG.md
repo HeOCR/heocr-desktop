@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.4.22
+
+Built on [HeOCR 0.4.22](https://github.com/HeOCR/heocr/tree/v0.4.22).
+
+- Phones: the engine's competing handwriting attempt on a page now uses the phone's reader instead of failing silently.
+- Desktop: no change since 0.4.21.
+
+See the [release notes](docs/release-notes/0.4.22.md).
+
 ## 0.4.21
 
 Built on [HeOCR 0.4.21](https://github.com/HeOCR/heocr/tree/v0.4.21). Benchmark figures: every difference against 0.4.19 is 0, none worse.
