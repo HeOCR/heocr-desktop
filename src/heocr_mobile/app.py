@@ -74,6 +74,17 @@ def guarded(handler):
     return run
 
 
+def _plain(value, depth=0):
+    """A signal's numbers, flags and short codes for the log; nothing that could be text."""
+    if isinstance(value, dict) and depth < 3:
+        return {str(k): _plain(v, depth + 1) for k, v in value.items()}
+    if isinstance(value, (bool, int, float)) or value is None:
+        return value
+    if isinstance(value, str) and len(value) <= 24 and value.replace("_", "").replace("-", "").replace(".", "").isalnum() and value.isascii():
+        return value
+    return "<omitted>"
+
+
 class HeOCR(toga.App):
     def startup(self):
         device.prepare()
@@ -915,7 +926,9 @@ class HeOCR(toga.App):
         for page in result.doc.pages:
             auto = (page.signals or {}).get("hw_page_auto") or {}
             route = (page.signals or {}).get("handwriting_page") or {}
-            out.append({"signals": sorted(page.signals or {}), "route": page.route, "gate": auto.get("gate"), "veto": auto.get("veto"), "handwritten": auto.get("handwritten"),
+            out.append({"signals": sorted(page.signals or {}), "route": page.route,
+                        "auto": _plain((page.signals or {}).get("hw_page_auto")),
+                        "manuscript": _plain((page.signals or {}).get("hw_page_manuscript")), "gate": auto.get("gate"), "veto": auto.get("veto"), "handwritten": auto.get("handwritten"),
                         "routed": auto.get("routed"), "page_route": bool(route), "route_keys": sorted(route)[:6]})
         options = sorted(k for k in (result.doc.options or {}) if "handwriting" in k)
         return f" handwriting={out} options={options} flags={sorted(f for f in result.doc.flags if 'hw' in f or 'hand' in f)}"
