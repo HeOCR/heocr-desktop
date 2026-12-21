@@ -6,7 +6,8 @@
 
 Built on [HeOCR 0.4.22](https://github.com/HeOCR/heocr/tree/v0.4.22).
 
-- Phones: the engine's competing handwriting attempt on a page now uses the phone's reader instead of failing silently.
+- Phones: handwritten pages are now recognised, and take longer than printed pages (the engine's competing handwriting
+  attempt now uses the phone's reader instead of failing silently).
 - Desktop: no change since 0.4.21.
 
 See the [release notes](docs/release-notes/0.4.22.md).

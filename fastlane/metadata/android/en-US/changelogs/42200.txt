@@ -1,1 +1,1 @@
-Updated to the HeOCR 0.4.22 engine. OCR runs on your device.
+Handwritten pages are now recognised on phones; they take longer than printed pages. OCR runs on your device.
