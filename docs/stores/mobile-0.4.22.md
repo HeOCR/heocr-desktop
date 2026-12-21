@@ -3,7 +3,7 @@
 Both apps use the public [HeOCR 0.4.22 wheel](https://pypi.org/project/heocr/0.4.22/)
 from [the engine tag](https://github.com/HeOCR/heocr/tree/v0.4.22).
 New in the apps: the engine pin only. heocr 0.4.22 lets the competing handwriting attempt use the phone's reader;
-whole-page handwriting on phones is not claimed until a real-page phone check passes. The handwriting readers, tables
+handwritten pages are now recognised on phones and take longer than printed pages. The handwriting readers, tables
 and handwriting word prior are as in 0.4.21.
 Saved settings are preserved. Handwriting starts off on iOS.
 
