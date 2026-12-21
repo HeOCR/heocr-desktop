@@ -529,10 +529,50 @@ class HeOCR(toga.App):
         intent = device.pick_picture_intent() if picture else device.open_document_intent()
         done = asyncio.get_running_loop().create_future()
         self._impl.start_activity(intent, on_complete=lambda code, data: done.set_result(data))
-        data = await done
-        uri = data.getData() if data is not None else None
-        if uri is not None:
-            await self.read_uri(uri)
+        uris = device.picked_uris(await done)
+        if len(uris) > 1:
+            await self.read_pictures(uris)
+        elif uris:
+            await self.read_uri(uris[0])
+
+    async def read_pictures(self, uris):
+        """Android: several picked pictures are copied, joined in order and read as one document."""
+        if self.reading is not None or self.camera_active:
+            return
+        self.camera_active = True  # one set of pictures at a time, and no scan over it
+        self.problem_file = None
+        cache = Path(self.paths.cache)
+        output = cache / camera.DOCUMENT_NAME
+        try:
+            cache.mkdir(parents=True, exist_ok=True)
+            self.toast(self.t["reading_title"])
+            with TemporaryDirectory(prefix=camera.SESSION_PREFIX, dir=cache) as work:
+                session = Path(work)
+
+                def gather():
+                    pages, total = [], 0
+                    for i, uri in enumerate(uris):
+                        declared = device.declared_size(uri)
+                        path, copied = device.copy_to(uri, session)
+                        total += copied
+                        if declared is not None and declared > 0 and copied != declared:
+                            raise OSError("incomplete copy")
+                        if total > device.MAX_BYTES:
+                            raise ValueError("Pictures exceed the app's input limit")
+                        pages.append(path.replace(session / f"page-{i}"))
+                    camera.write_pages(pages, session / output.name, output)
+
+                await asyncio.to_thread(gather)
+        except Exception as exc:  # noqa: BLE001 - shown to the user; details stay on the phone
+            self.last_error = f"incoming:{type(exc).__name__}"
+            print(f"HeOCR incoming pictures: error {type(exc).__name__}", flush=True)
+            self.problem("unreadable")
+            return
+        finally:
+            self.camera_active = False
+        print(f"HeOCR incoming pictures: count={len(uris)}", flush=True)
+        if self.reading is None:
+            await self.read(output, camera.PICTURES_NAME[self.lang], photo=True)
 
     async def open_ios_file(self, *, picture):
         if self.ios_importing or self.reading is not None or device.controller(self).presentedViewController is not None:
@@ -543,6 +583,11 @@ class HeOCR(toga.App):
             cache.mkdir(parents=True, exist_ok=True)
             with TemporaryDirectory(prefix="heocr-import-", dir=cache) as work:
                 selected = await device.pick_file(self, Path(work), picture=picture)
+                if isinstance(selected, list):
+                    combined = Path(work) / camera.PICTURES_NAME[self.lang]
+                    self.toast(self.t["reading_title"])
+                    await asyncio.to_thread(camera.write_pages, selected, Path(work) / "staged.tiff", combined)
+                    selected = combined
                 if selected is not None:
                     await self.read_ios_document(selected)
         finally:

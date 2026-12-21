@@ -231,21 +231,35 @@ class PhotosDelegate(NSObject):
         if not len(results):
             finish(self.result)
             return
-        provider = results[0].itemProvider
+        providers = [results[i].itemProvider for i in range(len(results))]
+        targets = []
 
-        def completed(pointer, error):
-            try:
-                if not pointer:
-                    raise OSError("Could not load the selected photo")
-                # The provider owns this URL only for the duration of its callback.
-                target = copy_document(ObjCInstance(pointer), self.folder)
-            except (OSError, ValueError) as exc:
-                self.loop.call_soon_threadsafe(lambda error=exc: finish(self.result, error=error))
-            else:
-                self.loop.call_soon_threadsafe(finish, self.result, target)
+        def load(index):
+            def completed(pointer, error):
+                try:
+                    if not pointer:
+                        raise OSError("Could not load the selected photo")
+                    folder = self.folder
+                    if len(providers) > 1:  # two photos may carry the same file name
+                        folder = folder / str(index)
+                        folder.mkdir()
+                    # The provider owns this URL only for the duration of its callback.
+                    targets.append(copy_document(ObjCInstance(pointer), folder))
+                    if sum(path.stat().st_size for path in targets) > MAX_BYTES:
+                        raise ValueError("Pictures exceed the app's input limit")
+                except (OSError, ValueError) as exc:
+                    self.loop.call_soon_threadsafe(lambda error=exc: finish(self.result, error=error))
+                else:
+                    if index + 1 < len(providers):
+                        self.loop.call_soon_threadsafe(load, index + 1)
+                    else:
+                        value = targets[0] if len(targets) == 1 else targets
+                        self.loop.call_soon_threadsafe(finish, self.result, value)
 
-        provider.loadFileRepresentationForTypeIdentifier_completionHandler_(
-            "public.image", Block(completed, None, objc_id, objc_id))
+            providers[index].loadFileRepresentationForTypeIdentifier_completionHandler_(
+                "public.image", Block(completed, None, objc_id, objc_id))
+
+        load(0)
 
 
 async def pick_file(app, folder, *, picture):
@@ -254,7 +268,8 @@ async def pick_file(app, folder, *, picture):
         configuration = ObjCClass("PHPickerConfiguration").new()
         configuration.filter = ObjCClass("PHPickerFilter").imagesFilter
         configuration.preferredAssetRepresentationMode = PHOTO_COMPATIBLE
-        configuration.selectionLimit = 1
+        configuration.selectionLimit = 0  # any number, read as one document
+        configuration.selection = 1  # PHPickerConfigurationSelectionOrdered: pages in the order tapped
         picker = PHPicker.alloc().initWithConfiguration_(configuration)
         delegate = PhotosDelegate.new()
         delegate.loop = loop

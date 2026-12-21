@@ -4,6 +4,7 @@
 
 - Phones: the screen stays on while a file is being read, so a long reading is no longer interrupted by the phone
   going to sleep.
+- Phones: "Pick a picture" can take several pictures at once; they are read in order as one document.
 
 ## 0.4.22
 

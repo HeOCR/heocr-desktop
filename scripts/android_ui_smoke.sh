@@ -278,6 +278,44 @@ if [ -f "$FIXTURES/itext-style.pdf" ]; then
   case "$LINE" in *": ok "*"'text_layer': 2"*) ;; *) fail "the picked file did not read as ok from its text layer";; esac
   "$ADB" exec-out screencap -p > $OUT/6-picked.png
 fi
+# "Pick a picture": two pictures at once in the real picker, read in order as one document.
+tap_photo() {  # tap_photo <n>: the n-th thumbnail of the system photo picker, newest first
+  "$ADB" shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1 || true
+  "$ADB" pull /data/local/tmp/ui.xml $OUT/ui-photos.xml >/dev/null 2>&1 || return 1
+  local pos
+  pos=$(python3 - $OUT/ui-photos.xml "$1" <<'PY'
+import re, sys
+nodes = re.findall(r"<node [^>]*>", open(sys.argv[1], encoding="utf-8").read())
+boxes = [tuple(map(int, m.groups())) for n in nodes if re.search(r'content-desc="(Photo|Media) taken', n)
+         for m in [re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)] if m]
+if len(boxes) >= int(sys.argv[2]):
+    b = sorted(boxes, key=lambda b: (b[1], b[0]))[int(sys.argv[2]) - 1]
+    print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+PY
+)
+  [ -n "$pos" ] && "$ADB" shell input tap $pos && sleep 2
+}
+"$ADB" push "$FIXTURES/garden-scan.png" /sdcard/Pictures/heocr-pick-1.png >/dev/null
+"$ADB" push "$FIXTURES/garden-photo.jpg" /sdcard/Pictures/heocr-pick-2.jpg >/dev/null
+"$ADB" shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1 || true
+"$ADB" logcat -c
+"$ADB" shell input keyevent 4  # back Home
+sleep 2
+tap_home "pick a picture" || fail "no 'Pick a picture' button"
+sleep 6
+"$ADB" exec-out screencap -p > $OUT/6b-photo-picker.png
+tap_photo 1 && tap_photo 2 || fail "the picker did not offer two pictures"
+tap_text '^add( \(2\))?$|^done$|^select$|^open$' || fail "the picker did not confirm two pictures"
+for _ in $(seq 1 $READ_WAIT); do
+  sleep 5
+  alive || fail "the app stopped after picking two pictures"
+  "$ADB" logcat -d | grep -q "HeOCR read Pictures.tiff" && break
+done
+"$ADB" logcat -d >> $OUT/logcat.txt
+logged "HeOCR incoming pictures: count=2" || fail "two picked pictures did not arrive together"
+logged "HeOCR read Pictures.tiff: ok" || fail "the two pictures were not read as one document"
+"$ADB" exec-out screencap -p > $OUT/6c-two-pictures.png
+
 # Use the emulator's image-backed camera for the private scanner and the system fallback.
 if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
   "$ADB" shell input keyevent 4
