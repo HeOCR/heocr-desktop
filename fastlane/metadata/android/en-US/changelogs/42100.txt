@@ -1,0 +1,1 @@
+Whole handwritten pages are now read on the phone. Same engine as the desktop; OCR runs on your device.
