@@ -4,7 +4,7 @@ import json
 import shutil
 from pathlib import Path
 
-from PIL import Image, TiffImagePlugin
+from PIL import Image, ImageOps, TiffImagePlugin
 
 from heocr_mobile.device import _jclass
 
@@ -12,6 +12,7 @@ RESULT_OK = -1
 RESULT_FALLBACK = 1
 SESSION_PREFIX = "heocr-camera-"
 DOCUMENT_NAME = "camera-pages.tiff"
+PICTURES_NAME = {"he": "תמונות.tiff", "en": "Pictures.tiff"}
 
 
 def clear_abandoned_sessions(cache: Path):
@@ -42,12 +43,20 @@ def standalone_camera_intent():
 
 def write_document(session: Path, count: int, output: Path, *, suffix=".jpg"):
     """Keep the confirmed order and encode one page at a time to bound memory use."""
-    staged = session / output.name
+    write_pages([session / f"page-{i}{suffix}" for i in range(count)], session / output.name, output)
+
+
+def write_pages(pages: list[Path], staged: Path, output: Path):
+    """Pictures in the order given, as one multi-page document, upright and on white."""
     with staged.open("w+b") as stream:
         writer = TiffImagePlugin.AppendingTiffWriter(stream)
         try:
-            for i in range(count):
-                with Image.open(session / f"page-{i}{suffix}") as page:
+            for path in pages:
+                with Image.open(path) as picture:
+                    page = ImageOps.exif_transpose(picture)  # phone photos are often stored sideways
+                    if page.mode not in ("1", "L", "RGB"):
+                        page = page.convert("RGBA")
+                        page = Image.alpha_composite(Image.new("RGBA", page.size, "white"), page).convert("RGB")
                     page.save(writer, "TIFF", compression="tiff_adobe_deflate", dpi=(200, 200))
                     writer.newFrame()
         finally:

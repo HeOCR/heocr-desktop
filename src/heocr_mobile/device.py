@@ -168,12 +168,24 @@ def open_document_intent():
 
 
 def pick_picture_intent():
-    """Let Android select a single image and grant access to its URI."""
+    """Let Android select one or several images and grant access to their URIs."""
     Intent = _jclass("android.content.Intent")
     intent = Intent(Intent.ACTION_GET_CONTENT)
     intent.addCategory(Intent.CATEGORY_OPENABLE)
     intent.setType("image/*")
+    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, True)
     return intent
+
+
+def picked_uris(data) -> list:
+    """What a picker returned, in its order: several come as clip data, one may come either way."""
+    if data is None:
+        return []
+    clip = data.getClipData()
+    if clip is not None and clip.getItemCount():
+        return [clip.getItemAt(i).getUri() for i in range(clip.getItemCount())]
+    uri = data.getData()
+    return [] if uri is None else [uri]
 
 
 def incoming_uri(intent):
