@@ -103,6 +103,10 @@ def open_app_locale(activity):
     open_in_browser(activity, "app-settings:")
 
 
+def keep_awake(activity, on):
+    UIApplication.sharedApplication.idleTimerDisabled = on
+
+
 def configure_webview(webview, activity):
     webview.opaque = False
     return 100

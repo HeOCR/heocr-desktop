@@ -304,6 +304,16 @@ def style_system_bars(activity) -> None:
     controller.setAppearanceLightNavigationBars(not dark)
 
 
+def keep_awake(activity, on: bool) -> None:
+    """While ``on``, the screen does not time out (no permission needed; applies to this window only)."""
+    window = activity.getWindow()
+    flag = _jclass("android.view.WindowManager$LayoutParams").FLAG_KEEP_SCREEN_ON
+    if on:
+        window.addFlags(flag)
+    else:
+        window.clearFlags(flag)
+
+
 def configure_webview(webview, activity) -> int:
     """A phone page, not a zoomable web page: the viewport tag holds (``width=device-width``, scale 1),
     no pinch zoom (Toga turns it on) and no text boosting, and the text follows the phone's font size

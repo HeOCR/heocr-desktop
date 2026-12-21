@@ -158,6 +158,8 @@ class HeOCR(toga.App):
         self.image_request = None
         # The reading can be pinch-zoomed (a document to read closely); the app's screens cannot.
         device.allow_zoom(self.webview._impl.native, screen in ("result", "licences"))
+        # A long reading must not stop because the screen timed out and the phone slept.
+        device.keep_awake(self._impl.native, screen == "reading")
         self.webview.set_content("about:blank", page)
         print(f"HeOCR screen {screen}", flush=True)
 
