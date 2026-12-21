@@ -915,9 +915,10 @@ class HeOCR(toga.App):
         for page in result.doc.pages:
             auto = (page.signals or {}).get("hw_page_auto") or {}
             route = (page.signals or {}).get("handwriting_page") or {}
-            out.append({"gate": auto.get("gate"), "veto": auto.get("veto"), "handwritten": auto.get("handwritten"),
+            out.append({"signals": sorted(page.signals or {}), "route": page.route, "gate": auto.get("gate"), "veto": auto.get("veto"), "handwritten": auto.get("handwritten"),
                         "routed": auto.get("routed"), "page_route": bool(route), "route_keys": sorted(route)[:6]})
-        return f" handwriting={out}"
+        options = sorted(k for k in (result.doc.options or {}) if "handwriting" in k)
+        return f" handwriting={out} options={options} flags={sorted(f for f in result.doc.flags if 'hw' in f or 'hand' in f)}"
 
     def copy_diagnostics(self):
         """Copy how the last file was read (structure only, no text, no file name), for a bug report."""
