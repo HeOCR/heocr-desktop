@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 import numpy as np
 from PIL import Image, ImageFilter
-from rubicon.objc import ObjCClass
+from rubicon.objc import NSObject, ObjCClass, objc_property
 
 from heocr_desktop import engine, exports
 from heocr_mobile import camera, ios_device
@@ -43,6 +43,11 @@ def calibration_seconds():
     for _ in range(6):
         image = image.filter(ImageFilter.GaussianBlur(2)).resize((1201, 1599)).resize((1200, 1600))
     return time.perf_counter() - started
+
+
+class PickedPicture(NSObject):
+    """What the photo picker hands its delegate: something with an itemProvider."""
+    itemProvider = objc_property()  # a property, as on PHPickerResult
 
 
 class SmokeApp(HeOCR):
@@ -109,6 +114,33 @@ class SmokeApp(HeOCR):
             picker.delegate.documentPicker_didPickDocumentsAtURLs_(picker, [NSURL.fileURLWithPath_(str(file))])
         picker.dismissViewControllerAnimated_completion_(False, None)
         await asyncio.wait_for(task, timeout=60 if file is None else self.wait_seconds(file.name))
+        await self.wait_for_dismissal()
+
+    async def pick_two_pictures(self):
+        # The real photo picker and its delegate, with two invented pages; the screen stays on only while reading.
+        phone = ObjCClass("UIApplication").sharedApplication
+        sample = RESOURCES / "sample" / "sample.png"
+        task = self.loop.create_task(self.pick_picture())
+        picker = await self.presented(ObjCClass("PHPickerViewController"))
+        assert picker.configuration.selectionLimit == 0 and picker.configuration.selection == 1
+        picked = []
+        for _ in range(2):
+            item = PickedPicture.new()
+            item.itemProvider = ObjCClass("NSItemProvider").alloc().initWithContentsOfURL_(
+                NSURL.fileURLWithPath_(str(sample)))
+            picked.append(item)
+        picker.delegate.picker_didFinishPicking_(picker, picked)
+        awake = False
+        deadline = time.monotonic() + 2 * self.wait_seconds("sample.png") + 60
+        while not task.done() and time.monotonic() < deadline:
+            awake = awake or (self.screen == "reading" and bool(phone.isIdleTimerDisabled()))
+            await asyncio.sleep(.05)
+        await asyncio.wait_for(task, timeout=1)
+        assert self.source[0].name == "incoming" and self.result_name == camera.PICTURES_NAME[self.lang], self.result_name
+        assert self.last[0].routes == {"ocr": 2}, self.last[0].routes
+        assert "הדקלים" in self.doc.text
+        assert awake, "the screen could time out while the pictures were read"
+        assert not phone.isIdleTimerDisabled(), "the screen is still held on after the reading"
         await self.wait_for_dismissal()
 
     async def shared_result(self, name, expected_route):
@@ -300,6 +332,9 @@ class SmokeApp(HeOCR):
             self.check_read("garden-scan.pdf")
             await self.wait_for_text("הדקלים")
             print("HEOCR_IOS_SCANNED_PDF_OK", flush=True)
+
+            await self.pick_two_pictures()
+            print("HEOCR_IOS_TWO_PICTURES_OK", flush=True)
 
             last = self.doc
             await self.import_file()
