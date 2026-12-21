@@ -74,6 +74,17 @@ def guarded(handler):
     return run
 
 
+def _plain(value, depth=0):
+    """A signal's numbers, flags and short codes for the log; nothing that could be text."""
+    if isinstance(value, dict) and depth < 3:
+        return {str(k): _plain(v, depth + 1) for k, v in value.items()}
+    if isinstance(value, (bool, int, float)) or value is None:
+        return value
+    if isinstance(value, str) and len(value) <= 24 and value.replace("_", "").replace("-", "").replace(".", "").isalnum() and value.isascii():
+        return value
+    return "<omitted>"
+
+
 class HeOCR(toga.App):
     def startup(self):
         device.prepare()
@@ -781,7 +792,8 @@ class HeOCR(toga.App):
         self.last = (result, size, declared)
         # One line in the device log per reading (the file's name, never its text), for CI and bug reports.
         used_models = sorted({str(m) for m in view.ocr_models(result.doc)}) if result.doc is not None else []
-        print(f"HeOCR read {name}: {result.kind} routes={result.routes} models={used_models} seconds={result.seconds:.1f}", flush=True)
+        print(f"HeOCR read {name}: {result.kind} routes={result.routes} models={used_models} seconds={result.seconds:.1f}"
+              f"{self._handwriting_route(result)}", flush=True)
         from heocr.api import IMAGE_FORMATS
 
         image = result.format in IMAGE_FORMATS
@@ -903,6 +915,23 @@ class HeOCR(toga.App):
             print("HeOCR copied", flush=True)
             if IOS or device.api_level() < 33:
                 self.toast(self.t["copied"])
+
+    @staticmethod
+    def _handwriting_route(result):
+        """The handwriting routes' decisions per page for the device log (gate score, veto, whether the page route read it);
+        numbers and codes only, never text."""
+        if result.doc is None:
+            return ""
+        out = []
+        for page in result.doc.pages:
+            auto = (page.signals or {}).get("hw_page_auto") or {}
+            route = (page.signals or {}).get("handwriting_page") or {}
+            out.append({"signals": sorted(page.signals or {}), "route": page.route,
+                        "auto": _plain((page.signals or {}).get("hw_page_auto")),
+                        "manuscript": _plain((page.signals or {}).get("hw_page_manuscript")), "gate": auto.get("gate"), "veto": auto.get("veto"), "handwritten": auto.get("handwritten"),
+                        "routed": auto.get("routed"), "page_route": bool(route), "route_keys": sorted(route)[:6]})
+        options = sorted(k for k in (result.doc.options or {}) if "handwriting" in k)
+        return f" handwriting={out} options={options} flags={sorted(f for f in result.doc.flags if 'hw' in f or 'hand' in f)}"
 
     def copy_diagnostics(self):
         """Copy how the last file was read (structure only, no text, no file name), for a bug report."""
