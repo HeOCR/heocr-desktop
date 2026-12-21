@@ -1,11 +1,12 @@
-# HeOCR 0.4.21 mobile internal builds (whole handwritten pages)
+# HeOCR 0.4.21 mobile internal builds
 
 Both apps use the public [HeOCR 0.4.21 wheel](https://pypi.org/project/heocr/0.4.21/)
 from [the engine tag](https://github.com/HeOCR/heocr/tree/v0.4.21).
-New in the apps: the 5 MB page segmenter graph (`android/segmenter`, shared by the iPhone build) and the reduced runtime with its operators, which
-heocr 0.4.20 and later accept through `register_phone_runtime`, so a whole handwritten page is read on the phone. The table reader,
-table detector and handwriting readers are byte-identical to 0.4.18 (checked in the wheel and pins). Both phones pin the handwriting
-word prior (`8ad5e9c9…`, unchanged). The engine's new line router (186 KB) is not staged on the phones: without its file it names nothing.
+New in the apps: the engine pin only (print gains). The 5 MB page segmenter graph and the reduced runtime for
+heocr's `register_phone_runtime` ship in the apps, but whole-page handwriting on phones is not claimed in 0.4.21 (a real-page
+check routed 0 of 3 TRAIN photos on the phone). The table reader, table detector and handwriting readers are byte-identical to
+0.4.18. Both phones pin the handwriting word prior (`8ad5e9c9…`, unchanged). The engine's new line router (186 KB) is not staged
+on the phones: without its file it names nothing.
 Saved settings are preserved. Handwriting starts off on iOS.
 
 ## Versions and checks
@@ -47,11 +48,3 @@ Saved settings are preserved. Handwriting starts off on iOS.
 
 Wait for both files to appear on [PyPI](https://pypi.org/project/heocr/0.4.21/)
 and verify their hashes before building or distributing release apps.
-
-## App Store review approval
-
-Shay approved submitting iOS 0.4.21 for App Store review on 2026-12-19, in his own words in the lead chat:
-"כן, תגישו ל-App Store" ("Yes, submit to the App Store"). TestFlight build 0.4.21 (1) was uploaded as
-internal-only (`testFlightInternalTestingOnly`) and cannot be submitted, so the App Store submission uses
-build 0.4.21 (2), exported without that option from the same commit (`3faec14`). The release type is manual:
-a public release after approval is a separate decision.

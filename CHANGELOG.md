@@ -6,9 +6,7 @@
 
 Built on [HeOCR 0.4.21](https://github.com/HeOCR/heocr/tree/v0.4.21). Benchmark figures: every difference against 0.4.19 is 0, none worse.
 
-- Phones: whole handwritten pages are read on Android and iPhone. The engine now accepts the phone's own runtime for its
-  page segmenter (5 MB graph, built into the app, no download), so a manuscript page is found, cut into lines and read by the
-  phone's handwriting reader, as on the desktop. A page that is not clearly handwritten is still read as print.
+- Phones: the same engine pin, with its print gains. Handwriting on phones is unchanged from 0.4.18.
 - Modern handwritten single lines reach the handwriting reader far more often (a 186 KB line router in the engine; desktop only,
   the phones keep their own rule). Partly pointed prose is read better. Numbered PDF lists are read as list items. A very small
   line image no longer crashes the reader.

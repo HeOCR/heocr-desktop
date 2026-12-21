@@ -1,1 +1,1 @@
-Whole handwritten pages are now read on the phone. Same engine as the desktop; OCR runs on your device.
+Updated to the HeOCR 0.4.21 engine: better print reading. OCR runs on your device.
