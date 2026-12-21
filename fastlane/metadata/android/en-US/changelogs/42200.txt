@@ -1,0 +1,1 @@
+Updated to the HeOCR 0.4.22 engine. OCR runs on your device.

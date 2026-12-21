@@ -8,7 +8,7 @@ from subprocess import CompletedProcess
 
 from PIL import Image
 
-PINNED_VERSION = "0.4.21"
+PINNED_VERSION = "0.4.22"
 TSV_HEADER = b"level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
 
 
