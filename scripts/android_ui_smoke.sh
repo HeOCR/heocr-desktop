@@ -150,7 +150,13 @@ PY
 }
 scale_ok "first start" || fail "Home loaded zoomed on the first start"
 home_fits || { sleep 5; home_fits; } || fail "Home is not at phone scale: its buttons are off screen (zoomed page)"
+kept_on() {  # the app's window asks the phone not to time out the screen
+  "$ADB" shell dumpsys window windows | awk -v p="$PKG" '/Window #/{on=index($0,p)>0} on' | grep -q KEEP_SCREEN_ON
+}
 tap_retry "^try a sample$" || fail "no 'Try a sample' button on the home screen"
+AWAKE=
+for _ in $(seq 1 20); do kept_on && { AWAKE=1; break; }; sleep 0.5; done
+[ -n "$AWAKE" ] || fail "the screen may time out while the sample is read"
 for _ in $(seq 1 $READ_WAIT); do
   sleep 5
   alive || fail "the app stopped while reading the sample"
@@ -163,6 +169,8 @@ LINE=$(grep -o "HeOCR read sample.png: .*" $OUT/logcat.txt | tail -1 || true)
 echo "$LINE"
 case "$LINE" in *": ok "*) ;; *) fail "the sample did not read as ok";; esac
 alive || fail "the app stopped after reading the sample"
+logged "HeOCR page result" || fail "the sample result did not load"
+! kept_on || fail "the screen is still held on after the reading"
 
 # Run the Settings → About → diagnostics flow while the first result is still open.
 # On Android 15, UI Automator can lose the WebView's accessibility nodes after many page loads.

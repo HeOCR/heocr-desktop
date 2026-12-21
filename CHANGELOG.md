@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Phones: the screen stays on while a file is being read, so a long reading is no longer interrupted by the phone
+  going to sleep.
+
 ## 0.4.22
 
 Built on [HeOCR 0.4.22](https://github.com/HeOCR/heocr/tree/v0.4.22).
