@@ -162,7 +162,7 @@ class SmokeApp(HeOCR):
 
     def share_in(self, file, name):
         """What the Share extension leaves in the inbox, and the return to the app that follows."""
-        folder = ios_device.share_inbox() / str(uuid4()).upper()
+        folder = ios_device.share_inbox() / str(uuid4())  # in small letters, as the extension names it
         folder.mkdir(parents=True)
         shutil.copyfile(file, folder / name)
         ObjCClass("NSNotificationCenter").defaultCenter.postNotificationName_object_(

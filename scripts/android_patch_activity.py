@@ -6,8 +6,8 @@
   ``onNewIntent``. Briefcase's MainActivity does not forward that, and ``getIntent()`` keeps the launch
   intent. The override keeps the newest intent; the app reads it when its window regains focus
   (``heocr_mobile.app.HeOCR.on_focus``).
-- **A document is read once.** When Android restarts the activity (it had closed the app in the background, or
-  the phone changed to its dark theme), ``getIntent()`` is again the intent that first opened it. The document was
+- **A document is read once.** When Android restarts the activity after it had closed the app in the background, and
+  the user returns from Recents, ``getIntent()`` is again the intent that first opened it. The document was
   read then, and the permission to open it may be gone, so ``onRestoreInstanceState`` drops that intent. It runs
   before ``onNewIntent``, so a new share is kept.
 - **System Back reaches Python** (design/android/SPEC.md, section 3.5). Toga has no Back hook on
