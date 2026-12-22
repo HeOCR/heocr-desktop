@@ -562,6 +562,7 @@ class HeOCR(toga.App):
                             raise OSError("incomplete copy")
                         if total > device.MAX_BYTES:
                             raise ValueError("Pictures exceed the app's input limit")
+                        device.make_readable(path)
                         pages.append(path.replace(session / f"page-{i}"))
                     camera.write_pages(pages, session / output.name, output)
 
@@ -750,6 +751,7 @@ class HeOCR(toga.App):
             self.last_error = "incoming:incomplete"
             self.problem("unreadable")
             return
+        await asyncio.to_thread(device.make_readable, path)
         await self.read(path, name, copied, declared, shared=shared)
 
     # -- reading ---------------------------------------------------------------------------
