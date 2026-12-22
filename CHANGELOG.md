@@ -17,6 +17,8 @@
 - Android: "Copy all" on a very long text, over 250,000 characters, opens the share sheet with a text file. The
   clipboard cannot hold it, and the button did nothing.
 - Android: opening a file from Google Drive or another cloud app no longer freezes HeOCR while the file downloads.
+- Phones: "Delete all" also deletes the app's working copy of the last document and the files it shared with other
+  apps. These copies are cleared when the app starts, too.
 
 ## 0.4.22
 

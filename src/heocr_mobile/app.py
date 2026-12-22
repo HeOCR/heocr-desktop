@@ -344,6 +344,8 @@ class HeOCR(toga.App):
         if self.screen == "confirm-saved":
             self.saved_readings.clear()
             self.forget_current_reading()
+            if self.reading is None:
+                camera.clear_copies(Path(self.paths.cache))
             self.show_saved_readings()
 
     def delete_saved_part(self, value=""):
