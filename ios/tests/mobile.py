@@ -3,12 +3,14 @@
 import asyncio
 import hashlib
 import json
+import shutil
 import socket
 import time
 import traceback
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from uuid import uuid4
 from zipfile import ZipFile
 
 import numpy as np
@@ -55,8 +57,14 @@ class SmokeApp(HeOCR):
     slower = 20.0
 
     def startup(self):
+        self.results = []  # the names of the documents whose result was shown, in order
         super().startup()
         self.loop.create_task(self.exercise())
+
+    def show(self, page, screen):
+        if screen == "result":
+            self.results.append(self.result_name)
+        super().show(page, screen)
 
     def read_seconds(self, name):
         # Time allowed for a warm read of one of the smoke's pages on this runner.
@@ -151,6 +159,49 @@ class SmokeApp(HeOCR):
                 raise AssertionError("Shared document did not reach the result")
             await asyncio.sleep(.2)
         assert self.last[0].routes == {expected_route: 1} and "הדקלים" in self.doc.text
+
+    def share_in(self, file, name):
+        """What the Share extension leaves in the inbox, and the return to the app that follows."""
+        folder = ios_device.share_inbox() / str(uuid4()).upper()
+        folder.mkdir(parents=True)
+        shutil.copyfile(file, folder / name)
+        ObjCClass("NSNotificationCenter").defaultCenter.postNotificationName_object_(
+            "UIApplicationDidBecomeActiveNotification", None)
+
+    async def until(self, condition, what, seconds):
+        deadline = time.monotonic() + seconds
+        while not condition():
+            assert time.monotonic() < deadline, f"{what}: not within {seconds:.0f} s; shown {self.results}"
+            await asyncio.sleep(.05)
+
+    async def shares_take_turns(self):
+        # Shares during a reading are read after it, or at once when Home stops it. Six invented pages are the long reading.
+        pdf, pages = FIXTURES / "garden.pdf", 6
+        allowed = pages * self.wait_seconds("sample.png") + 60
+        with TemporaryDirectory(dir=self.paths.cache) as work:
+            long = Path(work) / "long.tiff"
+            with Image.open(RESOURCES / "sample" / "sample.png") as page:
+                page.save(long, save_all=True, append_images=[page] * (pages - 1))
+            self.results.clear()
+            self.share_in(long, "long.tiff")
+            await self.until(lambda: self.reading is not None, "the shared pages are being read", 60)
+            print("HEOCR_IOS_LONG_READING", flush=True)
+            self.share_in(pdf, "during.pdf")
+            await self.until(lambda: len(self.results) == 2, "both shares", allowed)
+            assert self.results == ["long.tiff", "during.pdf"], self.results
+            assert self.last[0].routes == {"text_layer": 1}
+
+            self.results.clear()
+            self.share_in(long, "stopped.tiff")
+            await self.until(lambda: self.reading is not None, "the second reading", 60)
+            self.share_in(pdf, "after-home.pdf")
+            await asyncio.sleep(1)
+            self.go_home()
+            await self.until(lambda: self.results, "the share after Home", allowed)
+            self.share_in(RESOURCES / "sample" / "sample.png", "again.png")
+            await self.until(lambda: len(self.results) == 2, "one more share", allowed)
+            assert self.results == ["after-home.pdf", "again.png"], self.results
+        assert not list(ios_device.share_inbox().iterdir()) and not self.busy()
 
     async def share_result(self, kind):
         activity = ios_device.UIActivity
@@ -288,6 +339,8 @@ class SmokeApp(HeOCR):
             assert not list(inbox.iterdir())
             print("HEOCR_IOS_SHARED_IN_OK", flush=True)
             self.measure_runner(first_read)
+            await self.shares_take_turns()
+            print("HEOCR_IOS_SHARES_TAKE_TURNS_OK", flush=True)
             for kind in (None, "txt", "docx", "json"):
                 await self.share_result(kind)
             print("HEOCR_IOS_SHARE_SHEETS_OK", flush=True)
