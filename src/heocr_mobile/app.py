@@ -356,7 +356,7 @@ class HeOCR(toga.App):
         if self.screen == "confirm-saved":
             self.saved_readings.clear()
             self.forget_current_reading()
-            if self.reading is None:
+            if not self.busy():
                 camera.clear_copies(Path(self.paths.cache))
             self.show_saved_readings()
 
@@ -766,6 +766,8 @@ class HeOCR(toga.App):
         try:
             self.toast(self.t["reading_title"])
             path, copied, declared = await asyncio.to_thread(copy_in)
+            while shared and self.reading is not None:  # the user opened something while the share was arriving
+                await asyncio.sleep(0.2)
         except Exception as exc:  # noqa: BLE001 - shown to the user; details stay on the phone
             self.last_error = f"incoming:{type(exc).__name__}"
             print(f"HeOCR incoming document: error {type(exc).__name__}", flush=True)
@@ -777,17 +779,23 @@ class HeOCR(toga.App):
         # Sizes only, never content: a short copy would read as a broken file.
         print(f"HeOCR incoming {log_name(name)}: copied={copied} declared={declared}", flush=True)
         if declared is not None and declared > 0 and copied != declared:
-            self.last_error = "incoming:incomplete"
-            self.problem("unreadable")
+            if self.reading is None:
+                self.last_error = "incoming:incomplete"
+                self.problem("unreadable")
             return
         await self.read(path, name, copied, declared, shared=shared)
 
     # -- reading ---------------------------------------------------------------------------
 
     async def reading_over(self):
-        """A document shared during a reading waits its turn: the intent that brought it is not sent again."""
-        while self.reading is not None or self.incoming:
+        """A document shared during a reading waits its turn: the intent that brought it is not sent again. It also waits
+        for a document or pictures still on their way in, and for a stopped import to end."""
+        while self.busy():
             await asyncio.sleep(0.2)
+
+    def busy(self):
+        return (self.reading is not None or self.incoming or self.camera_active
+                or getattr(self, "ios_importing", False))
 
     def cancel(self):
         """Stop the reading at the next page and go Home (SPEC 3.5: no question asked)."""

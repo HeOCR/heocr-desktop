@@ -23,7 +23,6 @@
 - Android: returning to HeOCR after the phone had closed it in the background no longer tries to read the last shared
   document again.
 - Phones: low-resolution pictures picked together are read as well as when picked one by one.
-- Phones: "Pick a picture" can take several pictures at once; they are read in order as one document.
 - iPhone: a shared photo that cannot be decoded is reported once. It used to show an error on every visit to the app and
   hold up everything shared after it.
 - Phones: the names of your files no longer appear in the phone's own log.
