@@ -14,6 +14,7 @@ import asyncio
 import functools
 import threading
 import json
+import re
 import shutil
 import sys
 import time
@@ -72,6 +73,17 @@ def guarded(handler):
             self.problem("error")
 
     return run
+
+
+OWN_NAMES = {"sample.png", "photo.jpg", "photo.png", camera.DOCUMENT_NAME, *camera.PICTURES_NAME.values()}
+
+
+def log_name(name: str) -> str:
+    """A document in the device log: a name the app gave, or only its type. The user's own file name can say a lot."""
+    if name in OWN_NAMES:
+        return name
+    suffix = Path(name).suffix.lower()
+    return "document" + (suffix if re.fullmatch(r"\.[a-z0-9]{1,5}", suffix) else "")
 
 
 def _plain(value, depth=0):
@@ -725,7 +737,7 @@ class HeOCR(toga.App):
             self.problem("unreadable")
             return
         # Sizes only, never content: a short copy would read as a broken file.
-        print(f"HeOCR incoming {name}: copied={copied} declared={declared}", flush=True)
+        print(f"HeOCR incoming {log_name(name)}: copied={copied} declared={declared}", flush=True)
         if declared is not None and declared > 0 and copied != declared:
             self.last_error = "incoming:incomplete"
             self.problem("unreadable")
@@ -827,7 +839,7 @@ class HeOCR(toga.App):
         except Exception as exc:  # noqa: BLE001 - shown to the user; details stay on the phone
             if self.reading is token:
                 self.last_error = f"read:{type(exc).__name__}"
-                print(f"HeOCR read {name}: error {type(exc).__name__}", flush=True)
+                print(f"HeOCR read {log_name(name)}: error {type(exc).__name__}", flush=True)
                 self.problem("error")
             return
         finally:
@@ -837,9 +849,9 @@ class HeOCR(toga.App):
         if self.reading is not token:
             return  # cancelled: the user is already elsewhere
         self.last = (result, size, declared)
-        # One line in the device log per reading (the file's name, never its text), for CI and bug reports.
+        # One line in the device log per reading (its type, never its name or text), for CI and bug reports.
         used_models = sorted({str(m) for m in view.ocr_models(result.doc)}) if result.doc is not None else []
-        print(f"HeOCR read {name}: {result.kind} routes={result.routes} models={used_models} seconds={result.seconds:.1f}"
+        print(f"HeOCR read {log_name(name)}: {result.kind} routes={result.routes} models={used_models} seconds={result.seconds:.1f}"
               f"{self._handwriting_route(result)}", flush=True)
         from heocr.api import IMAGE_FORMATS
 
