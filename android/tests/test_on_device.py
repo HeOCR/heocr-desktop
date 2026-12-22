@@ -147,6 +147,12 @@ def test_an_itext_style_bill_recovers_both_pages_from_the_text_layer():
     assert updates[-1] == engine.Progress(done=2, total=2, stage="finishing")
 
 
+def test_the_clipboard_takes_text_up_to_the_apps_limit():
+    device.copy_text("א" * device.CLIPBOARD_LIMIT)
+    with pytest.raises(Exception, match="TransactionTooLarge"):  # noqa: B017 - a Java exception
+        device.copy_text("א" * 1_000_000)
+
+
 def test_save_intent_carries_its_file_name():
     Intent = device._jclass("android.content.Intent")
     intent = device.create_document_intent("garden.txt", "text/plain")
