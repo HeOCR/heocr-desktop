@@ -159,6 +159,7 @@ print(f"page on {what}: {line or 'not measured'} (want zoom=1 width~{want:.0f})"
 sys.exit(0 if ok else 1)
 PY
 }
+logged "HeOCR size home" || fail "Home was not measured again after the first start"
 scale_ok "first start" || fail "Home has the wrong zoom or width on the first start"
 home_fits || { sleep 5; home_fits; } || fail "Home is not at phone scale: its buttons are off screen (zoomed page)"
 kept_on() {  # the app's window asks the phone not to time out the screen

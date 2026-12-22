@@ -175,7 +175,9 @@ class HeOCR(toga.App):
             print(f"HeOCR page {screen}: not refreshed ({type(exc).__name__})", flush=True)
         self.measure(screen, "page")
         # The first page can load before the WebView has its real size (width=100 on Android 15), so measure once more.
-        self.loop.call_later(2, lambda: self.measure(screen, "size") if self.screen == screen else None)
+        # Toga's Android loop does not wake for a timer set from outside it, so the timer is set from inside.
+        again = lambda: self.measure(screen, "size") if self.screen == screen else None  # noqa: E731
+        self.loop.call_soon(self.loop.call_later, 2, again)
 
     def measure(self, screen: str, what: str):
         def report(result):
