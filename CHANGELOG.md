@@ -27,6 +27,7 @@
 - iPhone: a shared photo that cannot be decoded is reported once. It used to show an error on every visit to the app and
   hold up everything shared after it.
 - Phones: the names of your files no longer appear in the phone's own log.
+- Phones: a document with a very long Hebrew title can be shared as a file. Sharing it ended on the error screen.
 
 ## 0.4.22
 
