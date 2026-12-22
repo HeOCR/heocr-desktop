@@ -43,21 +43,24 @@ def standalone_camera_intent():
 
 def write_document(session: Path, count: int, output: Path, *, suffix=".jpg"):
     """Keep the confirmed order and encode one page at a time to bound memory use."""
-    write_pages([session / f"page-{i}{suffix}" for i in range(count)], session / output.name, output)
+    write_pages([session / f"page-{i}{suffix}" for i in range(count)], session / output.name, output,
+                dpi=(200, 200))
 
 
-def write_pages(pages: list[Path], staged: Path, output: Path):
-    """Pictures in the order given, as one multi-page document, upright and on white."""
+def write_pages(pages: list[Path], staged: Path, output: Path, *, dpi=None):
+    """Pictures in the order given, as one multi-page document, upright and on white. Each keeps the resolution it names,
+    or names none, so heocr reads it as it reads the picture alone; ``dpi`` sets one for all (the scanner's pages)."""
     with staged.open("w+b") as stream:
         writer = TiffImagePlugin.AppendingTiffWriter(stream)
         try:
             for path in pages:
                 with Image.open(path) as picture:
+                    named = dpi or picture.info.get("dpi")
                     page = ImageOps.exif_transpose(picture)  # phone photos are often stored sideways
                     if page.mode not in ("1", "L", "RGB"):
                         page = page.convert("RGBA")
                         page = Image.alpha_composite(Image.new("RGBA", page.size, "white"), page).convert("RGB")
-                    page.save(writer, "TIFF", compression="tiff_adobe_deflate", dpi=(200, 200))
+                    page.save(writer, "TIFF", compression="tiff_adobe_deflate", **({"dpi": named} if named and named[0] >= 1 else {}))
                     writer.newFrame()
         finally:
             # Pillow finalizes again when the writer is destroyed. Keep the stream open for it.
