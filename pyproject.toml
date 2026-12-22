@@ -148,7 +148,7 @@ permission.camera = "HeOCR reads the text in photos you take. Photos stay on thi
 
 [tool.briefcase.app.heocr_mobile.android]
 # Encode the fourth patch component in the last two digits. Raise this code with every Android release.
-version_code = "42201"
+version_code = "42202"
 requires = ["toga-android==0.5.7"]
 # The design's launcher (white ground, the owner's choice) and splash, under the names Briefcase reads:
 # design/android/launcher/briefcase/ and splash/briefcase/. scripts/android_design_res.py adds the rest.
