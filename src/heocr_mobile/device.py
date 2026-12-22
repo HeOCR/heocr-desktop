@@ -396,6 +396,27 @@ def share_intent(text: str, name: str, cache: Path):
     return Intent.createChooser(send, None)
 
 
+def shared_folder(cache: Path) -> Path:
+    """The one folder of the cache the app's FileProvider can hand to another app."""
+    folder = cache / "shared"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def provider_uri(path: Path):
+    context = _android_context()
+    return _jclass("androidx.core.content.FileProvider").getUriForFile(
+        context, f"{context.getPackageName()}.fileprovider", _jclass("java.io.File")(str(path)))
+
+
+def capture_photo_intent(path: Path):
+    """The phone's camera app, writing its photo to ``path`` in the shared folder."""
+    MediaStore = _jclass("android.provider.MediaStore")
+    intent = _jclass("android.content.Intent")(MediaStore.ACTION_IMAGE_CAPTURE)
+    intent.putExtra(MediaStore.EXTRA_OUTPUT, provider_uri(path))
+    return intent
+
+
 def share_file_intent(data: bytes, name: str, suffix: str, mime: str, cache: Path):
     from tempfile import mkdtemp
 
@@ -403,14 +424,9 @@ def share_file_intent(data: bytes, name: str, suffix: str, mime: str, cache: Pat
     send = Intent(Intent.ACTION_SEND)
     send.setType(mime)
     # A later share of the same name must not replace a URI another app is still reading.
-    folder = cache / "shared"
-    folder.mkdir(parents=True, exist_ok=True)
-    path = Path(mkdtemp(dir=folder)) / f"{name}.{suffix}"
+    path = Path(mkdtemp(dir=shared_folder(cache))) / f"{name}.{suffix}"
     path.write_bytes(data)
-    context = _android_context()
-    uri = _jclass("androidx.core.content.FileProvider").getUriForFile(
-        context, f"{context.getPackageName()}.fileprovider", _jclass("java.io.File")(str(path)))
-    send.putExtra(Intent.EXTRA_STREAM, uri)
+    send.putExtra(Intent.EXTRA_STREAM, provider_uri(path))
     send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     return Intent.createChooser(send, None)
 
