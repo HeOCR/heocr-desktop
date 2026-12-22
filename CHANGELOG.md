@@ -7,6 +7,8 @@
 - Android: the line reader goes back to the 0.4.16 v1.2 INT8 graph (6.87 MB); the v1.4A QAT graph was
   7.75 CER points worse on the staff modern leg.
 - Phones: "Pick a picture" can take several pictures at once; they are read in order as one document.
+- Android: returning to HeOCR after the phone had closed it in the background no longer tries to read the last shared
+  document again.
 
 ## 0.4.22
 
