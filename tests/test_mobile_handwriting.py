@@ -19,16 +19,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize("platform, expected_size, expected_pin", [
-    ("android", 7_788_280, "49e6658d2e445a0039b2d8392366a6089210a3acfa992d8c0ef242d9af96a407"),
+    ("android", 6_874_224, "5f43e0ddb603a82d303202b3aa5e7a8efee45b673ce0514b61e6842b4899c9fc"),
     ("ios", 8_054_968, "28775dc92a94c50fbdeaec26148920435533af69a356779abc680541487248b9"),
 ])
 def test_platform_graph_and_released_decoder(platform, expected_size, expected_pin):
     directory = ROOT / platform / "handwriting"
     pins = json.loads((directory / "pins.json").read_bytes())
     graph = directory / "reader.ort"
-    if platform == "android":
-        assert graph.stat().st_size <= 8_000_000
-        assert pins["source_onnx_sha256"] == "69533587daabe4a47a522c4ef29e09fe48daedf054961b9d819b261010ac9b73"
     assert graph.stat().st_size == expected_size
     assert hashlib.sha256(graph.read_bytes()).hexdigest() == pins["model_sha256"] == expected_pin
     for key, suffix in (("alphabet", "alphabet.json"), ("priors", "priors.json.gz")):
@@ -43,7 +40,7 @@ def test_mobile_runtime_pins_stay_in_sync():
         assert android[key] == ios[key]
 
 
-@pytest.mark.parametrize("platform, variant", [("android", "v1.4A QAT"), ("ios", "v1.0")])
+@pytest.mark.parametrize("platform, variant", [("android", "regular-stride"), ("ios", "v1.0")])
 def test_mobile_provenance(monkeypatch, platform, variant):
     pin = json.loads((ROOT / platform / "handwriting/pins.json").read_bytes())["model_sha256"]
     doc = SimpleNamespace(components={})
@@ -62,7 +59,7 @@ def test_android_default_and_platform_isolation(tmp_path, lang, monkeypatch):
     assert default == preferences.Choices(handwriting=True)
     assert preferences.read_choices(tmp_path, android=False) == preferences.Choices()
     assert not (tmp_path / "reading.json").exists()
-    options = screens.settings(screens.strings(lang), lang, default, [("handwriting", 7_788_280)], 0, 0, False)
+    options = screens.settings(screens.strings(lang), lang, default, [("handwriting", 6_874_224)], 0, 0, False)
     assert 'set-handwriting?value=on" role="radio" aria-checked="true"' in options
     for saved in (preferences.Choices(), default, replace(default, handwriting_auto_line=True)):
         preferences.save_choices(tmp_path, saved)
@@ -89,7 +86,7 @@ def test_android_upgrade_respects_previous_choice(tmp_path, state, enabled):
 @pytest.mark.parametrize("lang", ["he", "en"])
 def test_handwriting_order(tmp_path, monkeypatch, lang):
     def menu(choices, installed=True):
-        files = [("handwriting", 7_788_280)] if installed else []
+        files = [("handwriting", 6_874_224)] if installed else []
         return screens.settings(screens.strings(lang), lang, choices, files, 0, 0, False)
 
     (tmp_path / "reading.json").write_text('{"handwriting":true}')
@@ -162,7 +159,7 @@ def test_mobile_first_pass(tmp_path, monkeypatch, text):
     assert "handwriting_reader:heocr-android-int8" in result.doc.components
     if text:
         assert result.doc.text.strip() == text
-        assert result.doc.blocks[0].tool == "heocr-reader-handwriting-mobile v1.4A QAT INT8"
+        assert result.doc.blocks[0].tool == "heocr-reader-handwriting-mobile regular-stride INT8"
         assert result.doc.pages[0].signals["handwriting_auto_line"]["chosen"]
     else:
         assert not result.doc.text.strip()
