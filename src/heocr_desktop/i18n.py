@@ -28,9 +28,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "model_restart": "Model changes take effect at next launch.",
 
         "update_available": "A new version is available",
-        "update_download": "Download installer",
+        "update_download": "Go to the download page",
         "update_notes": "What’s new",
-        "update_check": "Check GitHub for updates on launch, at most once a day",
+        "update_check": "Check for a new version on launch, at most once a day",
 
         "unread_picture_title": "{n} part not read:",
         "unread_picture_body": "a picture on page {page}. Details are in the JSON record.",
@@ -164,9 +164,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "model_restart": "השינוי ייכנס לתוקף בהפעלה הבאה.",
 
         "update_available": "יש גרסה חדשה",
-        "update_download": "הורדת קובץ ההתקנה",
+        "update_download": "לעמוד ההורדה",
         "update_notes": "מה חדש",
-        "update_check": "בדיקת עדכונים ב־GitHub בהפעלה, לכל היותר פעם ביום",
+        "update_check": "בדיקה אם יש גרסה חדשה בהפעלה, לכל היותר פעם ביום",
 
         "unread_picture_title": "חלק {n} לא נקרא:",
         "unread_picture_body": "תמונה בעמוד {page}. הפרטים ברשומת ה־JSON.",

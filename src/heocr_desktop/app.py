@@ -178,7 +178,7 @@ class Api:
         return updates.set_enabled(value)
 
     def open_update(self, action: str) -> bool:
-        url = updates.link(self._update, action)
+        url = updates.link(self._update, action, self._language)
         return bool(url and updates.enabled() and self._open_url(url))
 
     def set_language(self, language: str) -> None:
