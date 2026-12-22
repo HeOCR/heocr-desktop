@@ -693,17 +693,31 @@ class HeOCR(toga.App):
             await self.open_file(picture=True)
 
     async def take_system_photo(self):
-        try:
-            photo = await self.camera.take_photo()
-        except device._jclass("android.content.ActivityNotFoundException"):
-            await self.open_file(picture=True)
-            return
-        await self.read_system_photo(photo)
+        """Android: the camera app writes its photo to our file, which is read as it is. Toga's camera would decode it
+        without its EXIF rotation, save it again sideways, and leave the original in the cache."""
+        cache = Path(self.paths.cache)
+        with TemporaryDirectory(prefix="camera-", dir=device.shared_folder(cache)) as work:
+            taken = Path(work) / "photo.jpg"
+            taken.touch()
+            done = asyncio.get_running_loop().create_future()
+            try:
+                self._impl.start_activity(device.capture_photo_intent(taken),
+                                          on_complete=lambda code, data: done.set_result(code))
+            except device._jclass("android.content.ActivityNotFoundException"):
+                await self.open_file(picture=True)
+                return
+            if await done != camera.RESULT_OK or self.reading is not None:
+                return
+            if not taken.stat().st_size:
+                raise OSError("The camera app gave no photo")
+            path = taken.replace(cache / "photo.jpg")
+        await self.read(path, path.name, photo=True)
 
     async def read_system_photo(self, photo):
+        """The iPhone's camera, through Toga."""
         if photo is None or self.reading is not None:
             return
-        path = Path(self.paths.cache) / ("photo.png" if IOS else "photo.jpg")
+        path = Path(self.paths.cache) / "photo.png"
         path.parent.mkdir(parents=True, exist_ok=True)
         photo.save(path)
         await self.read(path, path.name, photo=True)

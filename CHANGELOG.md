@@ -11,6 +11,7 @@
   Android, and waited for the next visit to the app on the iPhone.
 - Phones: tapping the HeOCR logo while a file is read stops the reading, as Cancel does. It used to go on unseen, and
   the next file waited for it to finish.
+- Android: a photo taken with the system camera keeps its rotation, and its original no longer stays in the app's cache.
 
 ## 0.4.22
 
