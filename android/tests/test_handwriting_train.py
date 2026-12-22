@@ -14,9 +14,9 @@ from heocr_mobile import device
 MANIFEST_SHA256 = "896f036d98946cbc97db6e0d490e92b6ce87e6a89f921e74f6fa20319a95d618"
 
 # The control predates this graph and Android's Pillow 13 bilinear rounding.
-# Pin the Pillow inputs and native ARM64 logical decodes in manifest order.
+# Freeze host inputs and logical decodes for the Android build in manifest order.
 INPUTS_SHA256 = "85fa79663812204b2395c53c88009d4f192c8122e5557703ade0495afd843c7d"
-DECODE_SHA256 = "95b85a9d12b58de63c522932150ab60a4a35e51456276688086a3750271d048f"
+DECODE_SHA256 = "10afed820c29b04442feb4333fdb63955c8150300a8d6cb85ccd436f8e479a2d"
 
 
 def check_train_smoke(directory: Path) -> None:
@@ -50,8 +50,8 @@ def check_train_smoke(directory: Path) -> None:
 
     assert inputs.hexdigest() == INPUTS_SHA256, "Android input tensors differ from host"
     encoded = json.dumps(decodes, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    assert hashlib.sha256(encoded).hexdigest() == DECODE_SHA256, "Android logical decodes changed"
-    print("Android handwriting TRAIN native decodes 20/20, CTC shapes and input tensors 60/60", flush=True)
+    assert hashlib.sha256(encoded).hexdigest() == DECODE_SHA256, "Android logical decodes differ from host"
+    print("Android handwriting TRAIN parity 20/20, CTC shapes and input tensors 60/60", flush=True)
 
 
 def test_handwriting_train_smoke():

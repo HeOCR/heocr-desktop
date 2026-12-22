@@ -1,60 +1,19 @@
-HeOCR Android handwriting line reader, v1.4A QAT
+HeOCR Android handwriting line reader
 
-Copyright HeOCR contributors. The Android student weights are licensed under
-the Apache License, Version 2.0. HeOCR distilled the commercial v1.4A reader
-into a four-block visual transformer with a CTC output, using the training
-sources credited below. The final fine-tune simulated INT8 weight and
-activation quantization. The student retains the teacher's alphabet and
-decoder priors. See pins.json for the student graph hashes.
+Copyright HeOCR contributors. The compact CTC reader is distilled from
+heocr-reader-handwriting v1.2. The weights are licensed under Apache-2.0.
+HeOCR adapted the student with screened Pinkas training lines and converted
+the INT8 graph to ORT for the Android CPU runtime. For this Android
+variant HeOCR reduced visual and sequence widths using generated TRAIN
+lines, retained the original stride and requantized the student to INT8.
 
-The following notice identifies the teacher and its sources.
+# heocr-reader-handwriting-v1.2 attribution
 
-heocr_lines_handwriting.onnx, HeOCR's handwriting line reader (heocr-reader-handwriting v1.4), bundled in the heocr wheel.
-sha256 8cc46e527735330b49ecd077235fa64080e9d6f4cd039c26c8a466969f3e9d9f, 47,218,690 bytes.
-With it, unchanged from v1.0: heocr_lines_handwriting.alphabet.json (its 54 characters) and
-heocr_lines_handwriting.priors.json.gz (the character six-gram model and word prior of its decoder).
+- The v1.1 lineage used NorHand v3 by Yngvil Beyer and Per Erik Solberg, National Library of Norway, and Belfort by Solène Tarride, Tristan Faine, Mélodie Boillet, Harold Mouchère and Christopher Kermorvant. HeOCR cropped pages to lines, converted them to grayscale and normalized their labels to NFC. Both sources are CC BY 4.0. [NorHand v3](https://zenodo.org/records/10255840) · [Belfort](https://zenodo.org/records/8041668)
+- The Pinkas Dataset is by Irina Rabaev, Berat Kurar Bakarat and Jihad El-Sana, CC BY 4.0. HeOCR cropped the TRAIN pages to lines and normalized labels to NFC with collapsed whitespace. Please cite B. Kurar, I. Rabaev and J. El-Sana, *The Pinkas Dataset*, ICDAR 2019, pp. 732–737. [Dataset](https://doi.org/10.5281/zenodo.3569694) · [Paper](https://doi.org/10.1109/ICDAR.2019.00122)
+- Arie Shaus and colleagues provided the CC BY 4.0 Modern Hebrew dataset. HeOCR used segmented letter images to model handwriting styles and compose generated lines. Please cite A. Shaus et al., PLOS ONE 15(9), e0237962 (2020). [Dataset](https://doi.org/10.6084/m9.figshare.11423352.v1) · [Paper](https://doi.org/10.1371/journal.pone.0237962)
+- HeOCR's open-font lines and generated labels draw on public-domain and CC0 Hebrew text. The HText attribution names the Westminster Leningrad Codex via Open Scriptures, Sefaria and its credited editions, Project Ben-Yehuda volunteers, Project Gutenberg transcribers, and the Knesset of Israel. [HText attribution](https://huggingface.co/datasets/HeOCR/htext-cc0/blob/main/NOTICE.md). [Handwriting line pairs](https://huggingface.co/datasets/HeOCR/handwriting-line-pairs) · [HText CC0](https://huggingface.co/datasets/HeOCR/htext-cc0)
+- The generator used rendered Ot.Hayim handwriting fonts, Gveret Levin, Playpen Sans Hebrew, Miri by Elad Mizrahi, and Culmus faces by Maxim Iorsh. The v1.1 lineage also used Solitreo by the Solitreo Project Authors. Gveret Levin, Playpen Sans Hebrew, Miri and Solitreo are SIL OFL 1.1. Culmus faces are GPL 2. The model package distributes weights and decoder data. [Ot.Hayim](https://www.ot-hayim.co.il/) · [Gveret Levin](https://github.com/AlefAlefAlef/gveret-levin) · [Playpen Sans](https://github.com/TypeTogether/Playpen-Sans) · [Miri](https://fontlibrary.org/en/font/miri) · [Solitreo](https://github.com/ladinoprojects/solitreo) · [Culmus](https://culmus.sourceforge.io/)
+- The network architecture, training recipe and decoder adapt Itay Inbar's heb-ocr (Mishkefet) under the MIT License, copyright 2026 Itay Inbar. HeOCR trained the model lineage from random initialization. [heb-ocr](https://github.com/itayinbarr/heb-ocr)
 
-An HTR-VT network with a CTC output that reads one handwritten line of Hebrew; its matrix weights are stored in 8 bits.
-HeOCR trained it in December 2026 in four steps, starting from random initialisation; it continues no outside
-pretrained model. The weights and the decoder files are licensed under the Apache License, Version 2.0
-(LICENSE.heocr_lines_handwriting).
-
-It was trained on:
-- lines from 4,800 TRAIN pages of NorHand v3, by Yngvil Beyer and Per Erik Solberg, National Library of Norway
-  (https://zenodo.org/records/10255840), and TRAIN lines of Belfort, by Solene Tarride, Tristan Faine, Melodie
-  Boillet, Harold Mouchere and Christopher Kermorvant (https://zenodo.org/records/8041668), both licensed CC BY 4.0
-  (https://creativecommons.org/licenses/by/4.0/). Changes: pages cropped to lines, converted to grey, labels
-  normalised to Unicode NFC;
-- 43,588 lines rendered by HeOCR with open handwriting-style fonts, with simulated scan and photo wear, from
-  HeOCR/handwriting-line-pairs v1.0.0 (https://huggingface.co/datasets/HeOCR/handwriting-line-pairs, CC0 layer),
-  CC0 1.0. Their texts are from HeOCR/htext-cc0 (https://huggingface.co/datasets/HeOCR/htext-cc0), public-domain and
-  CC0 Hebrew text; per-source credits are in that dataset's NOTICE;
-- 557 lines of The Pinkas Dataset, by Irina Rabaev, Berat Kurar Bakarat and Jihad El-Sana
-  (https://doi.org/10.5281/zenodo.3569694), licensed CC BY 4.0. Changes: pages cropped to lines, labels normalised to
-  Unicode NFC with collapsed whitespace, a subset of pages used. Reference: B. Kurar, I. Rabaev and J. El-Sana,
-  The Pinkas Dataset, ICDAR 2019, pp. 732-737;
-- 64,000 lines drawn by HeOCR's own handwriting generator from:
-  - the Modern Hebrew dataset by Arie Shaus et al. (https://doi.org/10.6084/m9.figshare.11423352.v1), licensed
-    CC BY 4.0; reference: A. Shaus et al., PLOS ONE 15(9): e0237962, 2020. Changes: letter images segmented by the
-    authors were measured, resized and composed into lines; three of the 18 writers were not used;
-  - renders of handwriting fonts (no font software is distributed with the model): 119 fonts of Ot.Hayim
-    (אות.חיים), handwriting fonts made in memory of those killed on 7 October 2023 and in the Swords of Iron war,
-    https://www.ot-hayim.co.il/ (used only to render training images; no font files are included); Gveret Levin, Copyright 2024 The
-    Gveret Levin Project Authors (https://github.com/AlefAlefAlef/gveret-levin); Playpen Sans Hebrew, Copyright 2023
-    The Playpen Sans Project Authors (https://github.com/TypeTogether/Playpen-Sans); Solitreo, Copyright 2021 The
-    Solitreo Project Authors (https://github.com/ladinoprojects/solitreo); Miri, Copyright (c) 2010 Elad Mizrahi
-    (https://fontlibrary.org/en/font/miri); all four SIL Open Font License 1.1;
-    Culmus Ktav Yad, Anka, Dorian, Ellinia and Comix No. 2 by Maxim Iorsh (Culmus project), GPL 2;
-  - public-domain and CC0 Hebrew text from HeOCR/htext-cc0, and generated numbers and dates;
-- for the v1.4 fine-tune, a pool of 24,000 third-generation synthetic lines, 10,000 synthetic lines with
-  connected strokes, 503 modern handwriting samples collected by HeOCR (including alternate captures), and
-  the 557 Pinkas lines credited above. The synthetic lines use the sources credited above.
-The decoder's character model and word prior were built only from texts of HeOCR's training lines.
-
-The network design, its training recipe and the decoder are adapted from heb-ocr (Mishkefet) by Itay Inbar
-(https://github.com/itayinbarr/heb-ocr), MIT License, Copyright (c) 2026 Itay Inbar; the licence text is in
-heocr/ocr/handwriting_reader.py. No Mishkefet weights or training data are in this model.
-
-heocr uses it to read line crops and individual lines on handwritten pages. It runs on the CPU with ONNX Runtime.
-
-Neither the authors of the datasets and fonts named above nor Mishkefet endorse heocr.
+The model weights and decoder package are licensed under Apache 2.0. The source data and fonts retain their separate licences.
