@@ -161,7 +161,7 @@ def test_about_carries_this_builds_versions_and_the_model_dois():
     page = screens.about(t, "he", {"app": "9.9.9", "heocr": "8.8.8", "tesseract": "7.7.7"}, back="back")
     for value in ("9.9.9", "8.8.8", "7.7.7", "10.5281/zenodo.24372349", "10.5281/zenodo.24372352", "OFL 1.1"):
         assert value in page
-    assert 'href="https://heocr.github.io"' in page and 'href="heocr:back"' in page
+    assert 'href="https://heocr.org"' in page and 'href="heocr:back"' in page
 
 
 def test_strings_are_the_reviewed_design_strings():
