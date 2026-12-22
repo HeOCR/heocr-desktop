@@ -276,6 +276,9 @@ class HeOCR(toga.App):
         return screens.home(self.t, self.lang, self.saved_readings.entries()[:5])
 
     def go_home(self):
+        """Home. A reading in progress stops at its next page: one left running would hold up the next document."""
+        if self.reading is not None and self.stop is not None:
+            self.stop.set()
         self.reading = None
         self.go_home_now()
 
@@ -738,8 +741,6 @@ class HeOCR(toga.App):
         """Stop the reading at the next page and go Home (SPEC 3.5: no question asked)."""
         if self.reading is not None:
             print("HeOCR read: cancelled", flush=True)
-            if self.stop is not None:
-                self.stop.set()
         self.go_home()
 
     def retry(self):
