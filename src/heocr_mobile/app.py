@@ -110,6 +110,7 @@ class HeOCR(toga.App):
         self.reading = None  # a token for the reading in progress; Cancel drops it
         self.refresh_reading = None
         self.camera_active = False
+        self.incoming = False  # a document is being copied in from another app
         if IOS:
             self.ios_importing = False
         self.last = None  # (engine result, input bytes, declared bytes) of the last reading, for diagnostics
@@ -710,20 +711,34 @@ class HeOCR(toga.App):
 
     @guarded
     async def read_uri(self, uri, shared: bool = False):
-        if self.reading is not None:
+        while shared and self.incoming:  # a share comes once: it waits for the document before it
+            await asyncio.sleep(0.2)
+        if self.reading is not None or self.incoming:
             return
         self.problem_file = None
-        try:
+        name = "document"
+        self.incoming = True  # one document at a time
+
+        def copy_in():
+            """In a worker thread: the provider may be downloading the document, and Android ends an app that waits."""
+            nonlocal name
             name = device.display_name(uri)
             self.problem_file = (name, None)
             declared = device.declared_size(uri)
             self.problem_file = (name, declared)
-            path, copied = device.copy_to(uri, Path(self.paths.cache) / "incoming")
+            return (*device.copy_to(uri, Path(self.paths.cache) / "incoming"), declared)
+
+        try:
+            self.toast(self.t["reading_title"])
+            path, copied, declared = await asyncio.to_thread(copy_in)
         except Exception as exc:  # noqa: BLE001 - shown to the user; details stay on the phone
             self.last_error = f"incoming:{type(exc).__name__}"
             print(f"HeOCR incoming document: error {type(exc).__name__}", flush=True)
-            self.problem("unreadable")
+            if self.reading is None:  # else the user has started another one
+                self.problem("unreadable")
             return
+        finally:
+            self.incoming = False
         # Sizes only, never content: a short copy would read as a broken file.
         print(f"HeOCR incoming {name}: copied={copied} declared={declared}", flush=True)
         if declared is not None and declared > 0 and copied != declared:
