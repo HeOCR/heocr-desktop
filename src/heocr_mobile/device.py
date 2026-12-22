@@ -196,6 +196,8 @@ def incoming_uri(intent):
     if intent is None:
         return None
     Intent = _jclass("android.content.Intent")
+    if intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY:
+        return None  # reopened from Recents: Android sends the intent of the task's first launch again
     action = intent.getAction()
     if action == Intent.ACTION_SEND:
         return intent.getParcelableExtra(Intent.EXTRA_STREAM)

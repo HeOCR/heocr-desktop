@@ -19,6 +19,8 @@
 - Android: opening a file from Google Drive or another cloud app no longer freezes HeOCR while the file downloads.
 - Phones: "Delete all" also deletes the app's working copy of the last document and the files it shared with other
   apps. These copies are cleared when the app starts, too.
+- Android: returning to HeOCR after the phone had closed it in the background no longer tries to read the last shared
+  document again.
 
 ## 0.4.22
 
