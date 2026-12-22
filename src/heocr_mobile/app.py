@@ -862,7 +862,8 @@ class HeOCR(toga.App):
             except OSError as exc:
                 print(f"HeOCR saving local result: {type(exc).__name__}", flush=True)
         self.doc = result.doc
-        self.name = Path(name).stem or "heocr"
+        # A title from a cloud app can be longer than a file name may be: 255 bytes, with the export's own suffix.
+        self.name = Path(name).stem.encode()[:240].decode(errors="ignore").rstrip() or "heocr"
         ocr = "ocr" in result.routes or "ocr" in result.sources
         page_count = sum(result.routes.values()) if result.routes else 0
         self.annotations = unsure.Annotations()

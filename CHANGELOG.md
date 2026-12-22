@@ -7,6 +7,7 @@
 - Android: the line reader goes back to the 0.4.16 v1.2 INT8 graph (6.87 MB); the v1.4A QAT graph was
   7.75 CER points worse on the staff modern leg.
 - Phones: "Pick a picture" can take several pictures at once; they are read in order as one document.
+- Phones: a document with a very long Hebrew title can be shared as a file. Sharing it ended on the error screen.
 
 ## 0.4.22
 
