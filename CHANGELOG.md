@@ -21,6 +21,7 @@
   apps. These copies are cleared when the app starts, too.
 - Android: returning to HeOCR after the phone had closed it in the background no longer tries to read the last shared
   document again.
+- Phones: low-resolution pictures picked together are read as well as when picked one by one.
 
 ## 0.4.22
 
