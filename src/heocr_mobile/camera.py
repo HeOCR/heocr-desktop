@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import time
 from pathlib import Path
 
 from PIL import Image, ImageOps, TiffImagePlugin
@@ -15,12 +16,27 @@ DOCUMENT_NAME = "camera-pages.tiff"
 PICTURES_NAME = {"he": "תמונות.tiff", "en": "Pictures.tiff"}
 
 
+SHARE_SECONDS = 24 * 3600  # how long another app may take to read a file shared with it
+
+
+def clear_copies(cache: Path, *, shared_before: float | None = None):
+    """Delete the app's working copies of documents and photos, and what it shared (before a time, when one is given)."""
+    for name in ("incoming/incoming", "photo.jpg", "photo.png", DOCUMENT_NAME):
+        (cache / name).unlink(missing_ok=True)
+    for path in (cache / "shared").glob("*"):
+        if shared_before is None or path.lstat().st_mtime < shared_before:
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path, ignore_errors=True)
+            else:
+                path.unlink(missing_ok=True)
+
+
 def clear_abandoned_sessions(cache: Path):
-    """After a cold start, there is no activity result that can resume these files."""
-    for path in cache.glob(f"{SESSION_PREFIX}*"):
+    """After a cold start, there is no activity result that can resume these files, and no reading that uses the copies."""
+    for path in cache.glob("heocr-*"):  # camera sessions, and the iPhone's import and share folders
         if path.is_dir() and not path.is_symlink():
             shutil.rmtree(path, ignore_errors=True)
-    (cache / DOCUMENT_NAME).unlink(missing_ok=True)
+    clear_copies(cache, shared_before=time.time() - SHARE_SECONDS)
 
 
 def scan_intent(activity, session: Path, strings: dict, *, rtl: bool):

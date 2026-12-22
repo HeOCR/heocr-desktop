@@ -7,6 +7,8 @@
 - Android: the line reader goes back to the 0.4.16 v1.2 INT8 graph (6.87 MB); the v1.4A QAT graph was
   7.75 CER points worse on the staff modern leg.
 - Phones: "Pick a picture" can take several pictures at once; they are read in order as one document.
+- Phones: "Delete all" also deletes the app's working copy of the last document and the files it shared with other
+  apps. These copies are cleared when the app starts, too.
 
 ## 0.4.22
 
