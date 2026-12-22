@@ -71,13 +71,17 @@ def write_pages(pages: list[Path], staged: Path, output: Path, *, dpi=None):
         try:
             for path in pages:
                 with Image.open(path) as picture:
-                    named = dpi or picture.info.get("dpi")
-                    page = ImageOps.exif_transpose(picture)  # phone photos are often stored sideways
-                    if page.mode not in ("1", "L", "RGB"):
-                        page = page.convert("RGBA")
-                        page = Image.alpha_composite(Image.new("RGBA", page.size, "white"), page).convert("RGB")
-                    page.save(writer, "TIFF", compression="tiff_adobe_deflate", **({"dpi": named} if named and named[0] >= 1 else {}))
-                    writer.newFrame()
+                    # A TIFF's frames are pages, as heocr reads them. Those of a GIF are animation: the first one stands.
+                    for frame in range(picture.n_frames if picture.format == "TIFF" else 1):
+                        picture.seek(frame)
+                        named = dpi or picture.info.get("dpi")
+                        page = ImageOps.exif_transpose(picture)  # phone photos are often stored sideways
+                        if page.mode not in ("1", "L", "RGB"):
+                            page = page.convert("RGBA")
+                            page = Image.alpha_composite(Image.new("RGBA", page.size, "white"), page).convert("RGB")
+                        page.save(writer, "TIFF", compression="tiff_adobe_deflate",
+                                  **({"dpi": named} if named and named[0] >= 1 else {}))
+                        writer.newFrame()
         finally:
             # Pillow finalizes again when the writer is destroyed. Keep the stream open for it.
             del writer

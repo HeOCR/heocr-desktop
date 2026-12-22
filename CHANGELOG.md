@@ -6,7 +6,8 @@
   going to sleep.
 - Android: the line reader goes back to the 0.4.16 v1.2 INT8 graph (6.87 MB); the v1.4A QAT graph was
   7.75 CER points worse on the staff modern leg.
-- Phones: "Pick a picture" can take several pictures at once; they are read in order as one document.
+- Phones: "Pick a picture" can take several pictures at once; they are read in order as one document. A scanned
+  TIFF among them keeps all its pages.
 - Phones: a document shared to HeOCR while it is reading another one is read next. It was dropped without a word on
   Android, and waited for the next visit to the app on the iPhone.
 - Phones: tapping the HeOCR logo while a file is read stops the reading, as Cancel does. It used to go on unseen, and
