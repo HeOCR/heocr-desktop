@@ -133,10 +133,21 @@ tap_home() {  # tap_home <label in lower case>
   "$ADB" shell input tap $pos
   logged "HeOCR action " || { echo "the tap at $pos reached no control"; return 1; }
 }
-# The page's scale, as the app logs it on each load, must be the screen density: no page zoom.
-scale_ok() {  # scale_ok <what>: the page's own zoom is 1 and its width is the screen's width in dp
+# The page's scale must be the screen density: no page zoom. The app logs it on each load ("page") and again two
+# seconds later ("size"). The first page can load before the WebView has its real size: Android 15 once logged
+# width=100 there while Home was drawn correctly. So wait for a good measurement; a page that really is zoomed or
+# laid out at the wrong width stays so, and fails on its last one. The limits (zoom 2%, width 5%) are not loosened.
+scale_ok() {  # scale_ok <what>: scale_now, with up to 10 seconds for the page to settle
+  local said
+  for _ in 1 2 3 4 5; do
+    said=$(scale_now "$1") && { echo "$said"; return 0; }
+    sleep 2
+  done
+  echo "$said"; return 1
+}
+scale_now() {  # scale_now <what>: the page's own zoom is 1 and its width is the screen's width in dp
   local line px dpi
-  line=$("$ADB" logcat -d | grep -o "HeOCR page home: .*" | tail -1 || true)
+  line=$("$ADB" logcat -d | grep -oE "HeOCR (page|size) home: .*" | tail -1 || true)
   px=$("$ADB" shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); dpi=$("$ADB" shell wm density | grep -o '[0-9]*' | tail -1)
   python3 - "$line" "${px%x*}" "$dpi" "$1" <<'PY'
 import re, sys
@@ -144,11 +155,12 @@ line, px, dpi, what = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[
 z = re.search(r"zoom=([0-9.]+)", line); w = re.search(r"width=([0-9.]+)", line)
 want = px / (dpi / 160)
 ok = bool(z and w) and abs(float(z[1]) - 1) < 0.02 and abs(float(w[1]) - want) < want * 0.05
-print(f"page on {what}: {line or 'not measured'} (want zoom=1 width~{want:.0f})", "ok" if ok else "ZOOMED")
+print(f"page on {what}: {line or 'not measured'} (want zoom=1 width~{want:.0f})", "ok" if ok else "WRONG ZOOM OR WIDTH")
 sys.exit(0 if ok else 1)
 PY
 }
-scale_ok "first start" || fail "Home loaded zoomed on the first start"
+logged "HeOCR size home" || fail "Home was not measured again after the first start"
+scale_ok "first start" || fail "Home has the wrong zoom or width on the first start"
 home_fits || { sleep 5; home_fits; } || fail "Home is not at phone scale: its buttons are off screen (zoomed page)"
 kept_on() {  # the app's window asks the phone not to time out the screen
   "$ADB" shell dumpsys window windows | awk -v p="$PKG" '/Window #/{on=index($0,p)>0} on' | grep -q KEEP_SCREEN_ON
@@ -463,7 +475,7 @@ logged "HeOCR screen settings" || fail "Settings did not open at 200% text"
 logged "HeOCR page home" || fail "Home did not load again at 200% text"
 sleep 2
 "$ADB" exec-out screencap -p > $OUT/10-home-night-200.png
-scale_ok "relaunch at 200% text" || fail "Home loaded zoomed at 200% text"
+scale_ok "relaunch at 200% text" || fail "Home has the wrong zoom or width at 200% text"
 # The reading itself at 200% text, for the screenshot (pinch zoom needs two fingers; not injected here).
 # Reported, not failed: on Android 15 the text at 200% is still too large (issue #23), so the button
 # can fall off the screen. The screenshots show it.

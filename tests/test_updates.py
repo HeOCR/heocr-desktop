@@ -20,13 +20,15 @@ def release(tag="v0.4.16"):
     ]}
 
 
-@pytest.mark.parametrize("platform,suffix", [("darwin", "macos.dmg"), ("win32", "windows-x64.msi")])
-def test_local_links_only(platform, suffix, monkeypatch):
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+def test_updates_send_people_to_our_own_pages(platform, monkeypatch):
     monkeypatch.setattr(updates.sys, "platform", platform)
     v = updates.available(release(), "0.4.9", platform)
     assert v == "0.4.16"
-    assert updates.link(v, "download") == f"{updates.RELEASES}/download/v0.4.16/HeOCR-0.4.16-{suffix}"
-    assert updates.link(v, "notes") == updates.RELEASES + "/tag/v0.4.16"
+    assert updates.link(v, "download") == "https://heocr.org/download"
+    assert updates.link(v, "notes") == "https://heocr.org/release-notes"
+    assert updates.link(v, "download", "en") == "https://heocr.org/en/download"
+    assert updates.link(v, "notes", "en") == "https://heocr.org/en/release-notes"
     assert updates.link(v, "https://invalid") is None
     assert updates.link("../../file", "download") is None
 

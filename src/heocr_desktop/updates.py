@@ -15,6 +15,8 @@ from heocr_desktop.i18n import settings_path
 
 LATEST = "https://api.github.com/repos/HeOCR/heocr-desktop/releases/latest"
 RELEASES = "https://github.com/HeOCR/heocr-desktop/releases"
+# Where people are sent: our own pages. GitHub is only read by the app itself.
+PAGES = {"download": "download", "notes": "release-notes"}
 DAY = 86400
 MAX_JSON = 1024 * 1024
 
@@ -84,12 +86,9 @@ def installer(number, platform):
         return f"HeOCR-{number}-{suffix}"
 
 
-def link(number, action):
-    name = installer(number, sys.platform)
-    if name and action == "download":
-        return f"{RELEASES}/download/v{number}/{name}"
-    if name and action == "notes":
-        return f"{RELEASES}/tag/v{number}"
+def link(number, action, language="he"):
+    if installer(number, sys.platform) and action in PAGES:
+        return f"https://heocr.org/{'' if language == 'he' else 'en/'}{PAGES[action]}"
 
 
 def curl():
