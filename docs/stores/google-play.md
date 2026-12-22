@@ -9,7 +9,7 @@ Status: prepared, nothing submitted. No account is created, nothing is paid, not
   - icon (512 × 512), feature graphic (1024 × 500), three phone screenshots;
   - release notes for versionCode `10000` (0.1.0).
   - CI checks the lengths.
-  - The screenshots come from the CI emulator and show only the invented sample page. They show the English UI; Hebrew-UI screenshots are a later addition.
+  - The screenshots (home, a reading of the invented sample page, settings) come from the 0.4.22 UI on the arm64 emulator, in English and in Hebrew. The status bar is cropped off (1080 × 1854).
 - **Release build:** CI builds `HeOCR-android-release.aab`, the Android App Bundle Play takes (artifact `heocr-android-release`).
   - The bundle is **unsigned** until the upload key exists.
   - Once the four repository secrets below are set, CI signs it with the upload key on `main`, on tags and on manual runs, never in a pull request.
