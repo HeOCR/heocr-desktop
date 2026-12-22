@@ -32,7 +32,7 @@ def test_packaged_handwriting_fallback(tmp_path, monkeypatch):
     image.rotate(-3, fillcolor="#dfd7cc").save(path, quality=88)
     # Check native model creation directly before heocr's fallback can handle an error.
     factory, pin = engine._mobile_handwriting
-    assert pin == "5f43e0ddb603a82d303202b3aa5e7a8efee45b673ce0514b61e6842b4899c9fc"
+    assert pin == "49e6658d2e445a0039b2d8392366a6089210a3acfa992d8c0ef242d9af96a407"
     reader = factory()
     with Image.open(path) as photo:
         text, confidence = reader.read(photo)

@@ -4,9 +4,27 @@
 
 - Phones: the screen stays on while a file is being read, so a long reading is no longer interrupted by the phone
   going to sleep.
-- Android: the line reader goes back to the 0.4.16 v1.2 INT8 graph (6.87 MB); the v1.4A QAT graph was
-  7.75 CER points worse on the staff modern leg.
-- Phones: "Pick a picture" can take several pictures at once; they are read in order as one document.
+- Phones: "Pick a picture" can take several pictures at once; they are read in order as one document. A scanned
+  TIFF among them keeps all its pages.
+- Phones: a document shared to HeOCR while it is reading another one is read next. It was dropped without a word on
+  Android, and waited for the next visit to the app on the iPhone.
+- Phones: tapping the HeOCR logo while a file is read stops the reading, as Cancel does. It used to go on unseen, and
+  the next file waited for it to finish.
+- Android: a photo taken with the system camera keeps its rotation, and its original no longer stays in the app's cache.
+- Android 9 and later: HEIC photos, the usual format of many phones' cameras, are read. They were refused as an
+  unsupported format.
+- Android: "Copy all" on a very long text, over 250,000 characters, opens the share sheet with a text file. The
+  clipboard cannot hold it, and the button did nothing.
+- Android: opening a file from Google Drive or another cloud app no longer freezes HeOCR while the file downloads.
+- Phones: "Delete all" also deletes the app's working copy of the last document and the files it shared with other
+  apps. These copies are cleared when the app starts, too.
+- Android: returning to HeOCR after the phone had closed it in the background no longer tries to read the last shared
+  document again.
+- Phones: low-resolution pictures picked together are read as well as when picked one by one.
+- iPhone: a shared photo that cannot be decoded is reported once. It used to show an error on every visit to the app and
+  hold up everything shared after it.
+- Phones: the names of your files no longer appear in the phone's own log.
+- Phones: a document with a very long Hebrew title can be shared as a file. Sharing it ended on the error screen.
 
 ## 0.4.22
 
