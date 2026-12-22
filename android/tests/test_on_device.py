@@ -13,6 +13,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from heocr_desktop import diagnostics, engine, exports, smoke
 from heocr_mobile import device, view
@@ -85,6 +86,17 @@ def test_photo_text_matches_desktop(name, expected_sha256):
     assert "photo_detector:ppocrv5_mobile_det" in result.doc.components
     assert "orientation:orient-v1.onnx" in result.doc.components
     assert hashlib.sha256(result.doc.text.encode("utf-8")).hexdigest() == expected_sha256, result.doc.text
+
+
+def test_a_heic_photo_is_decoded_upright_and_read(tmp_path):
+    # garden-photo.jpg as a phone stores it: HEIC, the pixels on their side and a rotation in the file.
+    photo = tmp_path / "incoming"
+    photo.write_bytes((FIXTURES / "garden-photo.heic").read_bytes())
+    device.make_readable(photo)
+    with Image.open(photo) as image:
+        assert (image.format, image.size, image.getexif().get(271)) == ("JPEG", (1760, 1443), "Invented")
+    result = engine.convert(photo, model="modern")
+    assert result.kind == "ok" and "הדקלים" in result.doc.text
 
 
 def test_reads_with_bundled_stock_hebrew():
