@@ -982,11 +982,15 @@ class HeOCR(toga.App):
         self._impl.native.startActivity(intent)
 
     def copy(self):
+        """The whole text to the clipboard. Android refuses a clip near a megabyte: a book goes to the share sheet as a file."""
         if self.doc is not None:
+            if not IOS and len(self.doc.text) > device.CLIPBOARD_LIMIT:
+                return self.share_txt()
             device.copy_text(self.doc.text)
             print("HeOCR copied", flush=True)
             if IOS or device.api_level() < 33:
                 self.toast(self.t["copied"])
+        return None
 
     @staticmethod
     def _handwriting_route(result):

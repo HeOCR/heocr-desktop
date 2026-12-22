@@ -125,6 +125,9 @@ def language() -> str:
     return "he" if code in ("he", "iw") else "en"
 
 
+CLIPBOARD_LIMIT = 250_000  # letters, two bytes each: half of what one Android transaction can carry
+
+
 def copy_text(text: str) -> None:
     from java import jclass
 

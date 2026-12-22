@@ -14,6 +14,8 @@
 - Android: a photo taken with the system camera keeps its rotation, and its original no longer stays in the app's cache.
 - Android 9 and later: HEIC photos, the usual format of many phones' cameras, are read. They were refused as an
   unsupported format.
+- Android: "Copy all" on a very long text, over 250,000 characters, opens the share sheet with a text file. The
+  clipboard cannot hold it, and the button did nothing.
 
 ## 0.4.22
 
