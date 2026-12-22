@@ -9,7 +9,7 @@ Status (22 Dec 2026): prepared, nothing submitted. The upload key exists and the
   - icon (512 × 512), feature graphic (1024 × 500), three phone screenshots;
   - release notes for versionCode `10000` (0.1.0).
   - CI checks the lengths.
-  - The screenshots come from the CI emulator and show only the invented sample page. They show the English UI; Hebrew-UI screenshots are a later addition.
+  - The screenshots (home, a reading of the invented sample page, settings) come from the 0.4.22 UI on the arm64 emulator, in English and in Hebrew. The status bar is cropped off (1080 × 1854).
 - **Release build:** CI builds `HeOCR-android-release.aab`, the Android App Bundle Play takes (artifact `heocr-android-release`).
   - CI builds it **unsigned**. A worker signed the 0.4.22 bundle (versionCode `42200`, arm64-v8a, targetSdk 36, permissions: CAMERA only) with the **upload key** generated on the maintainer's Mac:
     `~/temp/heocr/android/play/HeOCR-android-0.4.22-play-upload.aab` (sha256 `a5097d94030e664a2c698768d550c7fd0c6361db8a0493bf27a1a4a2aa9ee96f`).
