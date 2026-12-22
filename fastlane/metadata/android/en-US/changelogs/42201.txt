@@ -1,0 +1,1 @@
+Handwritten pages are now recognised on phones; they take longer than printed pages. OCR runs on your device.
