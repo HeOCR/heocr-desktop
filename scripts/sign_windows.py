@@ -92,16 +92,17 @@ class Token:
         return run(*self.command(*args), stdin=subprocess.DEVNULL)
 
     def aliases(self):
-        try:
-            return re.findall(r"^(.+?), (?:.*, )?PrivateKeyEntry", self.java("-list"), re.M)
-        except RuntimeError:                    # no such slot, or nobody is logged in
-            # keytool names the cause only with -v
-            told = subprocess.run([str(a) for a in self.command("-list", "-v")], capture_output=True, text=True,
-                                  stdin=subprocess.DEVNULL)
-            causes = re.findall(r"^Caused by: (.+)", told.stdout + told.stderr, re.M)
-            if any(UNLOADABLE.search(cause) for cause in causes):
-                raise RuntimeError(f"Java cannot load the certificate library, and logging in will not help: {causes[-1][:400]}")
-            return []
+        """One call per slot: every call presents the PIN, and a card locks after a few wrong ones."""
+        done = subprocess.run([str(a) for a in self.command("-list", "-v")], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        if not done.returncode:
+            entries = re.findall(r"^Alias name: (.+)\n(?:.*\n)*?Entry type: (\w+)", done.stdout, re.M)
+            return [alias for alias, kind in entries if kind == "PrivateKeyEntry"]
+        causes = re.findall(r"^Caused by: (.+)", done.stdout + done.stderr, re.M)       # keytool names the cause only with -v
+        if any("CKR_PIN" in cause for cause in causes):
+            raise RuntimeError(f"The card refused the PIN, so nothing more was tried. Find out if it has its own PIN: {causes[-1][:200]}")
+        if any(UNLOADABLE.search(cause) for cause in causes):
+            raise RuntimeError(f"Java cannot load the certificate library, and logging in will not help: {causes[-1][:400]}")
+        return []                               # no such slot, or nobody is logged in
 
     @staticmethod
     def field(pem, option):
@@ -131,6 +132,8 @@ class Token:
         try:
             self.sign(probe)
         except RuntimeError as error:
+            if "CKR_PIN" in str(error):
+                raise RuntimeError(f"The card refused the PIN, so nothing more was tried: {error}")
             raise NotLoggedIn(f"The certificate is listed, but its key does not answer: {error}")
 
 
@@ -148,7 +151,7 @@ def log_in(folder, signer, library, pin, deadline):
                 raise RuntimeError(error)
             if str(error) != asked:
                 asked = str(error)
-                print(f"\a>>> Log in to SimplySign Desktop now. ({asked[:300]})", flush=True)
+                print(f"\a>>> In SimplySign Desktop's menu, choose \"Connect with cloud\" and log in. ({asked[:300]})", flush=True)
             time.sleep(5)
 
 
@@ -240,7 +243,7 @@ def main():
                 token.sign(file, "--tsaurl", TIMESTAMP, "--tsmode", "RFC3161", "--detached")
                 deliver(repo, branch, info["head_sha"], f"{kind}.sig", file.with_name(file.name + ".sig"))
                 print(f"Signed {file.name}", flush=True)
-        print("\a>>> Both signatures are sent. Log out of SimplySign Desktop now.", flush=True)
+        print("\a>>> Both signatures are sent. In SimplySign Desktop's menu, choose \"Disconnect from cloud\".", flush=True)
         print(f"The run ended: {finished(repo, a.run_id, time.time() + WAIT)}", flush=True)
     finally:                                    # also after a failure: the same command then starts afresh
         forget(repo, branch)
