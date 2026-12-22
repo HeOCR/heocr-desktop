@@ -1,4 +1,4 @@
-# Verify one approved main build before tagging. Windows is unsigned (manual install) while SignPath is not configured.
+# Verify one approved main build before tagging. Windows is unsigned (manual install) until the WINDOWS_SIGNER variable is set.
 name: Release
 
 on:
@@ -28,9 +28,9 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: read
-      actions: read
-      id-token: write
     env:
+      WINDOWS_SIGNER: ${{ vars.WINDOWS_SIGNER }}   # the name on our certificate; not set: unsigned
+      GH_TOKEN: ${{ github.token }}
       VERSION: ${{ inputs.version }}
       APPROVED_COMMIT: ${{ inputs.commit }}
     steps:
@@ -42,11 +42,6 @@ jobs:
       - name: Choose the Windows signing policy
         id: policy
         shell: pwsh
-        env:
-          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          SIGNPATH_TOKEN_SET: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
         run: ./scripts/windows_signing_policy.ps1
       - uses: actions/setup-python@v5
         with:
@@ -66,25 +61,30 @@ jobs:
           briefcase build windows -a heocr_desktop --no-input
           python scripts/prune_desktop_bundle.py build/heocr_desktop/windows/app/src/app_packages
           python scripts/smoke_app.py windows
-          briefcase package windows -a heocr_desktop --adhoc-sign --no-input
-      - id: unsigned
+      # The app's .exe is signed before it goes into the installer, then the installer itself. The maintainer signs
+      # with scripts/sign_windows.py; this run only attaches the signatures (docs/windows-signing.md).
+      - name: Offer the app for signing
+        if: steps.policy.outputs.mode == 'authenticode'
         uses: actions/upload-artifact@v4
         with:
-          name: heocr-windows-msi-unsigned
-          path: dist/*.msi
-
-      # Manual SignPath approval covers this exact MSI and the HeOCR.exe inside it.
-      - name: Sign with SignPath
+          name: to-sign-exe-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/heocr_desktop/windows/app/src/HeOCR.exe
+          if-no-files-found: error
+          retention-days: 1
+      - name: Attach the app's signature
         if: steps.policy.outputs.mode == 'authenticode'
-        uses: signpath/github-action-submit-signing-request@v1
+        shell: pwsh
+        run: ./scripts/attach_windows_signature.ps1 -File build/heocr_desktop/windows/app/src/HeOCR.exe -Kind exe -Signer $env:WINDOWS_SIGNER
+      - run: briefcase package windows -a heocr_desktop --adhoc-sign --no-input
+      - uses: actions/upload-artifact@v4
         with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
-          wait-for-completion: true
-          output-artifact-directory: dist/signed
+          name: ${{ steps.policy.outputs.mode == 'authenticode' && format('to-sign-msi-{0}-{1}', github.run_id, github.run_attempt) || 'heocr-windows-msi-unsigned' }}
+          path: dist/*.msi
+          if-no-files-found: error
+      - name: Attach the installer's signature
+        if: steps.policy.outputs.mode == 'authenticode'
+        shell: pwsh
+        run: ./scripts/attach_windows_signature.ps1 -File (Get-Item dist/*.msi).FullName -Kind msi -Signer $env:WINDOWS_SIGNER
       - name: Verify the installer and exercise its payload
         shell: pwsh
         env:
