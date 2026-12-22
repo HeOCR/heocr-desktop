@@ -598,6 +598,7 @@ class HeOCR(toga.App):
 
     @guarded
     async def read_ios_share(self):
+        await self.reading_over()
         if (self.ios_importing or self.camera_active or self.reading is not None
                 or device.controller(self).presentedViewController is not None):
             return
@@ -710,6 +711,8 @@ class HeOCR(toga.App):
 
     @guarded
     async def read_uri(self, uri, shared: bool = False):
+        if shared:
+            await self.reading_over()
         if self.reading is not None:
             return
         self.problem_file = None
@@ -733,6 +736,11 @@ class HeOCR(toga.App):
         await self.read(path, name, copied, declared, shared=shared)
 
     # -- reading ---------------------------------------------------------------------------
+
+    async def reading_over(self):
+        """A document shared during a reading waits its turn: the intent that brought it is not sent again."""
+        while self.reading is not None:
+            await asyncio.sleep(0.2)
 
     def cancel(self):
         """Stop the reading at the next page and go Home (SPEC 3.5: no question asked)."""
