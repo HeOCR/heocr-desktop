@@ -16,7 +16,20 @@ The released HeOCR decoder converts each line crop to Pillow grayscale and resiz
 
 The Android CI job builds ONNX Runtime 1.32.0 at the pinned revision with the student operator list. To reproduce the runtime locally, point `ORT_SRC` at that revision, set `ANDROID_SDK` to an SDK with NDK 30.0.16248370, and run `android/handwriting/build.sh` before `python scripts/prepare_android_heocr.py`. The latter stages the verified weights and notices alongside the reduced library and bridge. The runtime uses the C API on arm64 and leaves the photo detector on ncnn.
 
-For a model update, convert the new graph with the pinned ORT version. Set `ORT_CONVERT_ONNX_MODELS_TO_ORT_OPTIMIZATION_LEVEL=basic` and pass `--target_platform arm --optimization_style Fixed --enable_type_reduction`. Update the graph hash and operator list together. Compare the deployed ORT graph on development data and run the on-device handwriting check before switching the model pin.
+### A new reader
+
+The full handwriting readers are about 47 MB. The phones take an INT8 student distilled from one, as an ONNX graph.
+
+1. Convert it once, in an environment with `onnx`, `heocr` and the pinned ONNX Runtime:
+
+   ```sh
+   python scripts/convert_handwriting_reader.py student-int8.onnx --sha256 "$SHA256" --alphabet alphabet.json --out "$DIR"
+   ```
+
+   The script refuses a student with other characters than heocr's alphabet, an operator the apps' runtime lacks, more than 8,000,000 bytes, or output that differs from the source graph's.
+2. Score `$DIR/reader.ort` itself on development data. Do not score the ONNX file in its place: at ONNX Runtime's default level it runs other kernels and gives slightly different scores. Do not convert again either: every conversion has another hash. Compare with the reader the app has now, with three views per line and with one, as whole pages are read.
+3. If it is no worse, run `python scripts/convert_handwriting_reader.py --install "$DIR" --platform android ios`. It lists the files that still name the old reader. Update them, and the TRAIN control's output digest below.
+4. The Android workflow checks the package and reads with it in the emulator. Run the iPhone smoke in the simulator, and the timing harness below on an arm64 emulator.
 
 ## Package checks
 
