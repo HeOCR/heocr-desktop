@@ -166,21 +166,28 @@ class HeOCR(toga.App):
     def loaded(self, widget, **kwargs):
         """Each page load: the page's own zoom and width in CSS pixels, measured in the page (for CI)."""
         screen = self.screen
-
-        def report(result):
-            print(f"HeOCR page {screen}: {result}", flush=True)
-
         try:
             if screen == "reading" and self.refresh_reading is not None:
                 self.refresh_reading()
             if screen == "side":
                 self.js((screens.HERE / "side.js").read_text("utf-8"))
+        except Exception as exc:  # noqa: BLE001 - the page itself is already shown
+            print(f"HeOCR page {screen}: not refreshed ({type(exc).__name__})", flush=True)
+        self.measure(screen, "page")
+        # The first page can load before the WebView has its real size (width=100 on Android 15), so measure once more.
+        self.loop.call_later(2, lambda: self.measure(screen, "size") if self.screen == screen else None)
+
+    def measure(self, screen: str, what: str):
+        def report(result):
+            print(f"HeOCR {what} {screen}: {result}", flush=True)
+
+        try:
             self.webview.evaluate_javascript(
                 "'zoom=' + (window.visualViewport ? visualViewport.scale : 0) + ' width=' + innerWidth + ' dpr=' + devicePixelRatio",
                 on_result=report,
             )
         except Exception as exc:  # noqa: BLE001 - diagnostics only
-            print(f"HeOCR page {screen}: not measured ({type(exc).__name__})", flush=True)
+            print(f"HeOCR {what} {screen}: not measured ({type(exc).__name__})", flush=True)
 
     def js(self, code: str):
         """Change the page in place (a toast, the sheet, the elapsed time): the page itself has no script."""
