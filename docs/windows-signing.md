@@ -8,14 +8,15 @@ GitHub Actions builds everything. The maintainer's Mac only signs:
 2. The Mac signs it and sends back only the signature. The run attaches the signature to its own file and packs the `.msi`.
 3. The Mac signs the `.msi` the same way.
 4. The run accepts each file only if the signature is valid, has a timestamp and carries the expected name, and both files have the same certificate.
+5. A second, fresh Windows machine installs the `.msi`, starts the app, shows the publisher's name and uninstalls it.
 
 Signatures are SHA-256 with an RFC 3161 timestamp from Certum, so they stay valid after the certificate expires.
 
 ## Once
 
 1. On the Mac: `brew install jsign osslsigncode` and `brew install --cask simplysign`.
-2. Set the repository variable `WINDOWS_SIGNER` to the name (CN) on the certificate, letter for letter. It is not a secret. Until it is set, builds are unsigned, as before. Once it is set, a build is signed by that name or fails.
-3. Check the login: `python3 scripts/sign_windows.py --check --signer "NAME"`. It asks for the login and signs only a small test file.
+2. Check the login, before any build: `python3 scripts/sign_windows.py --check --signer "NAME"`, with the name (CN) on the certificate, letter for letter. It asks for the login and signs only a small test file. It also shows whether Java can load Certum's library and whether the certificate's issuer is the one we expect.
+3. Set the repository variable `WINDOWS_SIGNER` to that name. It is not a secret. Until it is set, builds are unsigned, as before. Once it is set, a build is signed by that name or fails.
 
 ## Each release
 
@@ -23,6 +24,7 @@ Signatures are SHA-256 with an RFC 3161 timestamp from Certum, so they stay vali
 2. Run `python3 scripts/sign_windows.py RUN_ID`. It accepts only a Release run of a commit on `main`, and shows that commit and the signer's name.
 3. When the app is ready, the script says "Log in to SimplySign Desktop now". Only then does the maintainer log in, with the code from their phone. Both signatures are made in that one session.
 4. Log out of SimplySign Desktop when the script says so. While it is logged in, any program of that user on the Mac could sign.
+5. Leave the script running until it says how the run ended. It then deletes the branch that carried the signatures.
 
 If a signature doesn't arrive in 90 minutes, the run fails and nothing is released. Run it again.
 

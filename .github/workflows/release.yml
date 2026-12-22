@@ -99,6 +99,28 @@ jobs:
             windows-verification.json
             release/
 
+  windows-installed:                     # a fresh machine: nothing here comes from the build
+    needs: windows
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    env:
+      WINDOWS_SIGNER: ${{ vars.WINDOWS_SIGNER }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-windows-${{ github.sha }}
+          path: verified
+      - name: Install, start and uninstall
+        shell: pwsh
+        run: |
+          $unsigned = (Get-Content verified/windows-verification.json -Raw | ConvertFrom-Json).windowsSigning -eq 'unsigned-manual'
+          ./scripts/test_installed_windows.ps1 -Msi (Get-Item verified/release/*.msi).FullName -Unsigned:$unsigned
+
   draft:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest

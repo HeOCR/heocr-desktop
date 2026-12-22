@@ -10,13 +10,15 @@ they are logged in, the key is reachable as a PKCS#11 token, so log out as soon 
 
 The Release run builds everything. It offers the app's .exe, waits, packs it into the .msi, offers that, and waits
 again. This script downloads each file, signs it and sends back only the signature, on the branch
-signing/RUN-ATTEMPT. The run attaches it to the file it built itself: a signature fits no other bytes.
+signing/RUN-ATTEMPT. The run attaches it to the file it built itself: a signature fits no other bytes. The script
+waits for the run to end and deletes that branch.
 
 Needs: brew install jsign osslsigncode; brew install --cask simplysign
 """
 import argparse
 import base64
 import json
+import os
 import re
 import subprocess
 import sys
@@ -59,6 +61,10 @@ class NotLoggedIn(RuntimeError):
     pass
 
 
+# What Java says when the library itself is the problem: logging in would not help.
+UNLOADABLE = re.compile(r"incompatible architecture|dlopen|UnsatisfiedLinkError", re.I)
+
+
 class Token:
     """The certificate named `signer` on the PKCS#11 token, and jsign's way to its key."""
 
@@ -78,14 +84,23 @@ class Token:
                     return
         raise NotLoggedIn(f"No certificate of '{signer}' is available")
 
-    def java(self, command, *args):
-        return run(self.keytool, command, *args, "-keystore", "NONE", "-storetype", "PKCS11", "-storepass", self.pin,
-                   "-addprovider", "SunPKCS11", "-providerArg", self.config, stdin=subprocess.DEVNULL)
+    def command(self, *args):
+        return (self.keytool, *args, "-keystore", "NONE", "-storetype", "PKCS11", "-storepass", self.pin,
+                "-addprovider", "SunPKCS11", "-providerArg", self.config)
+
+    def java(self, *args):
+        return run(*self.command(*args), stdin=subprocess.DEVNULL)
 
     def aliases(self):
         try:
             return re.findall(r"^(.+?), (?:.*, )?PrivateKeyEntry", self.java("-list"), re.M)
         except RuntimeError:                    # no such slot, or nobody is logged in
+            # keytool names the cause only with -v
+            told = subprocess.run([str(a) for a in self.command("-list", "-v")], capture_output=True, text=True,
+                                  stdin=subprocess.DEVNULL)
+            causes = re.findall(r"^Caused by: (.+)", told.stdout + told.stderr, re.M)
+            if any(UNLOADABLE.search(cause) for cause in causes):
+                raise RuntimeError(f"Java cannot load the certificate library, and logging in will not help: {causes[-1][:400]}")
             return []
 
     @staticmethod
@@ -106,7 +121,8 @@ class Token:
 
     def sign(self, file, *extra):
         run("jsign", "--storetype", "PKCS11", "--keystore", self.config, "--storepass", self.pin, "--alias", self.alias,
-            "--certfile", self.chain, "--alg", "SHA-256", *extra, file)
+            "--certfile", self.chain, "--alg", "SHA-256", *extra, file,
+            env={**os.environ, "JAVA_HOME": str(Path(self.keytool).parents[1])})      # the Java that listed the certificate
 
     def probe(self, folder):
         """The token stays listed after the session ends, so make the key answer before a real file is touched."""
@@ -124,7 +140,8 @@ def log_in(folder, signer, library, pin, deadline):
         try:
             token = Token(folder, signer, library, pin)
             token.probe(folder)
-            print(f"The certificate of {signer} answers.", flush=True)
+            until = run("openssl", "x509", "-in", folder / "leaf.pem", "-noout", "-enddate").strip().split("=")[1]
+            print(f"The certificate of {signer} answers. Valid until {until}.", flush=True)
             return token
         except NotLoggedIn as error:
             if time.time() > deadline:
@@ -156,6 +173,24 @@ def deliver(repo, branch, base, name, signature):
         gh(f"repos/{repo}/git/refs", "-f", f"ref=refs/heads/{branch}", "-f", f"sha={base}")
     gh(f"repos/{repo}/contents/{name}", "-X", "PUT", "-f", f"message=Signature: {name}", "-f", f"branch={branch}",
        "-f", "content=" + base64.b64encode(signature.read_bytes()).decode())
+
+
+def finished(repo, run_id, deadline):
+    while time.time() < deadline:
+        try:
+            state = gh(f"repos/{repo}/actions/runs/{run_id}")
+            if state["status"] == "completed":
+                return state["conclusion"]
+        except RuntimeError:                    # the network, for a moment
+            pass
+        time.sleep(20)
+    return "not yet; look at it on GitHub"
+
+
+def forget(repo, branch):
+    if any(r["ref"] == f"refs/heads/{branch}" for r in gh(f"repos/{repo}/git/matching-refs/heads/{branch}")):
+        gh(f"repos/{repo}/git/refs/heads/{branch}", "-X", "DELETE")
+        print(f"Deleted the branch {branch}.", flush=True)
 
 
 def main():
@@ -190,22 +225,25 @@ def main():
     tag = f"{info['id']}-{info['run_attempt']}"
     branch = f"signing/{tag}"
     print(f"{repo}\n  run     {info['html_url']}\n  commit  {info['head_sha']}  {info['display_title']}\n  signer  {signer}", flush=True)
-    with tempfile.TemporaryDirectory(prefix="heocr-sign-") as tmp:
-        tmp = Path(tmp)
-        token = None
-        for kind in ("exe", "msi"):
-            print(f"Waiting for the {kind} …", flush=True)
-            folder = tmp / kind
-            folder.mkdir()
-            file = download(repo, a.run_id, f"to-sign-{kind}-{tag}", folder, deadline)
-            if file.suffix.lower() != f".{kind}":
-                raise RuntimeError(f"Expected an .{kind}, got {file.name}")
-            token = token or log_in(tmp, signer, library, a.rehearse_pin, deadline)
-            token.sign(file, "--tsaurl", TIMESTAMP, "--tsmode", "RFC3161", "--detached")
-            deliver(repo, branch, info["head_sha"], f"{kind}.sig", file.with_name(file.name + ".sig"))
-            print(f"Signed {file.name}", flush=True)
-    print("Both signatures are sent. Log out of SimplySign Desktop now.\n"
-          f"When the run has finished: gh api -X DELETE repos/{repo}/git/refs/heads/{branch}")
+    try:
+        with tempfile.TemporaryDirectory(prefix="heocr-sign-") as tmp:
+            tmp = Path(tmp)
+            token = None
+            for kind in ("exe", "msi"):
+                print(f"Waiting for the {kind} …", flush=True)
+                folder = tmp / kind
+                folder.mkdir()
+                file = download(repo, a.run_id, f"to-sign-{kind}-{tag}", folder, deadline)
+                if file.suffix.lower() != f".{kind}":
+                    raise RuntimeError(f"Expected an .{kind}, got {file.name}")
+                token = token or log_in(tmp, signer, library, a.rehearse_pin, deadline)
+                token.sign(file, "--tsaurl", TIMESTAMP, "--tsmode", "RFC3161", "--detached")
+                deliver(repo, branch, info["head_sha"], f"{kind}.sig", file.with_name(file.name + ".sig"))
+                print(f"Signed {file.name}", flush=True)
+        print("\a>>> Both signatures are sent. Log out of SimplySign Desktop now.", flush=True)
+        print(f"The run ended: {finished(repo, a.run_id, time.time() + WAIT)}", flush=True)
+    finally:                                    # also after a failure: the same command then starts afresh
+        forget(repo, branch)
 
 
 if __name__ == "__main__":
