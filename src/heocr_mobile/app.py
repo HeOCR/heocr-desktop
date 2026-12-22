@@ -97,10 +97,16 @@ def _plain(value, depth=0):
     return "<omitted>"
 
 
+cold_start = True  # until the app has started once in this process
+
+
 class HeOCR(toga.App):
     def startup(self):
+        global cold_start
         device.prepare()
-        camera.clear_abandoned_sessions(Path(self.paths.cache))
+        if cold_start:  # else Android rebuilt the screen (dark theme, split screen), and a reading may still use its file
+            camera.clear_abandoned_sessions(Path(self.paths.cache))
+        cold_start = False
         self.private_storage = device.private_storage()
         self.choices = preferences.read_choices(self.private_storage, android=not IOS)
         self.saved_readings = preferences.SavedReadings(self.private_storage)

@@ -30,6 +30,16 @@ def test_a_restart_clears_the_last_document_and_old_shares(monkeypatch, tmp_path
     assert files(cache) == {"shared/new/garden.txt", "other"}  # an app may still be reading a fresh share
 
 
+def test_a_new_screen_leaves_a_document_that_is_being_read(monkeypatch, tmp_path):
+    """The dark theme makes Android start the app's screen again, in the same process, while a reading goes on."""
+    app, module = phone_app.start(monkeypatch, tmp_path)
+    fill(app.paths.cache, *COPIES)
+    again = module.HeOCR()
+    again.formal_name, again.version, again.paths, again._impl = app.formal_name, app.version, app.paths, app._impl
+    again.startup()
+    assert files(app.paths.cache) == set(COPIES)
+
+
 def test_delete_all_deletes_the_copies_too(monkeypatch, tmp_path):
     app, _ = phone_app.start(monkeypatch, tmp_path)
     (tmp_path / "private").mkdir(exist_ok=True)
