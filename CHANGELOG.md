@@ -16,6 +16,8 @@
 - Android: Back from Settings during a reading returns to the reading. It used to stop it.
 - Android: a photo that its app hands over larger than it announced is no longer refused as incomplete.
 - Phones: a document named with a date ("letter 3.12.2026") keeps the whole name when it is saved or shared.
+- Phones: the lines of a handwritten page are found faster. The network that finds them uses up to four of the phone's
+  cores instead of one; the text is the same.
 
 ## 0.4.23
 
