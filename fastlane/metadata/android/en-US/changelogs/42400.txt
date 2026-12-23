@@ -1,0 +1,1 @@
+You can also open Excel (XLSX), PowerPoint (PPTX) and saved web pages (HTML). Several pictures shared together are read as one document. Switching to the dark theme or changing the text size no longer stops a reading. OCR runs on your device.
