@@ -95,8 +95,8 @@ def heocr_with_progress(monkeypatch, steps):
     original = heocr.extract
 
     def extract(path, *, progress=None, **options):
-        for stage, page, pages, line, lines in steps:
-            if progress(SimpleNamespace(stage=stage, page=page, pages=pages, line=line, lines=lines)) is False:
+        for step, (stage, page, pages, line, lines) in enumerate(steps):
+            if progress(SimpleNamespace(stage=stage, page=page, pages=pages, line=line, lines=lines, step=step)) is False:
                 raise Cancelled
         return original(path, **options)
 

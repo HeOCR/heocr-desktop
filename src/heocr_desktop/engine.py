@@ -251,7 +251,7 @@ class Progress:
     done: int = 0
     total: int | None = None
     stage: str = "reading"  # reading | pages | finishing
-    step: str | None = None  # inside a page: one of STEPS, or None when heocr did not say
+    step: str | None = None  # inside a page: one of STEPS, or None when heocr did not say. heocr calls this ``stage``
     line: int = 0  # lines finished in this step
     lines: int | None = None  # and how many it has, when it counts them
 
@@ -325,7 +325,10 @@ def _reports_progress() -> bool:
 
 
 def _follow(report, cancel):
-    """heocr's progress callback: pass it on, and return False to stop the reading, also in the middle of a page."""
+    """heocr's progress callback: pass it on, and return exactly False to stop the reading, also inside a page.
+
+    heocr's own ``step`` (a counter that rises when a page is gone over again) is not needed here: the bar never goes
+    back within a page. A page may send no line count at all, and lines may come in groups."""
     def follow(at) -> bool:
         if cancel is not None and cancel.is_set():
             return False
@@ -402,7 +405,7 @@ def convert(
             options["progress"] = _follow(remember, cancel)
         try:
             doc = heocr.extract(str(path), **options)
-        except getattr(heocr, "Cancelled", ()):
+        except getattr(heocr, "Cancelled", ()):  # a BaseException: ``except Exception`` would miss it
             raise Cancelled(done=at_page.done, total=at_page.total) from None
     finally:
         _hook_state.report = None

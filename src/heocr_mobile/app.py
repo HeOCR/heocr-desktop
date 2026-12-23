@@ -875,8 +875,14 @@ class HeOCR(toga.App):
                 }
             })(""" + payload + ")")
 
+        shown = None
+
         def report(progress):
-            if progress.stage in ("pages", "finishing"):
+            # The phone shows pages. heocr may report every few lines: pass on only what changes the screen.
+            nonlocal shown
+            page = (progress.stage, progress.done, progress.total)
+            if progress.stage in ("pages", "finishing") and page != shown:
+                shown = page
                 loop.call_soon_threadsafe(refresh, progress)
 
         async def tick():
