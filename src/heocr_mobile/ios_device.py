@@ -88,8 +88,8 @@ def apply_strings(text, lang):
         copy["sh_note"] = "אחרי הבחירה נפתח חלון השיתוף של iOS."
         copy["app_lang_sub"] = "לפי הטלפון. משנים בהגדרות של iOS."
         copy["more"] = "עוד"
-        copy["share_as"] = "שיתוף בתור"
-        copy["kinds_foot"] = "דפוס מודרני הוא ברירת המחדל עד שהבחירה האוטומטית תצא מניסוי."
+        copy["share_as"] = "איך לשתף?"
+        copy["kinds_foot"] = "בינתיים ברירת המחדל היא דפוס מודרני, כי הבחירה האוטומטית עדיין בניסוי."
     else:
         copy["reads_b"] = "PDFs, Word, Excel and PowerPoint files, saved web pages (.html) and images."
         copy["privacy"] = "Reading happens on the phone. HeOCR sends no documents, photos or text and collects no information."
