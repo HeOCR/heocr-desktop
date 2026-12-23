@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Desktop: the reading screen shows what is being done on the page, and "Line 12 of 40" with a bar that fills by lines.
+  Cancel stops in the middle of a page. Both need a heocr that reports its lines; with an older one the screen shows
+  pages, as before.
+
 ## 0.4.23
 
 Built on [HeOCR 0.4.23](https://github.com/HeOCR/heocr/tree/v0.4.23).

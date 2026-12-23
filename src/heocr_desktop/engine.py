@@ -251,6 +251,13 @@ class Progress:
     done: int = 0
     total: int | None = None
     stage: str = "reading"  # reading | pages | finishing
+    step: str | None = None  # inside a page: one of STEPS, or None when heocr did not say
+    line: int = 0  # lines finished in this step
+    lines: int | None = None  # and how many it has, when it counts them
+
+
+# heocr's names for what it does to a page. A name this app does not know is shown as reading, without a step.
+STEPS = ("layout", "ocr", "lines", "tables")
 
 
 @dataclass
@@ -312,6 +319,25 @@ def _tick(doc, index: int, image: bool) -> None:
     report(Progress(done=index, total=doc.page_count, stage="pages"))
 
 
+def _reports_progress() -> bool:
+    """Whether the installed heocr reports its own progress (``heocr.extract(progress=...)``), line by line."""
+    return "progress" in inspect.signature(heocr.extract).parameters
+
+
+def _follow(report, cancel):
+    """heocr's progress callback: pass it on, and return False to stop the reading, also in the middle of a page."""
+    def follow(at) -> bool:
+        if cancel is not None and cancel.is_set():
+            return False
+        if report is not None and at.stage not in ("open", "finish"):
+            step = at.stage if at.stage in STEPS else None
+            report(Progress(done=at.page, total=at.pages, stage="pages", step=step,
+                            line=at.line if at.lines else 0, lines=at.lines or None))
+        return True
+
+    return follow
+
+
 def summarize(doc) -> tuple[dict[str, int], dict[str, int]]:
     routes: dict[str, int] = {}
     for page in doc.pages:
@@ -336,14 +362,17 @@ def convert(
 
     ``model`` is the model menu's choice (``models.CHOICES``: Automatic or one of the four). Without it
     the app reads with stock Tesseract ``heb``, as it has since #62."""
-    _install_page_hook()
+    own_progress = _reports_progress()
+    if not own_progress:
+        _install_page_hook()
     quiet_onnxruntime()
     tess = tesseract_path()
     tessdata = tessdata_path()
     if tessdata is not None:
         os.environ["TESSDATA_PREFIX"] = str(tessdata)
-    _hook_state.report = report
-    _hook_state.cancel = cancel
+    _hook_state.report = None if own_progress else report
+    _hook_state.cancel = None if own_progress else cancel
+    at_page = Progress()
     _hook_state.mobile_handwriting = _mobile_handwriting if handwriting_lines else None
     started = time.monotonic()
     try:
@@ -363,7 +392,18 @@ def convert(
                 and model == models.DEFAULT and ocr_lang == "heb" and supports_auto_line()):
             options["handwriting_auto_line"] = True
         notes: list[str] = []
-        doc = heocr.extract(str(path), **options)
+        if own_progress:
+            def remember(progress):
+                nonlocal at_page
+                at_page = progress
+                if report:
+                    report(progress)
+
+            options["progress"] = _follow(remember, cancel)
+        try:
+            doc = heocr.extract(str(path), **options)
+        except getattr(heocr, "Cancelled", ()):
+            raise Cancelled(done=at_page.done, total=at_page.total) from None
     finally:
         _hook_state.report = None
         _hook_state.cancel = None
