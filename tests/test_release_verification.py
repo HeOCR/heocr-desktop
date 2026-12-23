@@ -75,7 +75,7 @@ def test_mac_checks_embedded_app_before_writing_feed(tmp_path, monkeypatch, vali
 def test_windows_payload(tmp_path, manual):
     # Run the actual release script with invented file, certificate, MSI and smoke responses.
     verifier = ROOT / "scripts/verify_windows.ps1"
-    signed = tmp_path / ("dist" if manual else "dist/signed")
+    signed = tmp_path / "dist"
     signed.mkdir(parents=True)
     (signed / "HeOCR.msi").write_bytes(b"fixture")
     (tmp_path / "build").mkdir()
@@ -89,7 +89,10 @@ function Get-AuthenticodeSignature($LiteralPath) {
         return @{Status=$(if ($bad) {'HashMismatch'} else {'NotSigned'})}
     }
     $key = if ($case -eq 'mismatch' -and $exe) {'second'} else {'first'}
-    @{Status=$(if ($bad) {'NotSigned'} else {'Valid'}); SignerCertificate=@{Thumbprint=$key}}
+    $certificate = [PSCustomObject]@{Thumbprint=$key}
+    $certificate | Add-Member ScriptMethod GetNameInfo { if ($case -eq 'signer') {'Someone Else'} else {'Our Name'} }
+    @{Status=$(if ($bad) {'NotSigned'} else {'Valid'}); SignerCertificate=$certificate
+      TimeStamperCertificate=$(if ($case -eq 'timestamp') {$null} else {'stamp'})}
 }
 function New-Object($ComObject) {
     $model = [PSCustomObject]@{}
@@ -109,12 +112,12 @@ function Start-Process($FilePath, [switch]$Wait, [switch]$PassThru, $ArgumentLis
 }
 function python { $global:LASTEXITCODE = 0 }
 $manual = $env:MANUAL -eq 'yes'
-foreach ($case in 'msi','exe','mismatch','version','cli-only','valid') {
-    if ($manual -and $case -eq 'mismatch') { continue }
+foreach ($case in 'msi','exe','mismatch','signer','timestamp','version','cli-only','valid') {
+    if ($manual -and $case -in 'mismatch','signer','timestamp') { continue }
     if (Test-Path build/verified-payload) { Remove-Item -Recurse build/verified-payload }
     try { & $env:VERIFY_SCRIPT -Version 0.4.17 -Unsigned:$manual }
     catch {
-        if ($case -eq 'valid' -or $_.Exception.Message -notmatch 'signature|signer mismatch|product version|one desktop launcher') { throw }
+        if ($case -eq 'valid' -or $_.Exception.Message -notmatch 'signature|signer|product version|one desktop launcher') { throw }
         if (Test-Path release) { throw 'Staged before verification' }
         continue
     }
@@ -122,32 +125,19 @@ foreach ($case in 'msi','exe','mismatch','version','cli-only','valid') {
 }
 """
     subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", script], check=True,
-                   env=dict(os.environ, VERIFY_SCRIPT=str(verifier), MANUAL="yes" if manual else "no"), cwd=tmp_path, timeout=60)
+                   env=dict(os.environ, VERIFY_SCRIPT=str(verifier), MANUAL="yes" if manual else "no",
+                             WINDOWS_SIGNER="" if manual else "Our Name"), cwd=tmp_path, timeout=60)
     receipt = json.loads((tmp_path / "windows-verification.json").read_text("utf-8"))
     assert receipt["msiSha256"] == hashlib.sha256(b"fixture").hexdigest()
     assert receipt["signerThumbprint"] == (None if manual else "first")
+    assert receipt["signer"] == (None if manual else "Our Name")
     assert receipt["windowsSigning"] == ("unsigned-manual" if manual else "authenticode")
 
 
 @pytest.mark.skipif(shutil.which("pwsh") is None, reason="requires PowerShell")
-@pytest.mark.parametrize("names, token, expected", [
-    ((), False, "unsigned-manual"),
-    (("SIGNPATH_ORGANIZATION_ID", "SIGNPATH_PROJECT_SLUG", "SIGNPATH_SIGNING_POLICY_SLUG"), True, "authenticode"),
-    (("SIGNPATH_ORGANIZATION_ID", "SIGNPATH_PROJECT_SLUG", "SIGNPATH_SIGNING_POLICY_SLUG"), False, None),
-    (("SIGNPATH_ORGANIZATION_ID",), True, None),
-    (("SIGNPATH_PROJECT_SLUG",), False, None),
-    ((), True, None),
-])
-def test_windows_signing_policy_is_unsigned_only_without_any_signpath(tmp_path, names, token, expected):
-    script = Path(__file__).resolve().parents[1] / "scripts" / "windows_signing_policy.ps1"
+@pytest.mark.parametrize("signer, expected", [("", "unsigned-manual"), (" ", "unsigned-manual"), ("Our Name", "authenticode")])
+def test_windows_is_unsigned_only_while_no_signer_is_named(tmp_path, signer, expected):
     out = tmp_path / "out"
-    env = {k: v for k, v in os.environ.items() if not k.startswith("SIGNPATH_")}
-    env.update({name: "x" for name in names}, SIGNPATH_TOKEN_SET="true" if token else "false", GITHUB_OUTPUT=str(out))
-    done = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(script)],
-                          env=env, capture_output=True, text=True, timeout=60)
-    if expected is None:
-        assert done.returncode != 0 and "partly configured" in done.stdout + done.stderr
-        assert not out.exists()
-    else:
-        assert done.returncode == 0, done.stderr
-        assert out.read_text("utf-8").strip() == f"mode={expected}"
+    subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(ROOT / "scripts/windows_signing_policy.ps1")],
+                   env=dict(os.environ, WINDOWS_SIGNER=signer, GITHUB_OUTPUT=str(out)), check=True, timeout=60)
+    assert out.read_text("utf-8").strip() == f"mode={expected}"

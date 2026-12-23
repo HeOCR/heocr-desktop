@@ -4,11 +4,11 @@ This text also appears, shortened, on the [download page](https://heocr.github.i
 
 ## Windows
 
-Windows 0.4.16 ships unsigned. Install it manually. Automatic installation remains restricted to signed upgrades. The following policy applies when signing becomes available.
+Windows installers are unsigned until our certificate is in use. Install them manually. Automatic installation remains restricted to signed upgrades. The following policy applies when signing becomes available.
 
-- **What is signed:** only the HeOCR desktop installer (`HeOCR-<version>-windows-x64.msi`) and the app's entry point `HeOCR.exe` in it, built from an approved commit on this repository’s main branch by the **Release** workflow on GitHub Actions. Nothing built on a personal computer is signed for Windows.
+- **What is signed:** only the HeOCR desktop installer (`HeOCR-<version>-windows-x64.msi`) and the app's entry point `HeOCR.exe` in it, built from an approved commit on this repository’s main branch by the **Release** workflow on GitHub Actions. Nothing built on a personal computer is signed for Windows. The maintainer's Mac makes the signature, and the workflow attaches it to the file it built ([how](windows-signing.md)).
 - **What is not signed with this certificate:** every upstream binary inside the installer, unmodified: for example Python's DLLs, the Microsoft C runtime and WebView2 SDK DLLs, PDFium, and `tesseract.exe` (upstream Tesseract, built by our CI from its pinned source). They keep their publishers' signatures or none.
-- **Every signing request is approved by hand**, by an approver below, after checking that the build came from the approved commit on `main` that passed CI. The tag follows verification of both signed installers.
+- **Every release is signed by hand**, by an approver below, who logs in to the certificate with a one-time code from their phone, after checking that the build came from the approved commit on `main` that passed CI. The tag follows verification of both signed installers.
 
 ## macOS
 
@@ -21,7 +21,7 @@ Signed with the maintainer's Apple Developer ID (`Developer ID Application: Shay
 | Committers and reviewers | Shay Palachy Affek ([@shaypal5](https://github.com/shaypal5)), with AI coding agents (Claude Code) that work through pull requests; every change is reviewed before it merges to `main` |
 | Approvers (signing) | Shay Palachy Affek ([@shaypal5](https://github.com/shaypal5)) |
 
-All members use multi-factor authentication on GitHub and SignPath.
+All members use multi-factor authentication on GitHub. The signing certificate also needs a one-time code from the approver's phone.
 
 ## Privacy policy
 
@@ -41,6 +41,6 @@ In About, opt in to download signed desktop updates automatically and install wh
 
 ### Windows release checklist
 
-Sign both the installed HeOCR.exe and the next MSI through the approved SignPath workflow. Each must have a valid Authenticode signature and the same leaf certificate thumbprint. Before showing that an installer is ready, the app verifies both signatures, the MSI digest and its product version, including for a cached download. The helper waits for app exit, checks the MSI’s SHA-256 again while holding it open against writes, validates the signatures and checks WiX’s encoded product version before calling Windows Installer with `/i`, `/qn`, and `/norestart`. Leave the MSI upgrade identity stable. An unsigned app, certificate renewal, restricted PowerShell, or a machine-wide installation that requires elevation needs manual installation. The updater cannot approve a signing request or bypass Windows policy.
+Sign both the installed HeOCR.exe and the next MSI as described in [Signing the Windows app](windows-signing.md). Each must have a valid Authenticode signature and the same leaf certificate thumbprint. Before showing that an installer is ready, the app verifies both signatures, the MSI digest and its product version, including for a cached download. The helper waits for app exit, checks the MSI’s SHA-256 again while holding it open against writes, validates the signatures and checks WiX’s encoded product version before calling Windows Installer with `/i`, `/qn`, and `/norestart`. Leave the MSI upgrade identity stable. An unsigned app, certificate renewal, restricted PowerShell, or a machine-wide installation that requires elevation needs manual installation. The updater cannot sign anything or bypass Windows policy.
 
 Before enabling a release, exercise a signed upgrade from a previous installation on each OS and confirm the new version on relaunch. Also exercise failed signatures, revocation of consent and a read-only installation. Ad-hoc developer builds cannot perform signed upgrades.
