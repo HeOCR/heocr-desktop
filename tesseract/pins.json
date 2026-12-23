@@ -112,13 +112,13 @@
   },
   "heocr_wheel": {
     "version": "0.4.24",
-    "url": "https://github.com/HeOCR/heocr/tree/fb912117447c864cc41f878efae967d8d0f1ee98",
-    "sha256": "aa20e96ccb9ffd69f261665383582c73feedf0b665af963a09fb536ef9dad0f5"
+    "url": "https://files.pythonhosted.org/packages/8d/c1/44ca8dc754f3939fcc25ce583ddaf97d9b6a36fbcda04400f489c34964e8/heocr-0.4.24-py3-none-any.whl",
+    "sha256": "f7360ace3ffce66d9307e922a74e6d7d020c8080fd37f3bfbe17e73293a5b0a4"
   },
   "heocr_mobile_wheel": {
     "version": "0.4.24",
-    "commit": "fb912117447c864cc41f878efae967d8d0f1ee98",
-    "sha256": "aa20e96ccb9ffd69f261665383582c73feedf0b665af963a09fb536ef9dad0f5"
+    "commit": "2bafecb209737199234f4cf732965bfc1d7cab36",
+    "sha256": "f7360ace3ffce66d9307e922a74e6d7d020c8080fd37f3bfbe17e73293a5b0a4"
   },
   "desktop_heocr_model_refs": {
     "modern": {
