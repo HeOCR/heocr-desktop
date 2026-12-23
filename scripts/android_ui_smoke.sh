@@ -184,9 +184,21 @@ alive || fail "the app stopped after reading the sample"
 logged "HeOCR page result" || fail "the sample result did not load"
 ! kept_on || fail "the screen is still held on after the reading"
 
+# The dark theme and a larger text arrive while a result is open: the app takes them there, with no restart.
+"$ADB" logcat -c
+"$ADB" shell cmd uimode night yes >/dev/null
+logged "HeOCR configuration: screen=result night=True" || fail "the dark theme did not reach the open result"
+logged "HeOCR theme result: .*dark=true" || fail "the open page did not turn dark"
+"$ADB" shell settings put system font_scale 1.3
+logged "HeOCR configuration: screen=result night=True text_zoom=130" || fail "the text size did not reach the open result"
+"$ADB" exec-out screencap -p > $OUT/2a-sample-night.png
+"$ADB" shell settings put system font_scale 1.0
+"$ADB" shell cmd uimode night no >/dev/null
+logged "HeOCR theme result: .*dark=false" || fail "the open page did not turn light again"
+"$ADB" logcat -d | grep -qE "Toga app: onCreate|HeOCR screen: " && fail "a theme change restarted the app"
+
 # Run the Settings → About → diagnostics flow while the first result is still open.
 # On Android 15, UI Automator can lose the WebView's accessibility nodes after many page loads.
-logged "HeOCR page result" || fail "the sample result did not load"
 tap_retry "^settings$" || fail "no Settings button"
 logged "HeOCR page settings" || fail "Settings did not load"
 # UI Automator can report a sliver of the row at the viewport edge. Scroll and hit-test it in the WebView.

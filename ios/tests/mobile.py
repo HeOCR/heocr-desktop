@@ -18,7 +18,7 @@ from PIL import Image, ImageFilter
 from rubicon.objc import NSObject, ObjCClass, objc_property
 
 from heocr_desktop import engine, exports
-from heocr_mobile import camera, ios_device
+from heocr_mobile import camera, ios_device, screens
 from heocr_mobile.app import HeOCR
 from heocr_mobile.ios_device import NSURL, RESOURCES, UIDocumentPicker, controller
 
@@ -238,6 +238,40 @@ class SmokeApp(HeOCR):
         if kind is not None:
             assert not path.exists()
 
+    async def native_look(self):
+        """The iPhone design's native parts: symbols, tint, text size, menus and the edge swipe."""
+        assert set(screens.symbols) == set(screens.SF_SYMBOLS), sorted(screens.symbols)
+        assert screens.text_percent == ios_device.text_percent()
+        assert self.main_window._impl.native.tintColor is not None
+        assert self.screen == "result"
+        script = "(function(){var n=document.querySelector('.ios-nav'),b=document.querySelector('.ios-toolbar');" \
+                 "return [n.getBoundingClientRect().top,innerHeight-b.getBoundingClientRect().bottom," \
+                 "getComputedStyle(b.querySelector('.sf-share')).webkitMaskImage.slice(0,14)].join('|')})()"
+        top, bottom, mask = str(await self.webview.evaluate_javascript(script)).split("|")
+        assert abs(float(top)) < 1 and abs(float(bottom)) < 1 and mask == 'url("data:imag', (top, bottom, mask)
+        alert = ObjCClass("UIAlertController")
+
+        async def dismissed(task):
+            sheet = await self.presented(alert)
+            titles = [str(action.title) for action in sheet.actions]
+            assert not task.done()
+            sheet.dismissViewControllerAnimated_completion_(False, None)
+            await self.wait_for_dismissal()
+            task.cancel()
+            return titles
+
+        titles = await dismissed(self.loop.create_task(self.choose_share_ios()))
+        assert len(titles) == 5 and titles[0] == self.t["sh_text"] and titles[-1] == self.t["cancel"], titles
+        self.ios_text_size_changed()
+        self.back_swipe()
+        assert self.screen != "result", self.screen
+        self.show_saved_readings()
+        saved = self.saved_readings.entries()
+        assert self.screen == "saved" and saved
+        titles = await dismissed(self.loop.create_task(self.confirm_clear_saved_ios()))
+        assert titles == [self.t["delete_all"], self.t["cancel"]], titles
+        assert len(self.saved_readings.entries()) == len(saved)
+
     async def photo_text_matches_desktop(self):
         # Exact UTF-8 from the packaged desktop 0.4.7 app on the invented garden photos.
         expected = {
@@ -344,6 +378,8 @@ class SmokeApp(HeOCR):
             for kind in (None, "txt", "docx", "json"):
                 await self.share_result(kind)
             print("HEOCR_IOS_SHARE_SHEETS_OK", flush=True)
+            await self.native_look()
+            print("HEOCR_IOS_LOOK_OK", flush=True)
             self.go_home()
             await self.wait_for_text(self.t["sample"])
             try:

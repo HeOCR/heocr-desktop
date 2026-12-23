@@ -97,6 +97,12 @@ def _plain(value, depth=0):
     return "<omitted>"
 
 
+def base_name(name: str) -> str:
+    """A file's name without its type. A date at the end ("letter 3.12.2026") is not a type."""
+    path = Path(name)
+    return path.stem if re.fullmatch(r"\.[A-Za-z][A-Za-z0-9]{1,5}", path.suffix) else path.name
+
+
 cold_start = True  # until the app has started once in this process
 
 
@@ -119,6 +125,7 @@ class HeOCR(toga.App):
         self.t = screens.strings(self.lang)  # the design's approved strings
         if IOS:
             self.t = device.apply_strings(self.t, self.lang)
+            device.prepare_look()
         self.d = i18n.STRINGS[self.lang]  # the desktop's: counts, times, document labels
         self.doc = None
         self.name = "heocr"
@@ -142,6 +149,7 @@ class HeOCR(toga.App):
         self.image_request = None
         self.result_name = ""
         self.result_page = ""
+        self.reading_page = ""
         self.toast_id = 0
         self.saved = None  # (address, MIME type) of the last saved file, for Open
         self.stop = None  # the threading.Event that stops the reading in progress
@@ -159,7 +167,10 @@ class HeOCR(toga.App):
             self.go_home_now()
         self.main_window.show()
         if IOS:
-            self.ios_activation = device.on_activation(self, self.check_ios_share)
+            device.style_window(self)
+            self.ios_activation = device.on_activation(self, self.ios_returned)
+            self.ios_text_size = device.on_text_size(self, self.ios_text_size_changed)
+            self.ios_back_swipe = device.add_back_swipe(self, self.webview._impl.native)
             self.check_ios_share()
         # The design draws its own app bar (SPEC 6.1): hide the Material one, colour the system bars.
         if not IOS:
@@ -167,7 +178,20 @@ class HeOCR(toga.App):
             if bar is not None:
                 bar.hide()
             device.style_system_bars(activity)
+            device.follow_configuration(self, self.configuration_changed)
         print(f"HeOCR screen: night={device.night(activity)} text_zoom={zoom}", flush=True)
+
+    def configuration_changed(self):
+        """Android: another theme, text size or window size. The page and a reading in progress stay as they are."""
+        try:
+            activity = self._impl.native
+            zoom = device.configure_webview(self.webview._impl.native, activity)
+            device.allow_zoom(self.webview._impl.native, self.screen in ("result", "licences"))
+            device.restyle(activity)
+            print(f"HeOCR configuration: screen={self.screen} night={device.night(activity)} text_zoom={zoom}", flush=True)
+            self.loop.call_soon(self.loop.call_later, 1, lambda: self.measure(self.screen, "theme"))
+        except Exception as exc:  # noqa: BLE001 - the page is still usable in its old look
+            print(f"HeOCR configuration: error {type(exc).__name__}", flush=True)
 
     # -- the page and its links --------------------------------------------------------------
 
@@ -178,7 +202,7 @@ class HeOCR(toga.App):
         # The reading can be pinch-zoomed (a document to read closely); the app's screens cannot.
         device.allow_zoom(self.webview._impl.native, screen in ("result", "licences"))
         # A long reading must not stop because the screen timed out and the phone slept.
-        device.keep_awake(self._impl.native, screen == "reading")
+        device.keep_awake(self._impl.native, self.reading is not None)
         self.webview.set_content("about:blank", page)
         print(f"HeOCR screen {screen}", flush=True)
 
@@ -186,6 +210,8 @@ class HeOCR(toga.App):
         """Each page load: the page's own zoom and width in CSS pixels, measured in the page (for CI)."""
         screen = self.screen
         try:
+            if IOS:  # a page kept from before may carry another text size
+                self.apply_text_size()
             if screen == "reading" and self.refresh_reading is not None:
                 self.refresh_reading()
             if screen == "side":
@@ -204,7 +230,8 @@ class HeOCR(toga.App):
 
         try:
             self.webview.evaluate_javascript(
-                "'zoom=' + (window.visualViewport ? visualViewport.scale : 0) + ' width=' + innerWidth + ' dpr=' + devicePixelRatio",
+                "'zoom=' + (window.visualViewport ? visualViewport.scale : 0) + ' width=' + innerWidth + ' dpr=' + devicePixelRatio"
+                " + ' dark=' + matchMedia('(prefers-color-scheme: dark)').matches",
                 on_result=report,
             )
         except Exception as exc:  # noqa: BLE001 - diagnostics only
@@ -251,6 +278,8 @@ class HeOCR(toga.App):
             self.show_about()
         elif self.screen == "about" and self.before_about == "settings":
             self.show_settings()
+        elif self.screen == "settings" and self.before_settings == "reading" and self.reading is not None:
+            self.show(self.reading_page, "reading")
         elif self.screen == "settings" and self.before_settings == "result" and self.result_page:
             self.show(self.result_page, "result")
         elif self.screen == "saved":
@@ -269,6 +298,27 @@ class HeOCR(toga.App):
         else:
             return False
         return True
+
+    def back_swipe(self):
+        """iPhone: a swipe from the edge is Back. It leaves a reading alone: only Cancel ends one."""
+        if self.screen != "reading" and device.controller(self).presentedViewController is None:
+            self.on_back()
+
+    def ios_returned(self):
+        """iPhone: back in the app, perhaps with another theme or something shared meanwhile."""
+        device.style_window(self)
+        self.check_ios_share()
+
+    def ios_text_size_changed(self):
+        """iPhone: the text size changed in Settings or Control Center. The page keeps its place."""
+        screens.text_percent = device.text_percent()
+        self.apply_text_size()
+
+    def apply_text_size(self):
+        percent = screens.text_percent
+        large = str(percent >= screens.LARGE_TEXT).lower()
+        self.js(f"document.documentElement.style.webkitTextSizeAdjust='{percent}%';"
+                f"document.body.classList.toggle('ax',{large});")
 
     def toast(self, text: str, sub: str = "", action: tuple[str, str] | None = None):
         """A confirmation over the page (SPEC 8.10), gone after four seconds, eight with an action.
@@ -311,7 +361,7 @@ class HeOCR(toga.App):
         self.go_home_now()
 
     def show_settings(self):
-        if self.screen in ("home", "result"):
+        if self.screen in ("home", "reading", "result"):
             self.before_settings = self.screen
         self.show(screens.settings(
             self.t, self.lang, self.choices, device.model_files(), shutil.disk_usage(self.private_storage).free,
@@ -350,9 +400,19 @@ class HeOCR(toga.App):
         self.show(screens.saved_readings(self.t, self.lang, self.saved_readings.entries()), "saved")
 
     def confirm_clear_saved(self):
+        if IOS:
+            return self.confirm_clear_saved_ios()
         if self.screen == "saved":
             self.show(screens.saved_readings(self.t, self.lang, self.saved_readings.entries(), confirm=True),
                       "confirm-saved")
+
+    @guarded
+    async def confirm_clear_saved_ios(self):
+        if self.screen != "saved":
+            return
+        if await device.choose(self, None, ((self.t["delete_all"], "all"),), message=self.t["delete_confirm"],
+                               destructive=True):
+            self.clear_saved()
 
     def forget_current_reading(self):
         if self.active_saved_id is None:
@@ -368,7 +428,7 @@ class HeOCR(toga.App):
         self.source = None
 
     def clear_saved(self):
-        if self.screen == "confirm-saved":
+        if self.screen == ("saved" if IOS else "confirm-saved"):
             self.saved_readings.clear()
             self.forget_current_reading()
             if not self.busy():
@@ -419,7 +479,18 @@ class HeOCR(toga.App):
         self.js(f"document.getElementById('{sheet}').classList.add('open')")
 
     def open_share_sheet(self):
+        if IOS:
+            return self.choose_share_ios()
         self.open_sheet("share")
+
+    @guarded
+    async def choose_share_ios(self):
+        self.close_sheet()
+        options = [(self.t["sh_text"], "text")]
+        options += [(f'{self.t["sh_" + kind]} (.{kind})', kind) for kind in ("txt", "docx", "json") if kind in exports.formats()]
+        choice = await device.choose(self, self.t["share_as"], options, message=self.result_name)
+        if choice is not None:
+            await self.share(None if choice == "text" else choice)
 
     def close_sheet(self):
         self.image_request = None
@@ -544,12 +615,13 @@ class HeOCR(toga.App):
         if IOS:
             return
         activity = self._impl.native
-        uri = device.incoming_uri(activity.getIntent())
-        if uri is None:
+        uris = device.incoming_uris(activity.getIntent())
+        if not uris:
             return
         # Mark it handled, so coming back to the app later does not read it again.
         activity.setIntent(device._jclass("android.content.Intent")())
-        asyncio.get_running_loop().create_task(self.read_uri(uri, shared=True))
+        asyncio.get_running_loop().create_task(
+            self.read_pictures(uris, shared=True) if len(uris) > 1 else self.read_uri(uris[0], shared=True))
 
     def pick_picture(self):
         return self.open_file(picture=True)
@@ -568,8 +640,11 @@ class HeOCR(toga.App):
         elif uris:
             await self.read_uri(uris[0])
 
-    async def read_pictures(self, uris):
-        """Android: several picked pictures are copied, joined in order and read as one document."""
+    @guarded
+    async def read_pictures(self, uris, shared: bool = False):
+        """Android: several pictures, picked or shared, are copied, joined in order and read as one document."""
+        if shared:
+            await self.reading_over()
         if self.reading is not None or self.camera_active:
             return
         self.camera_active = True  # one set of pictures at a time, and no scan over it
@@ -588,7 +663,7 @@ class HeOCR(toga.App):
                         declared = device.declared_size(uri)
                         path, copied = device.copy_to(uri, session)
                         total += copied
-                        if declared is not None and declared > 0 and copied != declared:
+                        if declared is not None and declared > 0 and copied < declared:
                             raise OSError("incomplete copy")
                         if total > device.MAX_BYTES:
                             raise ValueError("Pictures exceed the app's input limit")
@@ -793,7 +868,7 @@ class HeOCR(toga.App):
             self.incoming = False
         # Sizes only, never content: a short copy would read as a broken file.
         print(f"HeOCR incoming {log_name(name)}: copied={copied} declared={declared}", flush=True)
-        if declared is not None and declared > 0 and copied != declared:
+        if declared is not None and declared > 0 and copied < declared:
             if self.reading is None:
                 self.last_error = "incoming:incomplete"
                 self.problem("unreadable")
@@ -888,7 +963,8 @@ class HeOCR(toga.App):
                     self.js(f"(function(){{var e=document.getElementById('elapsed');if(e)e.textContent={value};}})()")
 
         self.refresh_reading = refresh
-        self.show(screens.reading(self.t, self.d, self.lang, name, size, shared), "reading")
+        self.reading_page = screens.reading(self.t, self.d, self.lang, name, size, shared)
+        self.show(self.reading_page, "reading")
         ticker = loop.create_task(tick())
         try:
             async with self.document_io:
@@ -939,7 +1015,7 @@ class HeOCR(toga.App):
                 print(f"HeOCR saving local result: {type(exc).__name__}", flush=True)
         self.doc = result.doc
         # A title from a cloud app can be longer than a file name may be: 255 bytes, with the export's own suffix.
-        self.name = Path(name).stem.encode()[:240].decode(errors="ignore").rstrip() or "heocr"
+        self.name = base_name(name).encode()[:240].decode(errors="ignore").rstrip() or "heocr"
         ocr = "ocr" in result.routes or "ocr" in result.sources
         page_count = sum(result.routes.values()) if result.routes else 0
         self.annotations = unsure.Annotations()
