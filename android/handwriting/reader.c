@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include "onnxruntime_c_api.h"
 
 typedef struct {
@@ -27,6 +28,12 @@ void heocr_hw_close(Reader *reader) {
     free(reader);
 }
 
+/* Half the phone's cores, four at most: the network gives the same output with any number of threads. */
+static int threads(void) {
+    long half = sysconf(_SC_NPROCESSORS_CONF) / 2;
+    return half < 1 ? 1 : half > 4 ? 4 : (int)half;
+}
+
 Reader *heocr_hw_open(const char *path, char *error, size_t size) {
     const OrtApi *api = OrtGetApiBase()->GetApi(ORT_API_VERSION);
     if (!api) {
@@ -39,7 +46,8 @@ Reader *heocr_hw_open(const char *path, char *error, size_t size) {
     OrtSessionOptions *options = NULL;
     int bad = failed(api, api->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "heocr-handwriting", &reader->env), error, size)
         || failed(api, api->CreateSessionOptions(&options), error, size)
-        || failed(api, api->SetIntraOpNumThreads(options, 1), error, size)
+        || failed(api, api->SetIntraOpNumThreads(options, threads()), error, size)
+        || failed(api, api->AddSessionConfigEntry(options, "session.intra_op.allow_spinning", "0"), error, size)
         || failed(api, api->SetInterOpNumThreads(options, 1), error, size)
         || failed(api, api->SetSessionGraphOptimizationLevel(options, ORT_DISABLE_ALL), error, size)
         || failed(api, api->CreateSession(reader->env, path, options, &reader->session), error, size)

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Phones: handwriting and scanned tables are read faster. The networks that find and read the lines use up to four of the
+  phone's cores instead of one; the text is the same.
+
 ## 0.4.23
 
 Built on [HeOCR 0.4.23](https://github.com/HeOCR/heocr/tree/v0.4.23).
