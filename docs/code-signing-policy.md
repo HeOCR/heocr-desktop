@@ -4,7 +4,7 @@ This text also appears, shortened, on the [download page](https://heocr.github.i
 
 ## Windows
 
-Windows installers are unsigned until our certificate is in use. Install them manually. Automatic installation remains restricted to signed upgrades. The following policy applies when signing becomes available.
+Windows releases are signed from version 0.4.24 on, under the name "Open Source Developer Shay Palacci Affek". Earlier versions are unsigned, so upgrading from them needs a manual installation. Automatic installation remains restricted to upgrades from one signed version to the next. A release is signed only when the `WINDOWS_SIGNER` variable is set for its build; see [Signing the Windows app](windows-signing.md).
 
 - **What is signed:** only the HeOCR desktop installer (`HeOCR-<version>-windows-x64.msi`) and the app's entry point `HeOCR.exe` in it, built from an approved commit on this repository’s main branch by the **Release** workflow on GitHub Actions. Nothing built on a personal computer is signed for Windows. The maintainer's Mac makes the signature, and the workflow attaches it to the file it built ([how](windows-signing.md)).
 - **What is not signed with this certificate:** every upstream binary inside the installer, unmodified: for example Python's DLLs, the Microsoft C runtime and WebView2 SDK DLLs, PDFium, and `tesseract.exe` (upstream Tesseract, built by our CI from its pinned source). They keep their publishers' signatures or none.
