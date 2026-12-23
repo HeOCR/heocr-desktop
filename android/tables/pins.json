@@ -6,14 +6,14 @@
   "source_onnx_sha256": "18c081c0cfd0834b3e9a709f0eccd6e722bb6626fa74e1ea569b4a9b2e16dfaa",
   "model_sha256": "0413dff3f173d4a89556220dfe94fd163a2f51139003d20ca0795a0fc7654529",
   "table_reader": {
-    "name": "heocr-reader-table-v1.0",
+    "name": "heocr-reader-table-v1.2",
     "heocr_name": "heocr_lines_table",
-    "source_onnx_sha256": "179904567a8c16b993443de443217669d3621c8356bc6e2144593c6936c2c34a",
-    "source_revision": "05c21f4acf64d4280a173982b57d9fd8080697e1",
-    "model_sha256": "7e50dd0dda69690e237e43265c91ccc82a949a5d3eed982014d91b68324d440c",
+    "source_onnx_sha256": "86a1fa32c2577c47ef88a48432130165a488af6215089cd29b9843c80f5c1622",
+    "source_revision": "823f29079553903ebbebc3d8dff60ea280f7d646",
+    "model_sha256": "1f38564293eb13354761922bf01cf4d531e6e75e6b07f02caa14130f90b39b47",
     "optimization_level": "disable",
     "height": 48,
-    "min_confidence": 0.94,
+    "min_confidence": 0.944,
     "alphabet": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~£§°±²·¼½¾×÷ְֱֲֳִֵֶַָֹֺֻּ־ׁׂ׃ׇאבגדהוזחטיךכלםמןנסעףפץצקרשת׳״–—‘’“”„•…₪€⅓≤≥☐☑☒"
   }
 }

@@ -45,8 +45,8 @@ detector on an invented ruled table against the desktop result. The iPhone smoke
 
 ## Table cell reader
 
-heocr 0.4.17 reads the cells of tables on modern scans with its own line reader, heocr-reader-table v1.0
-(`heocr.ocr.crnn.table_document`). On the desktop it is a 16.9 MB download on first use; it is not in heocr's wheel.
+heocr reads the cells of tables on modern scans with its own line reader, heocr-reader-table (v1.0 from 0.4.17, v1.2
+from 0.4.23; `heocr.ocr.crnn.table_document`). On the desktop it is a 16.9 MB download on first use; it is not in heocr's wheel.
 The phones cannot download it, so both apps bundle `table_reader.ort`, an ORT-format copy with the released float16
 weights, and run it through the same reduced runtime and bridge as the detector.
 
@@ -84,7 +84,12 @@ changed the text of 58 (3.3%), 52 of them by crossing the reader's 0.94 confiden
 
 ### Checks
 
-The bridge with `table_reader.ort` (ONNX Runtime 1.32.0, arm64 Mac) against heocr 0.4.17 on the desktop app's
+v1.2 has the operators and types of v1.0, so the runtime config is unchanged. Its `table_reader.ort` on ONNX Runtime
+1.32.0 against the released ONNX file on the desktop app's 1.23.2 (Python on an arm64 Mac, not the bridge): the same
+best path on 61 of 61 invented cell images, largest logit difference 2.7e-5. The v1.0 graph had the fuller check below,
+which was not repeated for v1.2.
+
+The bridge with v1.0's `table_reader.ort` (ONNX Runtime 1.32.0, arm64 Mac) against heocr 0.4.17 on the desktop app's
 ONNX Runtime 1.23.2 with the released ONNX file, on every cell heocr's table path sent to the reader:
 
 | Pages | Cells read | Same text | Below the 0.94 gate on both | Largest logit difference |
