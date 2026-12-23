@@ -155,7 +155,7 @@ def test_cell_reader_graph_matches_its_pins_and_metadata():
     assert pins["onnxruntime_version"] == ort.__version__ or ort.__version__ < pins["onnxruntime_version"]
     for name in ("LICENSE", "NOTICE", "CREDITS"):
         assert (GRAPH / f"table_reader-{name}.txt").is_file()
-    assert (GRAPH / "table_reader-NOTICE.txt").read_text("utf-8").startswith("heocr-reader-table v1.0")
+    assert (GRAPH / "table_reader-NOTICE.txt").read_text("utf-8").startswith("heocr-reader-table v1.2")
 
 
 def test_runtime_config_has_the_cell_reader_operators():

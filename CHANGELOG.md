@@ -10,6 +10,7 @@ Built on [HeOCR 0.4.23](https://github.com/HeOCR/heocr/tree/v0.4.23).
   list. PowerPoint charts and more Excel number formats are read. Undecodable PDF letters appear as `�` instead of being
   dropped. Paragraphs in narrow columns are joined again.
 - Update notices lead to the download and release-notes pages on heocr.org instead of GitHub.
+- Phones: the bundled table reader is v1.2, the same as on the desktop.
 - Phones: the screen stays on while a file is being read, so a long reading is no longer interrupted by the phone
   going to sleep.
 - Phones: "Pick a picture" can take several pictures at once; they are read in order as one document. A scanned
