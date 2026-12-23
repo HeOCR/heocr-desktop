@@ -257,7 +257,7 @@ class Progress:
 
 
 # heocr's names for what it does to a page. A name this app does not know is shown as reading, without a step.
-STEPS = ("layout", "ocr", "lines", "tables")
+STEPS = ("layout", "ocr", "lines", "order", "tables")
 
 
 @dataclass
@@ -327,8 +327,8 @@ def _reports_progress() -> bool:
 def _follow(report, cancel):
     """heocr's progress callback: pass it on, and return exactly False to stop the reading, also inside a page.
 
-    heocr's own ``step`` (a counter that rises when a page is gone over again) is not needed here: the bar never goes
-    back within a page. A page may send no line count at all, and lines may come in groups."""
+    heocr's own ``step`` (a counter that rises with each stage of a page) is not needed here: the screen shows each count
+    by itself. A page may be gone over several times or send no count at all, and lines may come in groups."""
     def follow(at) -> bool:
         if cancel is not None and cancel.is_set():
             return False
