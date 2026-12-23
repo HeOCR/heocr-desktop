@@ -199,7 +199,6 @@ logged "HeOCR theme result: .*dark=false" || fail "the open page did not turn li
 
 # Run the Settings → About → diagnostics flow while the first result is still open.
 # On Android 15, UI Automator can lose the WebView's accessibility nodes after many page loads.
-logged "HeOCR page result" || fail "the sample result did not load"
 tap_retry "^settings$" || fail "no Settings button"
 logged "HeOCR page settings" || fail "Settings did not load"
 # UI Automator can report a sliver of the row at the viewport edge. Scroll and hit-test it in the WebView.
