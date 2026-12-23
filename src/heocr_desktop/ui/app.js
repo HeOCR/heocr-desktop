@@ -436,7 +436,8 @@
     Array.prototype.forEach.call(meter.children, function (segment, i) {
       var now = i === Math.min(done, count - 1);
       // One segment stands for several pages in a long PDF: only its own share of the page is filled.
-      var filled = now && pageRead.share > 0 && status !== "finishing";
+      // Every line was read and the page is still being checked: pulse, so that a full bar does not look stuck.
+      var filled = now && pageRead.share > 0 && (lines || pageRead.share < 1) && status !== "finishing";
       segment.className = i < done ? "done" : filled ? "now lines" : now ? "now" : "";
       if (filled) {
         var within = total > count ? p.done * count / total - done + pageRead.share * count / total : pageRead.share;
