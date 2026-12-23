@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from html import escape
 from pathlib import Path
 
@@ -24,6 +25,7 @@ HERE = Path(__file__).resolve().parent
 # design/android/css/app-standalone.css: tokens, the embedded fonts, the result view and every screen.
 CSS = (HERE / "app.css").read_text("utf-8")
 CSP = "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"
+IOS_CSS = (HERE / "ios.css").read_text("utf-8")
 UI = json.loads((HERE / "ui_strings.json").read_text("utf-8"))
 
 # ------------------------------------------------------------------ icons (design/android/icons/in-app)
@@ -71,6 +73,52 @@ def ico(name: str, cls: str = "") -> str:
     return f'<svg class="{c}" viewBox="0 0 24 24" aria-hidden="true">{inner}</svg>'
 
 
+# ------------------------------------------------------------------ the iPhone's look
+IOS = sys.platform == "ios"
+# The iPhone design's SF Symbols, by the brand icon each replaces. The symbol images come from iOS itself.
+SF_SYMBOLS = {"back": "chevron.backward", "settings": "gearshape", "copy": "doc.on.doc", "share": "square.and.arrow.up",
+              "split": "rectangle.split.1x2", "more": "ellipsis.circle", "chevron": "chevron.forward"}
+symbols: dict[str, str] = {}  # brand icon -> data URI, filled by the app at launch
+text_percent = 100  # the phone's text size (Dynamic Type), as a percentage of iOS's default
+LARGE_TEXT = 165  # iOS's first accessibility size
+
+
+def bar_icon(name: str, cls: str = "") -> str:
+    """The SF Symbol for a bar, or the brand icon where iOS gave none."""
+    if name not in symbols:
+        return ico(name, cls)
+    flip = " flip" if ICONS[name][1] else ""
+    return f'<span class="sf sf-{name}{flip}{" " + cls if cls else ""}" aria-hidden="true"></span>'
+
+
+def ios_head() -> tuple[str, str]:
+    """The iPhone's stylesheet and body classes."""
+    masks = "".join(f'.sf-{name}{{-webkit-mask-image:url("{uri}");mask-image:url("{uri}")}}' for name, uri in symbols.items())
+    size = f"html{{-webkit-text-size-adjust:{text_percent}%;text-size-adjust:{text_percent}%}}"
+    return IOS_CSS + masks + size, "ios ax" if text_percent >= LARGE_TEXT else "ios"
+
+
+def ios_nav(lead: str, title: str, trail: str = "") -> str:
+    return (f'<header class="ios-nav"><div class="bar"><span class="lead">{lead}</span>'
+            f'<span class="title">{title}</span><span class="trail">{trail}</span></div></header>')
+
+
+def ios_back(t: dict, back: str) -> str:
+    return f'<a class="ios-btn" href="heocr:{back}" role="button">{bar_icon("back", "back-chevron")}{t["back"]}</a>'
+
+
+def ios_gear(t: dict) -> str:
+    return f'<a class="ios-btn" href="heocr:settings" role="button" aria-label="{t["settings"]}">{bar_icon("settings")}</a>'
+
+
+LOCKUP = f'<span class="lockup">{MARK}<span class="ltr">He<b>OCR</b></span></span>'
+
+
+def group(rows: str) -> str:
+    """Rows of one setting: an inset group on the iPhone."""
+    return f'<div class="group">{rows}</div>' if IOS else rows
+
+
 def strings(lang: str) -> dict:
     """The approved interface strings for ``he`` or ``en``. Values may hold inline markup (strong, bdi)."""
     return UI[lang]
@@ -80,25 +128,36 @@ def strings(lang: str) -> dict:
 # reading itself can be pinch-zoomed up to five times, never below its width.
 VIEWPORT_FIXED = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no"
 VIEWPORT_ZOOM = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5"
+VIEWPORT_IOS = ", viewport-fit=cover"  # else the home indicator's safe area reads as zero
 
 
 def html(lang: str, body: str, zoom: bool = False, body_class: str = "") -> str:
     direction = "rtl" if lang == "he" else "ltr"
+    css, viewport = CSS, VIEWPORT_ZOOM if zoom else VIEWPORT_FIXED
+    if IOS:
+        extra, ios_class = ios_head()
+        css, viewport, body_class = css + extra, viewport + VIEWPORT_IOS, f"{ios_class} {body_class}"
     return (
         f'<!doctype html><html lang="{lang}" dir="{direction}"><head><meta charset="utf-8">'
-        f'<meta name="viewport" content="{VIEWPORT_ZOOM if zoom else VIEWPORT_FIXED}">'
+        f'<meta name="viewport" content="{viewport}">'
         f'<meta http-equiv="Content-Security-Policy" content="{CSP}">'
-        f'<style>{CSS}</style></head><body class="app {body_class}">{body}</body></html>'
+        f'<style>{css}</style></head><body class="app {body_class}">{body}</body></html>'
     )
 
 
 # ------------------------------------------------------------------ pieces
-def appbar_home(t: dict) -> str:
+def appbar_home(t: dict, reading: bool = False) -> str:
+    if IOS:  # a reading's only way out is Cancel, where Back would be
+        if reading:
+            return ios_nav(f'<a class="ios-btn" href="heocr:cancel" role="button">{t["cancel"]}</a>', LOCKUP)
+        return ios_nav("", f'<a href="heocr:home" role="button" aria-label="HeOCR">{LOCKUP}</a>', ios_gear(t))
     return (f'<header class="appbar"><a class="lockup" href="heocr:home" role="button" aria-label="HeOCR">{MARK}<span class="ltr">He<b>OCR</b></span></a>'
             f'<span class="spacer"></span><a class="iconbtn" href="heocr:settings" role="button" aria-label="{t["settings"]}">{ico("settings")}</a></header>')
 
 
 def appbar_back(t: dict, title: str, file: bool = False, about: bool = True, back: str = "home", settings: bool = False) -> str:
+    if IOS:
+        return ios_nav(ios_back(t, back), f"<bdi>{title}</bdi>", ios_gear(t) if settings else "")
     end = f'<a class="iconbtn" href="heocr:about" role="button" aria-label="{t["about"]}">{ico("info")}</a>' if about else ""
     if settings:
         end = f'<a class="iconbtn" href="heocr:settings" role="button" aria-label="{t["settings"]}">{ico("settings")}</a>'
@@ -187,7 +246,9 @@ def reading(t: dict, d: dict, lang: str, name: str, size: int | None, shared: bo
     title = t["shared_title"] if shared else t["reading_title"]
     sub = f'<p class="muted">{t["shared_sub"]}</p>' if shared else ""
     hint = "" if shared else f'<p class="muted" style="font-size: 14.5px">{t["reading_hint"]}</p>'
-    return html(lang, appbar_home(t) + f'''
+    footer = "" if IOS else (f'<footer class="actionbar"><a class="btn secondary" href="heocr:cancel" role="button">'
+                             f'{ico("close")}{t["cancel"]}</a></footer>')
+    return html(lang, appbar_home(t, reading=True) + f'''
 <main class="screen">
 <h2>{title}</h2>
 {file_card(name, size, chip)}
@@ -197,7 +258,7 @@ def reading(t: dict, d: dict, lang: str, name: str, size: int | None, shared: bo
 <div class="pages" id="reading-meter" role="progressbar" aria-labelledby="reading-status" aria-valuemin="0"{values}>{segments(done, total)}</div></div>
 {hint}
 </main>
-<footer class="actionbar"><a class="btn secondary" href="heocr:cancel" role="button">{ico("close")}{t["cancel"]}</a></footer>''')
+{footer}''')
 
 
 _PLACEHOLDER = re.compile(r'(<(\w+)[^>]*?data-i18n="(\w+)"(?: data-n="(\d+)")?[^>]*>)(</\2>)')
@@ -222,8 +283,9 @@ def more_sheet(t: dict, formats: list[str]) -> str:
     def row(icon, a, b, href):
         return f'<a class="row" href="heocr:{href}" role="button">{ico(icon)}<div><strong>{a}</strong><span>{b}</span></div></a>'
 
-    rows = row("word-doc", t["save_word"], t["sh_docx_sub"], "save-docx") if "docx" in formats else ""
-    if "txt" in formats:
+    # On the iPhone, saving is a choice in the share sheet itself ("Save to Files").
+    rows = row("word-doc", t["save_word"], t["sh_docx_sub"], "save-docx") if "docx" in formats and not IOS else ""
+    if "txt" in formats and not IOS:
         rows += row("text-file", t["save_txt"], t["save_txt_sub"], "save-txt")
     return (f'<section class="sheet" id="more" role="dialog" aria-label="{t["sheet_title"]}">'
             f'<div class="grip"></div><h2>{t["sheet_title"]}</h2>'
@@ -234,6 +296,8 @@ def more_sheet(t: dict, formats: list[str]) -> str:
 
 
 def share_sheet(t, formats):
+    if IOS:
+        return ""  # iOS's own action sheet (ios_device.choose)
     rows = [("share-text", "text-lines", "sh_text", "")]
     for kind, icon in (("txt", "text-file"), ("docx", "word-doc"), ("json", "json")):
         if kind in formats:
@@ -249,7 +313,20 @@ def share_sheet(t, formats):
             f'<a class="scrim" href="heocr:dismiss" role="button" aria-label="{t["close"]}"></a>')
 
 
+def ios_toolbar(t, with_image, side):
+    def item(action, icon, label, pressed=""):
+        return (f'<a href="heocr:{action}" role="button" aria-label="{label}"{pressed}>{bar_icon(icon)}'
+                f'<span class="lbl">{label}</span></a>')
+
+    items = item("copy", "copy", t["copy_all"]) + item("share", "share", t["share"])
+    if with_image:
+        items += item("side", "split", t["side"], f' aria-pressed="{str(side).lower()}"')
+    return f'<footer class="ios-toolbar"><div class="items">{items}{item("more", "more", t["more"])}</div></footer>'
+
+
 def result_actions(t, with_image=False, side=False):
+    if IOS:
+        return ios_toolbar(t, with_image, side)
     compare = (f'<a class="iconlabel" href="heocr:side" role="button" aria-pressed="{str(side).lower()}">'
                f'{ico("split")}{t["side"]}</a>') if with_image else ""
     return (f'<footer class="actionbar result-actions"><a class="btn" href="heocr:copy" role="button">'
@@ -275,7 +352,7 @@ def result(t, d, lang, doc, name, pages, ocr, formats, annotations, model=None, 
 <div class="chips">{chips_html}</div>
 {note}{article}
 </main>
-{result_actions(t, bool(result_image.pages_for(doc)))}{share_sheet(t, formats)}{more_sheet(t, formats)}''', zoom=True)
+{result_actions(t, bool(result_image.pages_for(doc)))}{share_sheet(t, formats)}{more_sheet(t, formats)}''', zoom=True, body_class="has-toolbar" if IOS else "")
 
 
 def box_style(box):
@@ -309,6 +386,9 @@ def side(t, lang, name, formats, pages, page, image, lines, selected):
     header = (f'<header class="appbar"><a class="iconbtn" href="heocr:back" role="button" '
               f'aria-label="{t["back"]}">{ico("back")}</a><span class="title fname"><bdi>{escape(name)}</bdi></span>'
               f'<div class="pager">{pager[0]}<bdi>{count}</bdi>{pager[1]}</div></header>')
+    if IOS:
+        header = ios_nav(ios_back(t, "back"), f"<bdi>{escape(name)}</bdi>",
+                         f'<div class="pager">{pager[0]}<bdi>{count}</bdi>{pager[1]}</div>')
     boxes = "".join(f'<span class="line-box" data-line="{index}" style="{box_style(line.box)}"></span>'
                     for index, line in enumerate(lines) if line.box)
     rows = "".join(f'<p dir="auto" class="side-line" data-line="{index}">{escape(line.text)}</p>'
@@ -322,7 +402,7 @@ def side(t, lang, name, formats, pages, page, image, lines, selected):
 <div id="split-control" role="separator" tabindex="0" aria-label="{t["side_split"]}"
      aria-valuemin="20" aria-valuemax="75" aria-valuenow="44"></div>
 <section id="text-pane" tabindex="0" aria-label="{t["side_text"]}">{rows}</section>
-</main>{result_actions(t, True, side=True)}{share_sheet(t, formats)}{more_sheet(t, formats)}''', body_class="side-screen")
+</main>{result_actions(t, True, side=True)}{share_sheet(t, formats)}{more_sheet(t, formats)}''', body_class="side-screen has-toolbar" if IOS else "side-screen")
 
 
 def toast(text: str, sub: str = "", low: bool = False, action: tuple[str, str] | None = None) -> str:
@@ -506,7 +586,7 @@ def settings(t, lang, choices, model_files, free, saved_size, can_set_locale):
             auto = radio("set-handwriting", "auto", t["handwriting_auto"], t["handwriting_auto_hint"], first)
         handwriting = (f'<section role="radiogroup" aria-labelledby="handwriting-label">'
                        f'<h2 class="sectionhead" id="handwriting-label">{t["model_handwriting"]}</h2>'
-                       f'{off}{on}{auto}</section>')
+                       f'{group(off + on + auto)}</section>')
     models = "".join(
         f'<div class="model"><div><strong>{names[key]}</strong><span>Apache-2.0 · {t["model_bundled"]}</span>'
         f'</div><bdi dir="ltr">{size_text(size)}</bdi></div>' for key, size in model_files
@@ -515,17 +595,21 @@ def settings(t, lang, choices, model_files, free, saved_size, can_set_locale):
               f'<span>{t["app_lang_sub"]}</span></div>{ico("chevron")}</a>') if can_set_locale else ""
     summary = t["saved_results_summary"].format(size=f'<bdi dir="ltr">{size_text(saved_size) or "0 KB"}</bdi>')
     mode = f'<p class="muted">{t["stock_mode"]}</p>' if bilingual else ""
+    if IOS:
+        mode = f'<p class="group-foot">{t["stock_mode"] if bilingual else t["kinds_foot"]}</p>'
+    app_rows = (f'<a class="row" href="heocr:saved-readings" role="button"><div><strong>{t["s_saved_results"]}</strong>'
+                f'<span>{summary}</span></div>{ico("chevron")}</a>\n'
+                f'{locale}<a class="row" id="settings-about" href="heocr:about" role="button"><div><strong>{t["about_row"]}</strong>\n'
+                f'<span>{t["about_row_sub"]}</span></div>{ico("chevron")}</a>')
     return html(lang, appbar_back(t, t["settings"], about=False, back="back") + f'''
 <main class="screen settings">
-<section role="radiogroup" aria-labelledby="kind-label"><h2 class="sectionhead" id="kind-label">{t["s_kind"]}</h2>{kinds}{mode}</section>
-<section role="radiogroup" aria-labelledby="language-label"><h2 class="sectionhead" id="language-label">{t["s_lang"]}</h2>{languages}</section>
-{handwriting}<section><h2 class="sectionhead">{t["s_models"]}</h2>{models}
+<section role="radiogroup" aria-labelledby="kind-label"><h2 class="sectionhead" id="kind-label">{t["s_kind"]}</h2>{group(kinds)}{mode}</section>
+<section role="radiogroup" aria-labelledby="language-label"><h2 class="sectionhead" id="language-label">{t["s_lang"]}</h2>{group(languages)}</section>
+{handwriting}<section><h2 class="sectionhead">{t["s_models"]}</h2>{group(models)}
 <p class="storage">{t["storage"]}<bdi dir="ltr">{size_text(free) or "0 KB"}</bdi></p></section>
-<section><h2 class="sectionhead">{t["s_app"]}</h2><div class="rows">
-<a class="row" href="heocr:saved-readings" role="button"><div><strong>{t["s_saved_results"]}</strong><span>{summary}</span></div>{ico("chevron")}</a>
-{locale}<a class="row" id="settings-about" href="heocr:about" role="button"><div><strong>{t["about_row"]}</strong>
-<span>{t["about_row_sub"]}</span></div>{ico("chevron")}</a></div></section>
-</main>''')
+<section><h2 class="sectionhead">{t["s_app"]}</h2><div class="{"group" if IOS else "rows"}">
+{app_rows}</div></section>
+</main>''', body_class="grouped" if IOS else "")
 
 
 def saved_readings(t, lang, readings, confirm=False):
@@ -545,11 +629,12 @@ def saved_readings(t, lang, readings, confirm=False):
                     f'<a class="btn" href="heocr:clear-saved" role="button">{t["delete_all"]}</a>'
                     f'<a class="btn secondary" href="heocr:saved-readings" role="button">{t["cancel"]}</a></div>')
     elif cards:
-        controls = f'<a class="btn secondary" href="heocr:confirm-clear-saved" role="button">{t["delete_all"]}</a>'
+        controls = f'<a class="btn secondary{" danger" if IOS else ""}" href="heocr:confirm-clear-saved" role="button">{t["delete_all"]}</a>'
     else:
         controls = f'<p>{t["saved_empty"]}</p>'
     return html(lang, appbar_back(t, t["s_saved_results"], about=False, back="back")
-                + f'<main class="screen settings">{controls}{"".join(cards) if not confirm else ""}</main>')
+                + f'<main class="screen settings">{controls}{"".join(cards) if not confirm else ""}</main>',
+                body_class="grouped" if IOS else "")
 
 
 def saved_reading(t, lang, name, *, text=None, photo=None):

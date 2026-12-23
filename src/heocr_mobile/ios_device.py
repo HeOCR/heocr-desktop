@@ -3,18 +3,19 @@
 import asyncio
 import os
 import shutil
+from base64 import b64encode
 from ctypes import c_bool
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import UUID
 
 import toga
-from rubicon.objc import (Block, CGRect, NSObject, ObjCClass, ObjCInstance, objc_const, objc_id, objc_method,
+from rubicon.objc import (SEL, Block, CGRect, NSObject, ObjCClass, ObjCInstance, objc_const, objc_id, objc_method,
                           send_message)
 from rubicon.objc.runtime import autoreleasepool, load_library
 
 from heocr_desktop import engine
-from heocr_mobile import photo_inference
+from heocr_mobile import photo_inference, screens
 from heocr_mobile.device import MAX_BYTES, RESOURCES
 from heocr_mobile.device import model_files as model_files
 from heocr_mobile.device import saved_photo_uri as saved_photo_uri
@@ -86,12 +87,18 @@ def apply_strings(text, lang):
         copy["what_items"] = [x.replace("Android", "iOS") for x in copy["what_items"]]
         copy["sh_note"] = "אחרי הבחירה נפתח חלון השיתוף של iOS."
         copy["app_lang_sub"] = "לפי הטלפון. משנים בהגדרות של iOS."
+        copy["more"] = "עוד"
+        copy["share_as"] = "שיתוף בתור"
+        copy["kinds_foot"] = "דפוס מודרני הוא ברירת המחדל עד שהבחירה האוטומטית תצא מניסוי."
     else:
         copy["reads_b"] = "PDFs, Word, Excel and PowerPoint files, saved web pages (.html) and images."
         copy["privacy"] = "Reading happens on the phone. HeOCR sends no documents, photos or text and collects no information."
         copy["what_items"] = [x.replace("Android", "iOS") for x in copy["what_items"]]
         copy["sh_note"] = "After you choose, the iOS share sheet opens."
         copy["app_lang_sub"] = "Follows the phone. Change it in iOS Settings."
+        copy["more"] = "More"
+        copy["share_as"] = "Share as"
+        copy["kinds_foot"] = "Modern print is the default until automatic choice leaves its experimental stage."
     return copy
 
 
@@ -107,9 +114,85 @@ def keep_awake(activity, on):
     UIApplication.sharedApplication.idleTimerDisabled = on
 
 
+# UIContentSizeCategory -> percent of the default body size (17 pt), from the iPhone design.
+TEXT_PERCENT = {"XS": 82, "S": 88, "M": 94, "L": 100, "XL": 112, "XXL": 124, "XXXL": 135, "AccessibilityM": 165,
+                "AccessibilityL": 194, "AccessibilityXL": 235, "AccessibilityXXL": 276, "AccessibilityXXXL": 312}
+
+
+def text_percent():
+    category = str(UIApplication.sharedApplication.preferredContentSizeCategory)
+    return TEXT_PERCENT.get(category.removeprefix("UICTContentSizeCategory"), 100)
+
+
+def symbol_uri(name, weight=4):
+    """An SF Symbol drawn by iOS, as an image for the page's mask (UIImageSymbolWeightRegular)."""
+    configuration = ObjCClass("UIImageSymbolConfiguration").configurationWithPointSize_weight_(25.0, weight)
+    image = UIImage.systemImageNamed_withConfiguration_(name, configuration)
+    if image is None:
+        return None
+    return "data:image/png;base64," + b64encode(toga.Image(image).data).decode("ascii")
+
+
+def prepare_look():
+    """What the pages take from iOS: the text size and the bars' symbols."""
+    screens.text_percent = text_percent()
+    for icon, name in screens.SF_SYMBOLS.items():
+        try:
+            uri = symbol_uri(name)
+        except Exception as error:  # noqa: BLE001 - the brand icon stands in
+            print(f"HeOCR symbol {icon}: {type(error).__name__}", flush=True)
+            continue
+        if uri:
+            screens.symbols[icon] = uri
+
+
+def color(red, green, blue):
+    return ObjCClass("UIColor").colorWithRed_green_blue_alpha_(red / 255, green / 255, blue / 255, 1.0)
+
+
+def style_window(app):
+    """The brand's blue in iOS's own menus and sheets, and the page's ground behind the status bar."""
+    window = app.main_window._impl.native
+    dark = window.traitCollection.userInterfaceStyle == 2
+    window.tintColor = color(0x8f, 0xa3, 0xff) if dark else color(0x24, 0x47, 0xf9)
+    window.backgroundColor = color(0x14, 0x14, 0x14) if dark else color(0xff, 0xff, 0xff)
+
+
+def on_text_size(app, callback):
+    def changed(notification):
+        app.loop.call_soon_threadsafe(callback)
+
+    return ObjCClass("NSNotificationCenter").defaultCenter.addObserverForName_object_queue_usingBlock_(
+        "UIContentSizeCategoryDidChangeNotification", None, None, Block(changed, None, objc_id))
+
+
+class BackSwipe(NSObject):
+    @objc_method
+    def swiped_(self, recognizer) -> None:
+        if recognizer.state != 3:  # UIGestureRecognizerStateEnded
+            return
+        view = recognizer.view
+        distance = recognizer.translationInView_(view).x * self.direction
+        speed = recognizer.velocityInView_(view).x * self.direction
+        if distance > 60 and speed > -100:  # a swipe turned back is a change of mind
+            self.app.back_swipe()
+
+
+def add_back_swipe(app, webview):
+    """Swipe from the edge the page came from: the left in English, the right in Hebrew."""
+    target = BackSwipe.new()
+    target.app = app
+    target.direction = -1 if app.lang == "he" else 1
+    swipe = ObjCClass("UIScreenEdgePanGestureRecognizer").alloc().initWithTarget_action_(target, SEL("swiped:"))
+    swipe.edges = 8 if app.lang == "he" else 2  # UIRectEdgeRight, UIRectEdgeLeft
+    webview.addGestureRecognizer_(swipe)
+    webview.scrollView.panGestureRecognizer.requireGestureRecognizerToFail_(swipe)
+    return target  # UIKit does not keep it alive
+
+
 def configure_webview(webview, activity):
     webview.opaque = False
-    return 100
+    return screens.text_percent
 
 
 def allow_zoom(webview, allowed):
@@ -298,17 +381,18 @@ def scanner_supported():
     return bool(DocumentCamera.isSupported())
 
 
-async def camera_choice(app):
+async def choose(app, title, options, *, message=None, destructive=False):
+    """iOS's action sheet: the value of the chosen (label, value) option, or None."""
     result = app.loop.create_future()
-    title, photo, scan = ("מצלמה", "צילום דף", "סריקת מסמך") if app.lang == "he" else (
-        "Camera", "Take a photo", "Scan a document")
-    sheet = ObjCClass("UIAlertController").alertControllerWithTitle_message_preferredStyle_(title, None, 0)
+    sheet = ObjCClass("UIAlertController").alertControllerWithTitle_message_preferredStyle_(title, message, 0)
     action = ObjCClass("UIAlertAction")
-    for label, value, style in ((scan, "scan", 0), (photo, "photo", 0), (app.t["cancel"], None, 1)):
-        def choose(unused, choice=value):
+    # UIAlertActionStyle: 0 default, 1 cancel, 2 destructive
+    rows = [(label, value, 2 if destructive else 0) for label, value in options]
+    for label, value, style in (*rows, (app.t["cancel"], None, 1)):
+        def picked(unused, choice=value):
             finish(result, choice)
 
-        sheet.addAction_(action.actionWithTitle_style_handler_(label, style, Block(choose, None, objc_id)))
+        sheet.addAction_(action.actionWithTitle_style_handler_(label, style, Block(picked, None, objc_id)))
     if not present_sheet(app, sheet):
         return None
     # A native action may run as the sheet's dismissal begins.
@@ -316,6 +400,12 @@ async def camera_choice(app):
     while controller(app).presentedViewController == sheet:
         await asyncio.sleep(0.05)
     return choice
+
+
+async def camera_choice(app):
+    title, photo, scan = ("מצלמה", "צילום דף", "סריקת מסמך") if app.lang == "he" else (
+        "Camera", "Take a photo", "Scan a document")
+    return await choose(app, title, ((scan, "scan"), (photo, "photo")))
 
 
 def write_scan_pages(scan, folder):

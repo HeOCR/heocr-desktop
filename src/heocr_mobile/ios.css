@@ -1,0 +1,101 @@
+/* HeOCR for iPhone: the iOS look around the shared screens. Loaded after app.css, on iOS only.
+   From the iPhone design of 2026-12-08 (css/ios.css). 1 CSS px = 1 pt. The page starts under the status bar
+   (Toga insets the web view there), so only the home indicator's safe area is handled here. */
+:root {
+  --ios-bottom: env(safe-area-inset-bottom, 0px);
+  --ios-nav: 44px;
+  --ios-toolbar: 49px;
+  --ios-sys: -apple-system, "SF Pro Text", "SF Hebrew", "Noto Sans Hebrew", system-ui, sans-serif;
+  --ios-bar-bg: rgba(255, 255, 255, 0.86);
+  --ios-hair: rgba(60, 60, 67, 0.29);
+  --ios-grouped: #f2f2f7;
+  --ios-cell: #ffffff;
+  --ios-danger: #c4231b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ios-bar-bg: rgba(20, 20, 20, 0.86);
+    --ios-hair: rgba(84, 84, 88, 0.65);
+    --ios-grouped: #141414;
+    --ios-cell: #1c1c1c;
+    --ios-danger: #ff6b61;
+  }
+}
+body.app.ios { min-height: 100dvh; }
+body.app.ios:not(.has-toolbar) { padding-bottom: var(--ios-bottom); }
+body.app.ios.grouped { background: var(--ios-grouped); }
+
+/* SF Symbols, drawn by iOS when the app starts and used as masks, so they take the text's colour. */
+.sf { display: inline-block; flex: none; width: 22px; height: 22px; background: currentColor;
+  -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+[dir="rtl"] .sf.flip { transform: scaleX(-1); }
+
+/* The navigation bar. */
+.ios-nav { position: sticky; top: 0; z-index: 10; background: var(--ios-bar-bg); border-bottom: 0.5px solid var(--ios-hair);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.ios-nav .bar { min-height: var(--ios-nav); display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  align-items: center; padding-inline: 8px; font-family: var(--ios-sys); }
+.ios-nav .lead { justify-self: start; }
+.ios-nav .trail { justify-self: end; }
+.ios-nav .title { font: 600 17px/1.2 var(--ios-sys); color: var(--text); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; text-align: center; }
+.ios-nav .lockup { display: inline-flex; align-items: center; gap: 8px; font: 700 18px/1 var(--font-mono); letter-spacing: -0.03em;
+  direction: ltr; color: var(--text); }
+.ios-nav .lockup svg { width: 26px; height: 26px; }
+.ios-nav .lockup b { color: var(--accent); font-weight: inherit; }
+.app .ios-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; min-width: 44px;
+  padding-inline: 8px; color: var(--accent); font: 400 17px/1 var(--ios-sys); }
+.app .ios-btn:active, .app .ios-toolbar a:active { opacity: .45; }
+.ios-btn .back-chevron { width: 13px; height: 22px; }
+.ios-nav .pager { direction: inherit; }
+.ios-nav .pager bdi { white-space: nowrap; font: 500 13px/1 var(--font-mono); }
+
+/* The toolbar of the result and the image comparison. */
+.ios-toolbar { position: sticky; bottom: 0; z-index: 9; flex: none; padding-bottom: var(--ios-bottom); background: var(--ios-bar-bg);
+  border-top: 0.5px solid var(--ios-hair);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.ios-toolbar .items { display: flex; padding-inline: 4px; }
+.app .ios-toolbar a { flex: 1 1 0; min-width: 0; min-height: var(--ios-toolbar); padding: 4px 2px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2px; color: var(--accent); font: 500 11px/1.15 var(--ios-sys); text-align: center; }
+.ios-toolbar .sf, .ios-toolbar .ico { width: 25px; height: 25px; }
+.app .ios-toolbar a[aria-pressed="true"] { color: var(--text); }
+.ios-toolbar a[aria-pressed="true"] .sf, .ios-toolbar a[aria-pressed="true"] .ico { color: var(--accent); }
+.ios .toast { bottom: calc(var(--ios-toolbar) + 12px + var(--ios-bottom)); border-radius: 12px; }
+.ios .toast.low { bottom: calc(16px + var(--ios-bottom)); }
+
+/* Sheets. */
+.ios .sheet { border: 0; border-radius: 12px 12px 0 0; z-index: 15; padding-bottom: calc(var(--ios-bottom) + 8px);
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, .12); }
+.ios .sheet .grip { height: 5px; border-radius: 3px; background: var(--ios-hair); }
+.ios .scrim { z-index: 14; background: rgba(0, 0, 0, .28); }
+
+/* Settings: inset groups, with a check mark on the chosen row. */
+.ios .settings { gap: 26px; }
+.ios.grouped .settings .sectionhead { margin: 0 16px 6px; }
+.ios .group { background: var(--ios-cell); border-radius: 10px; overflow: hidden; }
+.app.ios .group > * { position: relative; min-height: 52px; padding: 10px 16px; border: 0; }
+.ios .group > * + *::before { content: ""; position: absolute; top: 0; inset-inline: 16px 0; height: 0.5px; background: var(--ios-hair); }
+.ios .group strong { font-size: 16px; font-weight: 500; line-height: 1.35; }
+.ios .choice .radio { order: 1; border: 0; border-radius: 0; }
+.ios .choice[aria-checked="true"] .radio::after { width: 8px; height: 15px; border: solid var(--accent); border-width: 0 2px 2px 0;
+  border-radius: 0; background: none; transform: translateY(-2px) rotate(45deg); }
+.ios .group-foot { margin: 6px 16px 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.ios.grouped .storage { padding-inline: 16px; }
+.ios.grouped .saved-reading { background: var(--ios-cell); border: 0; border-radius: 10px; padding: 14px 16px; }
+.app.ios .danger { color: var(--ios-danger); }
+.app.ios.grouped .btn.danger { background: var(--ios-cell); border-color: transparent; border-radius: 10px; font-weight: 500; }
+
+/* The largest text sizes: the content reflows, and the bars keep theirs, as iOS's own do. */
+.ax .ios-toolbar .lbl { display: none; }
+.ax .ways { flex-direction: column; }
+.ax .chips .chip { white-space: normal; }
+.ax .file .name, .ax .row strong, .ax .unsure-note, .ax .band h1 .bb, .ax .choice strong { overflow-wrap: anywhere; }
+.ax .ways .btn, .ax .why-actions .btn { flex-basis: 100%; }
+.ax .model, .ax .storage { flex-wrap: wrap; }
+.ax .btn { overflow-wrap: anywhere; min-width: 0; }
+@media (orientation: landscape) {
+  .ios-nav .bar, .ios-toolbar .items, .ios .screen {
+    padding-inline: max(var(--pad), env(safe-area-inset-left, 0px)) max(var(--pad), env(safe-area-inset-right, 0px)); }
+}
