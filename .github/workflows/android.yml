@@ -190,7 +190,7 @@ jobs:
           grep -n "uses-permission" "$manifest" || true
           if grep -q "android.permission.INTERNET\|ACCESS_NETWORK_STATE" "$manifest"; then echo "network permission in the manifest"; exit 1; fi
           grep -q 'android:launchMode="singleTask"' "$manifest" || { echo "activity is not singleTask"; exit 1; }
-          for action in SEND VIEW; do grep -q "android.intent.action.$action" "$manifest" || { echo "no $action intent filter"; exit 1; }; done
+          for action in SEND SEND_MULTIPLE VIEW; do grep -q "android.intent.action.$action\"" "$manifest" || { echo "no $action intent filter"; exit 1; }; done
       - name: Maven Central from this runner (diagnostic)
         run: |
           for u in https://repo.maven.apache.org/maven2/com/chaquo/python/gradle/17.2.0/gradle-17.2.0.pom https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/9.3.1/gradle-9.3.1.pom; do
