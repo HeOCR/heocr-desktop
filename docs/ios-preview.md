@@ -6,6 +6,12 @@ Android. Use **Open file** to pick a PDF, Word document or image from Files, or
 **Photo library** to choose an image. The result share menu opens the iOS share
 sheet with plain text, a `.txt` or `.docx` file, or the JSON record.
 
+The screens are the shared ones, with an iPhone layer: `ios.css` (bars, toolbar,
+grouped settings), and in `ios_device.py` SF Symbols drawn at launch, the
+text size from Dynamic Type, the window tint, native menus for **Share** and
+**Delete all**, and the edge swipe for Back. A reading ends only with
+**Cancel**; the swipe leaves it alone.
+
 From Photos or Files, share one supported file to **HeOCR** and choose **Save
 to HeOCR**. Open or return to HeOCR to read the oldest waiting file. The
 extension stores the input in a private App Group directory excluded from
@@ -92,6 +98,7 @@ simulator. The test app exercises the private App Group handoff, Files picker
 selection and cancellation, all four native share payloads, offline DNS
 blocking, Hebrew image OCR, a PDF text layer and OCR of a scanned PDF. It
 compares the result text for three photo orientations with desktop 0.4.7.
+It also checks the bars' position, the symbols, both native menus and Back.
 The providers and picker selections use the invented garden fixtures.
 
 ## VisionKit scanner prototype

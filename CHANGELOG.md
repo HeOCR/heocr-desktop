@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- iPhone: the app looks and behaves like an iPhone app. A navigation bar with Back and Settings, a toolbar under each
+  result (Copy all, Share, With image, More) with Apple's own symbols, and settings in groups with a check mark on the
+  chosen row.
+- iPhone: Share opens iOS's own menu of formats, and "Delete all" asks in iOS's own dialog.
+- iPhone: the text follows the size chosen in iOS Settings, up to the largest accessibility sizes.
+- iPhone: a swipe from the edge of the screen goes back, from the right in Hebrew and from the left in English.
+
 ## 0.4.23
 
 Built on [HeOCR 0.4.23](https://github.com/HeOCR/heocr/tree/v0.4.23).

@@ -119,6 +119,7 @@ class HeOCR(toga.App):
         self.t = screens.strings(self.lang)  # the design's approved strings
         if IOS:
             self.t = device.apply_strings(self.t, self.lang)
+            device.prepare_look()
         self.d = i18n.STRINGS[self.lang]  # the desktop's: counts, times, document labels
         self.doc = None
         self.name = "heocr"
@@ -159,7 +160,10 @@ class HeOCR(toga.App):
             self.go_home_now()
         self.main_window.show()
         if IOS:
-            self.ios_activation = device.on_activation(self, self.check_ios_share)
+            device.style_window(self)
+            self.ios_activation = device.on_activation(self, self.ios_returned)
+            self.ios_text_size = device.on_text_size(self, self.ios_text_size_changed)
+            self.ios_back_swipe = device.add_back_swipe(self, self.webview._impl.native)
             self.check_ios_share()
         # The design draws its own app bar (SPEC 6.1): hide the Material one, colour the system bars.
         if not IOS:
@@ -186,6 +190,8 @@ class HeOCR(toga.App):
         """Each page load: the page's own zoom and width in CSS pixels, measured in the page (for CI)."""
         screen = self.screen
         try:
+            if IOS:  # a page kept from before may carry another text size
+                self.apply_text_size()
             if screen == "reading" and self.refresh_reading is not None:
                 self.refresh_reading()
             if screen == "side":
@@ -270,6 +276,27 @@ class HeOCR(toga.App):
             return False
         return True
 
+    def back_swipe(self):
+        """iPhone: a swipe from the edge is Back. It leaves a reading alone: only Cancel ends one."""
+        if self.screen != "reading" and device.controller(self).presentedViewController is None:
+            self.on_back()
+
+    def ios_returned(self):
+        """iPhone: back in the app, perhaps with another theme or something shared meanwhile."""
+        device.style_window(self)
+        self.check_ios_share()
+
+    def ios_text_size_changed(self):
+        """iPhone: the text size changed in Settings or Control Center. The page keeps its place."""
+        screens.text_percent = device.text_percent()
+        self.apply_text_size()
+
+    def apply_text_size(self):
+        percent = screens.text_percent
+        large = str(percent >= screens.LARGE_TEXT).lower()
+        self.js(f"document.documentElement.style.webkitTextSizeAdjust='{percent}%';"
+                f"document.body.classList.toggle('ax',{large});")
+
     def toast(self, text: str, sub: str = "", action: tuple[str, str] | None = None):
         """A confirmation over the page (SPEC 8.10), gone after four seconds, eight with an action.
         ``text`` and ``sub`` are markup; ``action`` is (label, app address)."""
@@ -350,9 +377,19 @@ class HeOCR(toga.App):
         self.show(screens.saved_readings(self.t, self.lang, self.saved_readings.entries()), "saved")
 
     def confirm_clear_saved(self):
+        if IOS:
+            return self.confirm_clear_saved_ios()
         if self.screen == "saved":
             self.show(screens.saved_readings(self.t, self.lang, self.saved_readings.entries(), confirm=True),
                       "confirm-saved")
+
+    @guarded
+    async def confirm_clear_saved_ios(self):
+        if self.screen != "saved":
+            return
+        if await device.choose(self, None, ((self.t["delete_all"], "all"),), message=self.t["delete_confirm"],
+                               destructive=True):
+            self.clear_saved()
 
     def forget_current_reading(self):
         if self.active_saved_id is None:
@@ -368,7 +405,7 @@ class HeOCR(toga.App):
         self.source = None
 
     def clear_saved(self):
-        if self.screen == "confirm-saved":
+        if self.screen == ("saved" if IOS else "confirm-saved"):
             self.saved_readings.clear()
             self.forget_current_reading()
             if not self.busy():
@@ -419,7 +456,18 @@ class HeOCR(toga.App):
         self.js(f"document.getElementById('{sheet}').classList.add('open')")
 
     def open_share_sheet(self):
+        if IOS:
+            return self.choose_share_ios()
         self.open_sheet("share")
+
+    @guarded
+    async def choose_share_ios(self):
+        self.close_sheet()
+        options = [(self.t["sh_text"], "text")]
+        options += [(f'{self.t["sh_" + kind]} (.{kind})', kind) for kind in ("txt", "docx", "json") if kind in exports.formats()]
+        choice = await device.choose(self, self.t["share_as"], options, message=self.result_name)
+        if choice is not None:
+            await self.share(None if choice == "text" else choice)
 
     def close_sheet(self):
         self.image_request = None
