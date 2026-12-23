@@ -1,23 +1,18 @@
-# Run on a clean Windows release runner. -Unsigned is the manual-install path, used while SignPath is not configured.
+# Run on a clean Windows release runner. -Unsigned is the manual-install path, used until the WINDOWS_SIGNER variable is set.
 param([Parameter(Mandatory)][string]$Version, [switch]$Unsigned)
 $ErrorActionPreference = 'Stop'
 
-$folder = if ($Unsigned) { 'dist' } else { 'dist/signed' }
 $policy = if ($Unsigned) { 'unsigned-manual' } else { 'authenticode' }
 
 function Get-ValidSigner([string]$File) {
-    $sig = Get-AuthenticodeSignature -LiteralPath $File
     if ($Unsigned) {
-        if ($sig.Status -ne 'NotSigned') { throw "Unexpected signature status on $File" }
+        if ((Get-AuthenticodeSignature -LiteralPath $File).Status -ne 'NotSigned') { throw "Unexpected signature status on $File" }
         return $null
     }
-    if ($sig.Status -ne 'Valid' -or !$sig.SignerCertificate.Thumbprint) {
-        throw "Missing or invalid Authenticode signature on $File"
-    }
-    return $sig.SignerCertificate.Thumbprint
+    return & "$PSScriptRoot/check_windows_signature.ps1" -File $File -Signer $env:WINDOWS_SIGNER
 }
 
-$files = @(Get-ChildItem -LiteralPath $folder -File -Filter '*.msi')
+$files = @(Get-ChildItem -LiteralPath dist -File -Filter '*.msi')
 if ($files.Count -ne 1) { throw 'Expected one MSI' }
 $msi = $files[0].FullName
 $signer = Get-ValidSigner $msi
@@ -57,6 +52,7 @@ if ((Get-FileHash -LiteralPath "release/$name").Hash -ne $hash) { throw 'MSI cha
     msiSha256 = $hash
     exeSha256 = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
     windowsSigning = $policy
+    signer = if ($Unsigned) { $null } else { $env:WINDOWS_SIGNER }
     signerThumbprint = $signer
 } | ConvertTo-Json | Set-Content windows-verification.json -Encoding utf8
 Get-Content windows-verification.json

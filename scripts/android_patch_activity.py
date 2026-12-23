@@ -20,6 +20,10 @@
 
     python scripts/android_patch_activity.py
 
+- **The theme, the text size and split screen do not restart the app.** Android would build the activity again at Home,
+  and a reading or its result would be gone from the screen. The activity takes these changes itself
+  (``heocr_mobile.app.HeOCR.configuration_changed``).
+
 Register the app's private CameraX activity in the generated manifest.
 
 Safe to run twice: it changes nothing once the override is there.
@@ -42,6 +46,9 @@ CAMERA = f'''        <activity
             android:screenOrientation="portrait"
             android:theme="@style/Theme.AppCompat.NoActionBar" />
 '''
+TEMPLATE_CHANGES = 'android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"'
+CHANGES = ('android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden'
+           '|navigation|uiMode|fontScale|density"')
 MARK = "// HeOCR: keep the newest intent"
 BACK_MARK = "// HeOCR: System Back goes to Python first"
 OVERRIDE = f"""
@@ -82,6 +89,10 @@ def main() -> None:
         manifest = manifest.replace(TEMPLATE_PROVIDER, PACKAGE_PROVIDER)
     elif manifest.count(PACKAGE_PROVIDER) != 1:
         sys.exit("Review the template's FileProvider authority before patching")
+    if manifest.count(TEMPLATE_CHANGES) == 1:
+        manifest = manifest.replace(TEMPLATE_CHANGES, CHANGES)
+    elif manifest.count(CHANGES) != 1:
+        sys.exit("Review the template's configChanges before patching")
     if CAMERA_NAME not in manifest:
         if manifest.count("    </application>") != 1:
             sys.exit("Review the template's application element before adding the camera")

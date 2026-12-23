@@ -142,6 +142,9 @@ def copy_text(text: str) -> None:
 MIME_TYPES = (
     "application/pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "text/html",
     "image/*",
 )
 MAX_BYTES = 200 * 1024 * 1024  # heocr's own limit is checked again when it reads
@@ -161,7 +164,7 @@ def _strings(values):
 
 
 def open_document_intent():
-    """The system picker (Storage Access Framework), for PDF, DOCX and images."""
+    """The system picker (Storage Access Framework), for the types in ``MIME_TYPES``."""
     Intent = _jclass("android.content.Intent")
     intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
     intent.addCategory(Intent.CATEGORY_OPENABLE)
@@ -191,19 +194,24 @@ def picked_uris(data) -> list:
     return [] if uri is None else [uri]
 
 
-def incoming_uri(intent):
-    """The document a SEND (share sheet) or VIEW (open with) intent carries, or None."""
+def incoming_uris(intent) -> list:
+    """What a SEND or SEND_MULTIPLE (share sheet) or a VIEW (open with) intent carries, in its order."""
     if intent is None:
-        return None
+        return []
     Intent = _jclass("android.content.Intent")
     if intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY:
-        return None  # reopened from Recents: Android sends the intent of the task's first launch again
+        return []  # reopened from Recents: Android sends the intent of the task's first launch again
     action = intent.getAction()
     if action == Intent.ACTION_SEND:
-        return intent.getParcelableExtra(Intent.EXTRA_STREAM)
-    if action == Intent.ACTION_VIEW:
-        return intent.getData()
-    return None
+        uris = [intent.getParcelableExtra(Intent.EXTRA_STREAM)]
+    elif action == Intent.ACTION_SEND_MULTIPLE:
+        several = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+        uris = [] if several is None else [several.get(i) for i in range(several.size())]
+    elif action == Intent.ACTION_VIEW:
+        uris = [intent.getData()]
+    else:
+        uris = []
+    return [uri for uri in uris if uri is not None]
 
 
 def _column(uri, column: str):
@@ -371,6 +379,23 @@ def style_system_bars(activity) -> None:
     controller = _jclass("androidx.core.view.WindowCompat").getInsetsController(window, window.getDecorView())
     controller.setAppearanceLightStatusBars(not dark)
     controller.setAppearanceLightNavigationBars(not dark)
+
+
+def follow_configuration(app, callback) -> None:
+    """Call ``callback`` when the phone's theme, text size or window changes. The activity stays as it is then
+    (scripts/android_patch_activity.py), so a reading and its result are not lost; Toga's own handler is empty."""
+    app._impl._listener.onConfigurationChanged = lambda configuration: callback()
+
+
+def restyle(activity) -> None:
+    """The system bars after the theme changed. From Android 15 the status bar is a view that Briefcase's activity
+    colours once, when it is created."""
+    style_system_bars(activity)
+    content = activity.findViewById(_jclass("android.R$id").content)
+    frame = content.getParent()
+    bar = frame.getChildAt(frame.getChildCount() - 1)
+    if bar is not content and frame.getChildCount() > 1:
+        bar.setBackgroundColor(_jclass("android.graphics.Color").parseColor(BAR_NIGHT if night(activity) else BAR_LIGHT))
 
 
 def keep_awake(activity, on: bool) -> None:
