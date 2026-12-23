@@ -57,7 +57,7 @@ class PageSession:
         if image.ndim != 4 or image.shape[:2] != (1, 3) or min(image.shape[2:]) < STRIDE:
             raise ValueError("Expected one RGB page image for the page segmenter")
         maps = np.empty((1, 4, -(-image.shape[2] // STRIDE), -(-image.shape[3] // STRIDE)), dtype=np.float32)
-        native = _Native(*self._args, "page segmenter")
+        native = _Native(*self._args, "page segmenter", threaded=True)
         try:
             native._run(("image",), [image], ["maps"], [maps])
         finally:

@@ -63,9 +63,11 @@ def _grid(scantables):
 
 
 class _Native:
-    """A float32 graph run by the reduced runtime through the native bridge (``heocr_ort_run``)."""
+    """A float32 graph run by the reduced runtime through the native bridge (``heocr_ort_run``).
 
-    def __init__(self, runtime, bridge, model, model_sha256, what):
+    ``threaded``: on several cores, for a graph whose output does not change with their number."""
+
+    def __init__(self, runtime, bridge, model, model_sha256, what, threaded=False):
         with open(model, "rb") as graph:
             if hashlib.file_digest(graph, "sha256").hexdigest() != model_sha256:
                 raise ValueError(f"Mobile {what} graph differs from its pin")
@@ -75,14 +77,15 @@ class _Native:
         pointer, string, size = ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t
         floats, longs, ints = ctypes.POINTER(pointer), ctypes.POINTER(ctypes.c_int64), ctypes.POINTER(ctypes.c_int)
         names = ctypes.POINTER(string)
-        api.heocr_hw_open.argtypes = string, string, size
-        api.heocr_hw_open.restype = pointer
+        open_graph = api.heocr_ort_open_threaded if threaded else api.heocr_hw_open
+        open_graph.argtypes = string, string, size
+        open_graph.restype = pointer
         api.heocr_hw_close.argtypes = (pointer,)
         api.heocr_ort_run.argtypes = (pointer, ctypes.c_int, names, floats, longs, ints,
                                       ctypes.c_int, names, floats, longs, ints, string, size)
         api.heocr_ort_run.restype = ctypes.c_int
         error = ctypes.create_string_buffer(512)
-        self._session = api.heocr_hw_open(str(model).encode(), error, len(error))
+        self._session = open_graph(str(model).encode(), error, len(error))
         if not self._session:
             raise RuntimeError(f"Cannot open the mobile {what} graph: {error.value.decode(errors='replace')}")
         self._finalizer = weakref.finalize(self, api.heocr_hw_close, self._session)

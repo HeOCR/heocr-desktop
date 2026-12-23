@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Phones: handwriting and scanned tables are read faster. The networks that find and read the lines use up to four of the
-  phone's cores instead of one; the text is the same.
+- Phones: the lines of a handwritten page are found in about half the time. The network that finds them uses up to four
+  of the phone's cores instead of one; the text is the same.
 
 ## 0.4.23
 

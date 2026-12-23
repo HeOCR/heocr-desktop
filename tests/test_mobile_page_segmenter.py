@@ -49,8 +49,8 @@ def test_session_gives_maps_at_a_quarter_of_the_input(monkeypatch):
     seen = {}
 
     class Native:
-        def __init__(self, *args):
-            seen["args"] = args
+        def __init__(self, *args, threaded=False):
+            seen["args"], seen["threaded"] = args, threaded
 
         def _run(self, in_names, arrays, out_names, outputs):
             seen["shapes"] = (arrays[0].shape, outputs[0].shape, in_names, out_names)
@@ -64,11 +64,24 @@ def test_session_gives_maps_at_a_quarter_of_the_input(monkeypatch):
     (maps,) = session.run(None, {"image": np.zeros((1, 3, 1800, 1285), dtype=np.float64)})
     assert maps.shape == (1, 4, 450, 322) and maps.dtype == np.float32
     assert seen["shapes"] == ((1, 3, 1800, 1285), (1, 4, 450, 322), ("image",), ["maps"])
-    assert seen["closed"] and seen["args"][-1] == "page segmenter"
+    assert seen["closed"] and seen["threaded"] and seen["args"][-1] == "page segmenter"
     with pytest.raises(ValueError):
         session.run(None, {"pixels": np.zeros((1, 3, 8, 8), dtype=np.float32)})
     with pytest.raises(ValueError):
         session.run(None, {"image": np.zeros((1, 1, 8, 8), dtype=np.float32)})
+
+
+def test_maps_do_not_change_with_the_number_of_threads():
+    ort = pytest.importorskip("onnxruntime")
+    image, maps = np.random.default_rng(0).random((1, 3, 480, 332), np.float32), []
+    for threads in (1, 2, 3, 4):
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = threads
+        options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+        options.add_session_config_entry("mlas.disable_kleidiai", "1")  # as in the phones' runtime
+        session = ort.InferenceSession(str(GRAPH / "segmenter.ort"), options, providers=["CPUExecutionProvider"])
+        maps.append(session.run(None, {"image": image})[0])
+    assert all(np.array_equal(maps[0], other) for other in maps[1:])
 
 
 def test_graph_runs_in_onnxruntime_with_the_expected_output_shape():

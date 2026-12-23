@@ -28,13 +28,7 @@ void heocr_hw_close(Reader *reader) {
     free(reader);
 }
 
-/* Half the phone's cores, four at most: the network gives the same output with any number of threads. */
-static int threads(void) {
-    long half = sysconf(_SC_NPROCESSORS_CONF) / 2;
-    return half < 1 ? 1 : half > 4 ? 4 : (int)half;
-}
-
-Reader *heocr_hw_open(const char *path, char *error, size_t size) {
+static Reader *open_session(const char *path, int threads, char *error, size_t size) {
     const OrtApi *api = OrtGetApiBase()->GetApi(ORT_API_VERSION);
     if (!api) {
         if (size) snprintf(error, size, "Unsupported ONNX Runtime ABI");
@@ -46,7 +40,7 @@ Reader *heocr_hw_open(const char *path, char *error, size_t size) {
     OrtSessionOptions *options = NULL;
     int bad = failed(api, api->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "heocr-handwriting", &reader->env), error, size)
         || failed(api, api->CreateSessionOptions(&options), error, size)
-        || failed(api, api->SetIntraOpNumThreads(options, threads()), error, size)
+        || failed(api, api->SetIntraOpNumThreads(options, threads), error, size)
         || failed(api, api->AddSessionConfigEntry(options, "session.intra_op.allow_spinning", "0"), error, size)
         || failed(api, api->SetInterOpNumThreads(options, 1), error, size)
         || failed(api, api->SetSessionGraphOptimizationLevel(options, ORT_DISABLE_ALL), error, size)
@@ -58,6 +52,17 @@ Reader *heocr_hw_open(const char *path, char *error, size_t size) {
         return NULL;
     }
     return reader;
+}
+
+/* One thread: the line readers' scores, and so now and then a letter, change with the number of threads. */
+Reader *heocr_hw_open(const char *path, char *error, size_t size) {
+    return open_session(path, 1, error, size);
+}
+
+/* For a network whose output is the same with any number of threads (the page segmenter): half the phone's cores, at most four. */
+Reader *heocr_ort_open_threaded(const char *path, char *error, size_t size) {
+    long half = sysconf(_SC_NPROCESSORS_CONF) / 2;
+    return open_session(path, half < 1 ? 1 : half > 4 ? 4 : (int)half, error, size);
 }
 
 int heocr_hw_run(Reader *reader, float *pixels, int width, float *scores, char *error, size_t size) {
@@ -97,7 +102,7 @@ static size_t elements(const int64_t *shape, int rank) {
     return count;
 }
 
-/* Run float32 tensors through a session opened with heocr_hw_open. The caller owns every buffer and gives each
+/* Run float32 tensors through a session opened with heocr_hw_open or heocr_ort_open_threaded. The caller owns every buffer and gives each
    output's shape. Shapes are packed one after another; ranks give each tensor's share. */
 int heocr_ort_run(Reader *reader, int n_in, const char **in_names, float **in_data, const int64_t *in_shapes,
                   const int *in_ranks, int n_out, const char **out_names, float **out_data,
