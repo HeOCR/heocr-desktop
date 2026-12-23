@@ -29,7 +29,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 heocr_desktop = ["ui/*", "resources/**/*"]
-heocr_mobile = ["app.css", "side.js", "ui_strings.json"]
+heocr_mobile = ["app.css", "ios.css", "side.js", "ui_strings.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -171,13 +171,22 @@ base_theme = "Theme.AppCompat.DayNight.DarkActionBar"
 # One activity: a document shared while the app is open reaches it (scripts/android_patch_activity.py
 # hands the new intent to Python).
 android_manifest_activity_attrs_extra_content = 'android:launchMode="singleTask"'
-# The share sheet ("Share" → HeOCR) and "Open with": PDF, DOCX and images.
+# The share sheet ("Share" → HeOCR) and "Open with": PDF, DOCX, XLSX, PPTX, HTML and images. Several pictures
+# shared together are read as one document.
 android_manifest_activity_extra_content = """
 <intent-filter>
     <action android:name="android.intent.action.SEND" />
     <category android:name="android.intent.category.DEFAULT" />
     <data android:mimeType="application/pdf" />
     <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+    <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+    <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+    <data android:mimeType="text/html" />
+    <data android:mimeType="image/*" />
+</intent-filter>
+<intent-filter>
+    <action android:name="android.intent.action.SEND_MULTIPLE" />
+    <category android:name="android.intent.category.DEFAULT" />
     <data android:mimeType="image/*" />
 </intent-filter>
 <intent-filter>
@@ -186,6 +195,9 @@ android_manifest_activity_extra_content = """
     <data android:scheme="content" />
     <data android:mimeType="application/pdf" />
     <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+    <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+    <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+    <data android:mimeType="text/html" />
     <data android:mimeType="image/*" />
 </intent-filter>
 """

@@ -19,4 +19,4 @@
 - **Permissive licences only** in what the app bundles. No copyleft component; LibreOffice stays out, and conversion is off. Every bundled component is listed in `THIRD_PARTY_LICENSES.md`, with its licence text inside the app.
 - **Test text is invented,** never copied from real documents. Fixtures in `tests/fixtures/` come from `garden.source.html`.
 - No credentials, signing secrets, local machine paths, build state (`.briefcase/`, `build/`, `wheels/`) or private dataset names in the repository (`tests/test_repo_rules.py`).
-- Releases (GitHub Releases, the site's download page) and the SignPath application need the maintainers' go.
+- Releases (GitHub Releases, the site's download page) and [Windows signing](docs/windows-signing.md) need the maintainers' go.
