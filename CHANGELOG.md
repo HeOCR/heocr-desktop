@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Phones: Excel (XLSX), PowerPoint (PPTX) and saved web pages (HTML) can be opened, as in the desktop app. On Android they
+  can also be shared to HeOCR.
+- Android: several pictures shared to HeOCR together are read in order as one document.
+- Android: switching to the dark theme, changing the text size or opening split screen no longer sends the app back to
+  its first screen in the middle of a reading. The page takes the new look where it is.
+- Android: Back from Settings during a reading returns to the reading. It used to stop it.
+- Android: a photo that its app hands over larger than it announced is no longer refused as incomplete.
+- Phones: a document named with a date ("letter 3.12.2026") keeps the whole name when it is saved or shared.
+
 ## 0.4.23
 
 Built on [HeOCR 0.4.23](https://github.com/HeOCR/heocr/tree/v0.4.23).

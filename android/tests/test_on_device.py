@@ -159,6 +159,11 @@ def test_an_itext_style_bill_recovers_both_pages_from_the_text_layer():
     assert updates[-1] == engine.Progress(done=2, total=2, stage="finishing")
 
 
+def test_a_saved_web_page_is_read_on_the_phone():
+    result = engine.convert(FIXTURES / "garden.source.html")
+    assert result.kind == "ok" and "הדקלים" in result.doc.text
+
+
 def test_the_clipboard_takes_text_up_to_the_apps_limit():
     device.copy_text("א" * device.CLIPBOARD_LIMIT)
     with pytest.raises(Exception, match="TransactionTooLarge"):  # noqa: B017 - a Java exception

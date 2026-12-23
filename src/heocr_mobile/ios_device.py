@@ -81,13 +81,13 @@ def apply_strings(text, lang):
     copy = dict(text)
     copy["what_items"] = list(text["what_items"])
     if lang == "he":
-        copy["reads_b"] = "קובצי PDF, קובצי וורד (DOCX) ותמונות."
+        copy["reads_b"] = "קובצי PDF, וורד (DOCX), אקסל (XLSX) ופאוורפוינט (PPTX), דפי אינטרנט שמורים (HTML) ותמונות."
         copy["privacy"] = "הקריאה נעשית בטלפון. מסמכים, צילומים וטקסט לא נשלחים לשום מקום, והאפליקציה לא אוספת שום מידע."
         copy["what_items"] = [x.replace("Android", "iOS") for x in copy["what_items"]]
         copy["sh_note"] = "אחרי הבחירה נפתח חלון השיתוף של iOS."
         copy["app_lang_sub"] = "לפי הטלפון. משנים בהגדרות של iOS."
     else:
-        copy["reads_b"] = "PDFs, Word files (.docx) and images."
+        copy["reads_b"] = "PDFs, Word, Excel and PowerPoint files, saved web pages (.html) and images."
         copy["privacy"] = "Reading happens on the phone. HeOCR sends no documents, photos or text and collects no information."
         copy["what_items"] = [x.replace("Android", "iOS") for x in copy["what_items"]]
         copy["sh_note"] = "After you choose, the iOS share sheet opens."
@@ -281,7 +281,8 @@ async def pick_file(app, folder, *, picture):
         delegate.loop = loop
     else:
         types = [UTType.typeWithIdentifier_(name) for name in (
-            "com.adobe.pdf", "public.image", "org.openxmlformats.wordprocessingml.document")]
+            "com.adobe.pdf", "public.image", "public.html", "org.openxmlformats.wordprocessingml.document",
+            "org.openxmlformats.spreadsheetml.sheet", "org.openxmlformats.presentationml.presentation")]
         picker = UIDocumentPicker.alloc().initForOpeningContentTypes_asCopy_(types, True)
         picker.allowsMultipleSelection = False
         delegate = FilesDelegate.new()

@@ -40,6 +40,7 @@ def start(monkeypatch, tmp_path):
     app.formal_name, app.version = "HeOCR", "0"
     app.paths = SimpleNamespace(cache=tmp_path / "cache")
     app.paths.cache.mkdir()
-    app._impl = SimpleNamespace(native=SimpleNamespace(getSupportActionBar=lambda: None))
+    app._impl = SimpleNamespace(native=SimpleNamespace(getSupportActionBar=lambda: None),
+                                _listener=SimpleNamespace())
     app.startup()
     return app, module
