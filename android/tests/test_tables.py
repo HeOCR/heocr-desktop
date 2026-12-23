@@ -50,9 +50,8 @@ def test_packaged_scan_table_detector():
     assert links.shape == (3, 1) and np.isfinite(links).all()
 
 
-# One cell of an invented Hebrew table page (heocr 0.4.17's table path, 48 x 156, 8-bit grey). heocr 0.4.17 on the
-# desktop app's ONNX Runtime 1.23.2 with the released heocr-reader-table v1.0 read it as below; the bridge with this
-# graph read 1,053 such cells and 9,037 public-domain ones the same, with logits within 5e-5 (android/tables/README.md).
+# One cell of an invented Hebrew table page (heocr 0.4.17's table path, 48 x 156, 8-bit grey). heocr 0.4.23 with
+# the released heocr-reader-table v1.2 reads it as below on a desktop; the graph's checks are in android/tables/README.md.
 CELL_PNG = (
     "iVBORw0KGgoAAAANSUhEUgAAAJwAAAAwCAAAAADBDUwEAAAO30lEQVR42rVZaXMdx3U953bPzHt4WAiAAAmAhEiBmyhSpEKJ1BLJtqwolSiSsykV"
     "W5WK/RPyD/Iz8iWpVKqc8genynZV7NiWrcW2aFkSZUqkuK8ACREEQOABb5mZ7nvz4QEEJUJQRSnfT6/q9UyfvuvpMzR0bDlzBAAYAIIwgPi0WYBr"
@@ -101,7 +100,7 @@ CELL_PNG = (
     "XjSmAsAEHtJ55xrB7SzcEJtFYQiaba86sqNC390KAq4+LQYaCLiOwgKiw2xXdpHOok+rRux86THCr17SP0PB8QWD1dH84MRIJisev2f9vS/89L9c"
     "//1c9xLAeySw/5sJUB3Y9tVh/eJm/f+wLwmOiomvDD8/oMo/IDral3rMAhebaV9q8of03JcEh5IlPB3+kNjwv/p34x0b3S7LAAAAAElFTkSuQmCC"
 )
-CELL_TEXT, CELL_CONFIDENCE = "מחסן 5", 0.9690989
+CELL_TEXT, CELL_CONFIDENCE = "מחסן 5", 0.9696712
 
 
 def test_packaged_table_cell_reader():

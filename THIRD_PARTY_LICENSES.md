@@ -9,7 +9,7 @@ HeOCR desktop is Apache-2.0. This is every component its macOS app and Windows i
 
 | Component | Version | Licence | Notes |
 |---|---|---|---|
-| heocr | [0.4.22](https://pypi.org/project/heocr/0.4.22/) from PyPI | Apache-2.0 | Its NOTICE ships in its `dist-info`. heocr's own audit of its dependencies: [THIRD_PARTY_LICENSES.md](https://github.com/HeOCR/heocr/blob/main/THIRD_PARTY_LICENSES.md) |
+| heocr | [0.4.23](https://pypi.org/project/heocr/0.4.23/) from PyPI | Apache-2.0 | Its NOTICE ships in its `dist-info`. heocr's own audit of its dependencies: [THIRD_PARTY_LICENSES.md](https://github.com/HeOCR/heocr/blob/main/THIRD_PARTY_LICENSES.md) |
 | pypdfium2 | 5.15.2 | Apache-2.0 or BSD-3-Clause | Bundles PDFium (BSD-3-Clause) with Abseil, Highway, AGG, Dragonbox, fast_float, FreeType (FTL), HarfBuzz (MIT), ICU (Unicode-3.0), Little CMS (MIT), libjpeg-turbo, OpenJPEG, libpng, libtiff, simdutf, zlib, Brotli, libyuv and LLVM libc pieces, all permissive; listed in heocr's audit |
 | Pillow | 13.0.0 | MIT-CMU (HPND) | Bundles libjpeg-turbo, libtiff, libwebp, OpenJPEG, libpng, zlib-ng, FreeType (FTL), HarfBuzz, Little CMS, libavif, Brotli, liblzma (0BSD), libxcb/libXau (MIT); listed in heocr's audit |
 | defusedxml | 0.7.1 | PSF-2.0 | |
@@ -113,14 +113,14 @@ ship the corresponding SIL Open Font License 1.1 texts in their resources.
 
 ## Android app
 
-The Android beta packages the Python code from the hash-pinned [heocr 0.4.22 wheel](https://pypi.org/project/heocr/0.4.22/). Tesseract reads scans and recognizes the photo text. Android runs the released PP-OCRv5 detector and orientation classifier with ncnn. The build verifies the original ONNX files and converts them at full precision with pinned pnnx. Android can also read weak single-line images with a compact handwriting reader and reduced ONNX Runtime. The modern and older print line readers, order network and UVDoc remain desktop features. It also bundles the pinned stock Hebrew and English and HeOCR old-print, literature and pointed Tesseract models (Apache-2.0 with bundled licence and NOTICE files). It builds Pillow for Android with `scripts/build_pillow_android.py`.
+The Android beta packages the Python code from the hash-pinned [heocr 0.4.23 wheel](https://pypi.org/project/heocr/0.4.23/). Tesseract reads scans and recognizes the photo text. Android runs the released PP-OCRv5 detector and orientation classifier with ncnn. The build verifies the original ONNX files and converts them at full precision with pinned pnnx. Android can also read weak single-line images with a compact handwriting reader and reduced ONNX Runtime. The modern and older print line readers, order network and UVDoc remain desktop features. It also bundles the pinned stock Hebrew and English and HeOCR old-print, literature and pointed Tesseract models (Apache-2.0 with bundled licence and NOTICE files). It builds Pillow for Android with `scripts/build_pillow_android.py`.
 
 The Android build bundles these components:
 
 | Component | Version | Licence | Notes |
 |---|---|---|---|
 | Tencent ncnn CPU | 20261020 | BSD-3-Clause | ARM64 library from the versioned, SHA-256-pinned Android release archive. Its license ships in the app. pnnx is a build tool only. |
-| HeOCR Android handwriting reader | Regular-stride student | Apache-2.0 | Bundled INT8 weights, reduced from the mobile v1.0 student of the HeOCR v1.2 reader. The model's license and attribution ship in the app. |
+| HeOCR Android handwriting reader | v1.4A QAT student | Apache-2.0 | Bundled INT8 weights distilled from the HeOCR v1.4A handwriting reader with quantization-aware fine-tuning. The model's license and attribution ship in the app. |
 | ONNX Runtime CPU | 1.32.0 | MIT | Reduced arm64 build from the pinned source revision. The license and third-party notices ship in the app. |
 | AndroidX CameraX | 1.5.3 | Apache-2.0 | Camera2, lifecycle, view and core for private document capture. AndroidX leaves the camera and flash access to Android. |
 | AndroidX ExifInterface | 1.4.2 | Apache-2.0 | Normalizes the camera photo orientation before cropping. |

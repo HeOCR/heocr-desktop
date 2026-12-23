@@ -108,7 +108,8 @@ jobs:
   app:
     needs: [tesseract, pillow]
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    # 50 to 76 minutes, depending on the machine GitHub gives it.
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -228,6 +228,7 @@ adbr() {
   return 255
 }
 share() {  # share <local file> <name on the device> <mime> <expected route text>
+  local logged_as="document.${2##*.}"  # the app logs a document's type, not its name
   adbr push "$1" "/data/local/tmp/$2" >/dev/null
   adbr shell chmod 644 "/data/local/tmp/$2"
   adbr shell run-as "$PKG" mkdir -p cache/shared
@@ -240,11 +241,11 @@ share() {  # share <local file> <name on the device> <mime> <expected route text
   for _ in $(seq 1 24); do
     sleep 5
     alive || fail "the app stopped after sharing $2 as $3"
-    if "$ADB" logcat -d | grep -q "HeOCR read $2"; then break; fi
+    if "$ADB" logcat -d | grep -q "HeOCR read $logged_as"; then break; fi
   done
   "$ADB" logcat -d >> $OUT/logcat.txt
-  LINE=$("$ADB" logcat -d | grep -o "HeOCR read $2: .*" | tail -1 || true)
-  COPY=$("$ADB" logcat -d | grep -o "HeOCR incoming $2: .*" | tail -1 || true)
+  LINE=$("$ADB" logcat -d | grep -o "HeOCR read $logged_as: .*" | tail -1 || true)
+  COPY=$("$ADB" logcat -d | grep -o "HeOCR incoming $logged_as: .*" | tail -1 || true)
   echo "$COPY"; echo "$LINE"
   [ -n "$LINE" ] || fail "$2 shared as $3 was not read within 120 seconds"
   case "$LINE" in *": ok "*"$4"*) ;; *) fail "$2 shared as $3 did not read as ok with $4";; esac
@@ -281,10 +282,10 @@ if [ -f "$FIXTURES/itext-style.pdf" ]; then
   for _ in $(seq 1 24); do
     sleep 5
     alive || fail "the app stopped after picking a file"
-    if "$ADB" logcat -d | grep -q "HeOCR read $PICK"; then break; fi
+    if "$ADB" logcat -d | grep -q "HeOCR read document.pdf"; then break; fi
   done
   "$ADB" logcat -d >> $OUT/logcat.txt
-  LINE=$("$ADB" logcat -d | grep -o "HeOCR read $PICK: .*" | tail -1 || true)
+  LINE=$("$ADB" logcat -d | grep -o "HeOCR read document.pdf: .*" | tail -1 || true)
   echo "$LINE"
   [ -n "$LINE" ] || { "$ADB" logcat -d | grep -E "HeOCR|python.std" | tail -20; fail "the picked file was not read"; }
   case "$LINE" in *": ok "*"'text_layer': 2"*) ;; *) fail "the picked file did not read as ok from its text layer";; esac

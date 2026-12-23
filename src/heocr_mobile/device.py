@@ -125,6 +125,9 @@ def language() -> str:
     return "he" if code in ("he", "iw") else "en"
 
 
+CLIPBOARD_LIMIT = 250_000  # letters, two bytes each: half of what one Android transaction can carry
+
+
 def copy_text(text: str) -> None:
     from java import jclass
 
@@ -193,6 +196,8 @@ def incoming_uri(intent):
     if intent is None:
         return None
     Intent = _jclass("android.content.Intent")
+    if intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY:
+        return None  # reopened from Recents: Android sends the intent of the task's first launch again
     action = intent.getAction()
     if action == Intent.ACTION_SEND:
         return intent.getParcelableExtra(Intent.EXTRA_STREAM)
@@ -250,6 +255,58 @@ def copy_to(uri, folder: Path) -> tuple[Path, int]:
     finally:
         stream.close()
     return target, size
+
+
+HEIF_BRANDS = (b"heic", b"heix", b"heim", b"heis", b"mif1", b"avif")
+MAX_DECODED_PIXELS = 50_000_000  # heocr reads at most 40 million; a larger photo is halved while it is decoded
+
+
+def make_readable(path: Path) -> None:
+    """Turn a HEIC (or AVIF) photo into a JPEG in place; heocr reads neither. Any other file is left alone, and so is
+    a photo this phone cannot decode: heocr then says its format is not supported."""
+    with path.open("rb") as file:
+        head = file.read(12)
+    if head[4:8] == b"ftyp" and head[8:] in HEIF_BRANDS:
+        try:
+            decode_heif(path)
+        except Exception as exc:  # noqa: BLE001 - Android before 9, or a codec error
+            print(f"HeOCR photo not decoded: {type(exc).__name__}", flush=True)
+
+
+def decode_heif(path: Path) -> None:
+    """Android's own decoder: it stands the photo upright. The camera's make and model go along, as heocr reads a phone's
+    JPEG by them."""
+    from java import dynamic_proxy
+
+    ImageDecoder, File = _jclass("android.graphics.ImageDecoder"), _jclass("java.io.File")
+    ExifInterface = _jclass("androidx.exifinterface.media.ExifInterface")
+
+    class Settings(dynamic_proxy(_jclass("android.graphics.ImageDecoder$OnHeaderDecodedListener"))):
+        def onHeaderDecoded(self, decoder, info, source):
+            decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE)
+            size, sample = info.getSize(), 1
+            while size.getWidth() * size.getHeight() > MAX_DECODED_PIXELS * sample * sample:
+                sample *= 2
+            decoder.setTargetSampleSize(sample)
+
+    camera = ExifInterface(str(path))
+    bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(File(str(path))), Settings())
+    decoded = path.with_name(path.name + ".jpg")
+    try:
+        stream = _jclass("java.io.FileOutputStream")(str(decoded))
+        try:
+            if not bitmap.compress(_jclass("android.graphics.Bitmap$CompressFormat").JPEG, 95, stream):
+                raise OSError("the photo could not be converted")
+        finally:
+            stream.close()
+            bitmap.recycle()
+        tags = ExifInterface(str(decoded))
+        for tag in ("Make", "Model"):
+            tags.setAttribute(tag, camera.getAttribute(tag))
+        tags.saveAttributes()
+        decoded.replace(path)
+    finally:
+        decoded.unlink(missing_ok=True)
 
 
 def create_document_intent(name: str, mime: str):
@@ -396,6 +453,27 @@ def share_intent(text: str, name: str, cache: Path):
     return Intent.createChooser(send, None)
 
 
+def shared_folder(cache: Path) -> Path:
+    """The one folder of the cache the app's FileProvider can hand to another app."""
+    folder = cache / "shared"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def provider_uri(path: Path):
+    context = _android_context()
+    return _jclass("androidx.core.content.FileProvider").getUriForFile(
+        context, f"{context.getPackageName()}.fileprovider", _jclass("java.io.File")(str(path)))
+
+
+def capture_photo_intent(path: Path):
+    """The phone's camera app, writing its photo to ``path`` in the shared folder."""
+    MediaStore = _jclass("android.provider.MediaStore")
+    intent = _jclass("android.content.Intent")(MediaStore.ACTION_IMAGE_CAPTURE)
+    intent.putExtra(MediaStore.EXTRA_OUTPUT, provider_uri(path))
+    return intent
+
+
 def share_file_intent(data: bytes, name: str, suffix: str, mime: str, cache: Path):
     from tempfile import mkdtemp
 
@@ -403,14 +481,9 @@ def share_file_intent(data: bytes, name: str, suffix: str, mime: str, cache: Pat
     send = Intent(Intent.ACTION_SEND)
     send.setType(mime)
     # A later share of the same name must not replace a URI another app is still reading.
-    folder = cache / "shared"
-    folder.mkdir(parents=True, exist_ok=True)
-    path = Path(mkdtemp(dir=folder)) / f"{name}.{suffix}"
+    path = Path(mkdtemp(dir=shared_folder(cache))) / f"{name}.{suffix}"
     path.write_bytes(data)
-    context = _android_context()
-    uri = _jclass("androidx.core.content.FileProvider").getUriForFile(
-        context, f"{context.getPackageName()}.fileprovider", _jclass("java.io.File")(str(path)))
-    send.putExtra(Intent.EXTRA_STREAM, uri)
+    send.putExtra(Intent.EXTRA_STREAM, provider_uri(path))
     send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     return Intent.createChooser(send, None)
 

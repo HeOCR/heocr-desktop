@@ -11,8 +11,8 @@ Status (22 Dec 2026): prepared, nothing submitted. The upload key exists and the
   - CI checks the lengths.
   - The screenshots (home, a reading of the invented sample page, settings) come from the 0.4.22 UI on the arm64 emulator, in English and in Hebrew. The status bar is cropped off (1080 × 1854).
 - **Release build:** CI builds `HeOCR-android-release.aab`, the Android App Bundle Play takes (artifact `heocr-android-release`).
-  - CI builds it **unsigned**. A worker signed the 0.4.22 bundle (versionCode `42200`, arm64-v8a, targetSdk 36, permissions: CAMERA only) with the **upload key** generated on the maintainer's Mac:
-    `~/temp/heocr/android/play/HeOCR-android-0.4.22-play-upload.aab` (sha256 `a5097d94030e664a2c698768d550c7fd0c6361db8a0493bf27a1a4a2aa9ee96f`).
+  - CI builds it **unsigned**. A worker signs it with the **upload key** generated on the maintainer's Mac. Permissions: CAMERA only.
+  - The bundle for Play has versionCode `42202` and is built from `main` after the phone fixes. It is `HeOCR-android-0.4.22-vc42202-play-upload.aab`, built at `58a733a` and signed on 23 Dec 2026, sha256 `d84ad3cda0743f22a05f644fe9c473d1f39695dffd3b5a6c356487fb16916304`. No bundle with code `42200` or `42201` may be uploaded.
   - The key files are `~/.config/heocr/android-upload.jks` (alias `heocr-upload`, RSA 4096, valid 10,000 days, PKCS12) and `~/.config/heocr/android-upload.pass` (store and key password, the same). Both are mode 600 and are never printed or committed. Their SHA-256 certificate fingerprint, which Play shows after the first upload, is `68:C7:C7:79:22:9C:96:19:5D:C0:BD:AE:08:5C:3F:A4:67:47:89:59:58:C8:32:63:3B:2B:3C:44:72:3D:83:35`.
   - Back the two files up outside this Mac before the first upload. With Play App Signing a lost upload key can be replaced through Play support, but it costs days.
   - Optional: setting the four repository secrets (below) lets CI sign future bundles. Until then a worker signs the CI artifact locally with `jarsigner`, as for 0.4.22.
@@ -47,7 +47,7 @@ Personal accounts created after 13 November 2023 must run a closed test before t
 1. **Recruit before the upload.** Aim for 18 to 20 people with a Google account, so that drop-outs do not break the 12. The HeOCR volunteers and the maintainer's contacts are the natural group. Collect their Gmail addresses (or Google Group) in a list.
 2. **Tester list.** In Console, Testing → Closed testing → create the track (name it `volunteers`) → Testers → create an email list from those addresses, or enter a Google Group.
 3. **Countries.** Israel first; add the rest later.
-4. **Release.** Upload `HeOCR-android-0.4.22-play-upload.aab` to the track. Release name `0.4.22`. Paste the release notes from `fastlane/metadata/android/*/changelogs/42200.txt`. Review and roll out.
+4. **Release.** Upload the signed `42202` bundle (above) to the track. Release name `0.4.22`. Paste the release notes from `fastlane/metadata/android/*/changelogs/42202.txt`. Review and roll out.
 5. **Opt-in.** Console shows an opt-in link. Each tester opens it, taps "Become a tester", then installs from the Play link. They must stay opted in for the whole 14 days.
 6. **Ask for use, not just opt-in.** Ask each tester to open the app at least twice in the 14 days and to report problems by email. Google's production application asks about the testing and the feedback.
 7. **Day 14 or later.** Console's Dashboard shows the production-access application. Fill it in with: how testers were recruited, that the app was exercised on printed pages, photos and handwritten pages, the problems reported and what was fixed. A draft is kept in this file's history, not here, because it depends on the real feedback.

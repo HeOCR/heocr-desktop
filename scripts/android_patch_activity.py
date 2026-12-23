@@ -6,6 +6,10 @@
   ``onNewIntent``. Briefcase's MainActivity does not forward that, and ``getIntent()`` keeps the launch
   intent. The override keeps the newest intent; the app reads it when its window regains focus
   (``heocr_mobile.app.HeOCR.on_focus``).
+- **A document is read once.** When Android restarts the activity after it had closed the app in the background, and
+  the user returns from Recents, ``getIntent()`` is again the intent that first opened it. The document was
+  read then, and the permission to open it may be gone, so ``onRestoreInstanceState`` drops that intent. It runs
+  before ``onNewIntent``, so a new share is kept.
 - **System Back reaches Python** (design/android/SPEC.md, section 3.5). Toga has no Back hook on
   Android; ``onBackPressed`` asks ``heocr_mobile.back.pressed()`` first, and does Android's own Back
   (leave the app) only when the app did not handle it.
@@ -48,6 +52,13 @@ OVERRIDE = f"""
         setIntent(intent);
     }}
 
+    // Restarted by Android: the first launch's document was read then. Runs before onNewIntent.
+    @Override
+    protected void onRestoreInstanceState(android.os.Bundle state) {{
+        super.onRestoreInstanceState(state);
+        setIntent(new Intent());
+    }}
+
     {BACK_MARK}: close the sheet, or go to the previous screen, before leaving the app.
     @Override
     public void onBackPressed() {{
@@ -82,7 +93,7 @@ def main() -> None:
     if MARK in source:
         print("already patched:", ACTIVITY.relative_to(ROOT))
         return
-    for method in ("void onNewIntent(", "void onBackPressed("):
+    for method in ("void onNewIntent(", "void onRestoreInstanceState(", "void onBackPressed("):
         if method in source:
             sys.exit(f"MainActivity already defines {method.split()[1]}; review the template before patching")
     if "import android.content.Intent;" not in source:

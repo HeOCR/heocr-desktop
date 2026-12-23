@@ -14,6 +14,7 @@ import asyncio
 import functools
 import threading
 import json
+import re
 import shutil
 import sys
 import time
@@ -74,6 +75,17 @@ def guarded(handler):
     return run
 
 
+OWN_NAMES = {"sample.png", "photo.jpg", "photo.png", camera.DOCUMENT_NAME, *camera.PICTURES_NAME.values()}
+
+
+def log_name(name: str) -> str:
+    """A document in the device log: a name the app gave, or only its type. The user's own file name can say a lot."""
+    if name in OWN_NAMES:
+        return name
+    suffix = Path(name).suffix.lower()
+    return "document" + (suffix if re.fullmatch(r"\.[a-z0-9]{1,5}", suffix) else "")
+
+
 def _plain(value, depth=0):
     """A signal's numbers, flags and short codes for the log; nothing that could be text."""
     if isinstance(value, dict) and depth < 3:
@@ -85,10 +97,16 @@ def _plain(value, depth=0):
     return "<omitted>"
 
 
+cold_start = True  # until the app has started once in this process
+
+
 class HeOCR(toga.App):
     def startup(self):
+        global cold_start
         device.prepare()
-        camera.clear_abandoned_sessions(Path(self.paths.cache))
+        if cold_start:  # else Android rebuilt the screen (dark theme, split screen), and a reading may still use its file
+            camera.clear_abandoned_sessions(Path(self.paths.cache))
+        cold_start = False
         self.private_storage = device.private_storage()
         self.choices = preferences.read_choices(self.private_storage, android=not IOS)
         self.saved_readings = preferences.SavedReadings(self.private_storage)
@@ -110,6 +128,7 @@ class HeOCR(toga.App):
         self.reading = None  # a token for the reading in progress; Cancel drops it
         self.refresh_reading = None
         self.camera_active = False
+        self.incoming = False  # a document is being copied in from another app
         if IOS:
             self.ios_importing = False
         self.last = None  # (engine result, input bytes, declared bytes) of the last reading, for diagnostics
@@ -285,6 +304,9 @@ class HeOCR(toga.App):
         return screens.home(self.t, self.lang, self.saved_readings.entries()[:5])
 
     def go_home(self):
+        """Home. A reading in progress stops at its next page: one left running would hold up the next document."""
+        if self.reading is not None and self.stop is not None:
+            self.stop.set()
         self.reading = None
         self.go_home_now()
 
@@ -349,6 +371,8 @@ class HeOCR(toga.App):
         if self.screen == "confirm-saved":
             self.saved_readings.clear()
             self.forget_current_reading()
+            if not self.busy():
+                camera.clear_copies(Path(self.paths.cache))
             self.show_saved_readings()
 
     def delete_saved_part(self, value=""):
@@ -568,6 +592,7 @@ class HeOCR(toga.App):
                             raise OSError("incomplete copy")
                         if total > device.MAX_BYTES:
                             raise ValueError("Pictures exceed the app's input limit")
+                        device.make_readable(path)
                         pages.append(path.replace(session / f"page-{i}"))
                     camera.write_pages(pages, session / output.name, output)
 
@@ -607,6 +632,7 @@ class HeOCR(toga.App):
 
     @guarded
     async def read_ios_share(self):
+        await self.reading_over()
         if (self.ios_importing or self.camera_active or self.reading is not None
                 or device.controller(self).presentedViewController is not None):
             return
@@ -698,17 +724,31 @@ class HeOCR(toga.App):
             await self.open_file(picture=True)
 
     async def take_system_photo(self):
-        try:
-            photo = await self.camera.take_photo()
-        except device._jclass("android.content.ActivityNotFoundException"):
-            await self.open_file(picture=True)
-            return
-        await self.read_system_photo(photo)
+        """Android: the camera app writes its photo to our file, which is read as it is. Toga's camera would decode it
+        without its EXIF rotation, save it again sideways, and leave the original in the cache."""
+        cache = Path(self.paths.cache)
+        with TemporaryDirectory(prefix="camera-", dir=device.shared_folder(cache)) as work:
+            taken = Path(work) / "photo.jpg"
+            taken.touch()
+            done = asyncio.get_running_loop().create_future()
+            try:
+                self._impl.start_activity(device.capture_photo_intent(taken),
+                                          on_complete=lambda code, data: done.set_result(code))
+            except device._jclass("android.content.ActivityNotFoundException"):
+                await self.open_file(picture=True)
+                return
+            if await done != camera.RESULT_OK or self.reading is not None:
+                return
+            if not taken.stat().st_size:
+                raise OSError("The camera app gave no photo")
+            path = taken.replace(cache / "photo.jpg")
+        await self.read(path, path.name, photo=True)
 
     async def read_system_photo(self, photo):
+        """The iPhone's camera, through Toga."""
         if photo is None or self.reading is not None:
             return
-        path = Path(self.paths.cache) / ("photo.png" if IOS else "photo.jpg")
+        path = Path(self.paths.cache) / "photo.png"
         path.parent.mkdir(parents=True, exist_ok=True)
         photo.save(path)
         await self.read(path, path.name, photo=True)
@@ -719,36 +759,63 @@ class HeOCR(toga.App):
 
     @guarded
     async def read_uri(self, uri, shared: bool = False):
-        if self.reading is not None:
+        if shared:
+            await self.reading_over()
+        if self.reading is not None or self.incoming:
             return
         self.problem_file = None
-        try:
+        name = "document"
+        self.incoming = True  # one document at a time
+
+        def copy_in():
+            """In a worker thread: the provider may be downloading the document, and Android ends an app that waits."""
+            nonlocal name
             name = device.display_name(uri)
             self.problem_file = (name, None)
             declared = device.declared_size(uri)
             self.problem_file = (name, declared)
             path, copied = device.copy_to(uri, Path(self.paths.cache) / "incoming")
+            device.make_readable(path)
+            return path, copied, declared
+
+        try:
+            self.toast(self.t["reading_title"])
+            path, copied, declared = await asyncio.to_thread(copy_in)
+            while shared and self.reading is not None:  # the user opened something while the share was arriving
+                await asyncio.sleep(0.2)
         except Exception as exc:  # noqa: BLE001 - shown to the user; details stay on the phone
             self.last_error = f"incoming:{type(exc).__name__}"
             print(f"HeOCR incoming document: error {type(exc).__name__}", flush=True)
-            self.problem("unreadable")
+            if self.reading is None:  # else the user has started another one
+                self.problem("unreadable")
             return
+        finally:
+            self.incoming = False
         # Sizes only, never content: a short copy would read as a broken file.
-        print(f"HeOCR incoming {name}: copied={copied} declared={declared}", flush=True)
+        print(f"HeOCR incoming {log_name(name)}: copied={copied} declared={declared}", flush=True)
         if declared is not None and declared > 0 and copied != declared:
-            self.last_error = "incoming:incomplete"
-            self.problem("unreadable")
+            if self.reading is None:
+                self.last_error = "incoming:incomplete"
+                self.problem("unreadable")
             return
         await self.read(path, name, copied, declared, shared=shared)
 
     # -- reading ---------------------------------------------------------------------------
 
+    async def reading_over(self):
+        """A document shared during a reading waits its turn: the intent that brought it is not sent again. It also waits
+        for a document or pictures still on their way in, and for a stopped import to end."""
+        while self.busy():
+            await asyncio.sleep(0.2)
+
+    def busy(self):
+        return (self.reading is not None or self.incoming or self.camera_active
+                or getattr(self, "ios_importing", False))
+
     def cancel(self):
         """Stop the reading at the next page and go Home (SPEC 3.5: no question asked)."""
         if self.reading is not None:
             print("HeOCR read: cancelled", flush=True)
-            if self.stop is not None:
-                self.stop.set()
         self.go_home()
 
     def retry(self):
@@ -836,7 +903,7 @@ class HeOCR(toga.App):
         except Exception as exc:  # noqa: BLE001 - shown to the user; details stay on the phone
             if self.reading is token:
                 self.last_error = f"read:{type(exc).__name__}"
-                print(f"HeOCR read {name}: error {type(exc).__name__}", flush=True)
+                print(f"HeOCR read {log_name(name)}: error {type(exc).__name__}", flush=True)
                 self.problem("error")
             return
         finally:
@@ -846,9 +913,9 @@ class HeOCR(toga.App):
         if self.reading is not token:
             return  # cancelled: the user is already elsewhere
         self.last = (result, size, declared)
-        # One line in the device log per reading (the file's name, never its text), for CI and bug reports.
+        # One line in the device log per reading (its type, never its name or text), for CI and bug reports.
         used_models = sorted({str(m) for m in view.ocr_models(result.doc)}) if result.doc is not None else []
-        print(f"HeOCR read {name}: {result.kind} routes={result.routes} models={used_models} seconds={result.seconds:.1f}"
+        print(f"HeOCR read {log_name(name)}: {result.kind} routes={result.routes} models={used_models} seconds={result.seconds:.1f}"
               f"{self._handwriting_route(result)}", flush=True)
         from heocr.api import IMAGE_FORMATS
 
@@ -871,7 +938,8 @@ class HeOCR(toga.App):
             except OSError as exc:
                 print(f"HeOCR saving local result: {type(exc).__name__}", flush=True)
         self.doc = result.doc
-        self.name = Path(name).stem or "heocr"
+        # A title from a cloud app can be longer than a file name may be: 255 bytes, with the export's own suffix.
+        self.name = Path(name).stem.encode()[:240].decode(errors="ignore").rstrip() or "heocr"
         ocr = "ocr" in result.routes or "ocr" in result.sources
         page_count = sum(result.routes.values()) if result.routes else 0
         self.annotations = unsure.Annotations()
@@ -966,11 +1034,15 @@ class HeOCR(toga.App):
         self._impl.native.startActivity(intent)
 
     def copy(self):
+        """The whole text to the clipboard. Android refuses a clip near a megabyte: a book goes to the share sheet as a file."""
         if self.doc is not None:
+            if not IOS and len(self.doc.text) > device.CLIPBOARD_LIMIT:
+                return self.share_txt()
             device.copy_text(self.doc.text)
             print("HeOCR copied", flush=True)
             if IOS or device.api_level() < 33:
                 self.toast(self.t["copied"])
+        return None
 
     @staticmethod
     def _handwriting_route(result):

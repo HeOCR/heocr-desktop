@@ -175,8 +175,14 @@ def receive_shared_document(folder):
     if not ready:
         return None
     file = min(ready, key=lambda entry: entry.parent.stat().st_mtime_ns)
-    with autoreleasepool():
-        return copy_document(NSURL.fileURLWithPath_(str(file)), folder), file
+    try:
+        with autoreleasepool():
+            return copy_document(NSURL.fileURLWithPath_(str(file)), folder), file
+    except (OSError, ValueError) as error:
+        # The file itself is at fault, not the disk: left here, it would fail again on every visit, before any other.
+        if getattr(error, "errno", None) is None:
+            shutil.rmtree(file.parent)
+        raise
 
 
 def copy_document(url, folder):
