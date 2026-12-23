@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-from heocr_desktop import i18n
+from heocr_desktop import engine, i18n
 
 UI = Path(__file__).resolve().parent.parent / "src" / "heocr_desktop" / "ui"
 
@@ -26,6 +26,7 @@ def test_every_ui_key_has_a_string():
     src = (UI.parent / "render.py").read_text("utf-8")
     keys |= {k for k in re.findall(r'data-i18n="([a-z_]+)"', src)}
     keys |= {f"section_{role}" for role in ("footnote", "endnote", "comment", "header", "footer", "notes", "navigation")}
+    keys |= {f"step_{step}" for step in engine.STEPS}
     keys = {k for k in keys if "{" not in k and not k.endswith("_")}  # t("note_" + n) is dynamic
     missing = sorted(k for k in keys if k not in i18n.STRINGS["en"])
     assert not missing, missing

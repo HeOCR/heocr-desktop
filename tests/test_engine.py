@@ -83,6 +83,71 @@ def test_api_does_not_throttle_the_first_or_last_page(monkeypatch):
     assert [(p["stage"], p["done"]) for p in seen] == [("reading", 0), ("pages", 0), ("pages", 2), ("finishing", 3)]
 
 
+def heocr_with_progress(monkeypatch, steps):
+    """heocr as it will be: extract() reports each step, and stops when the callback says so."""
+    from types import SimpleNamespace
+
+    import heocr
+
+    class Cancelled(BaseException):
+        pass
+
+    original = heocr.extract
+
+    def extract(path, *, progress=None, **options):
+        for step, (stage, page, pages, line, lines) in enumerate(steps):
+            if progress(SimpleNamespace(stage=stage, page=page, pages=pages, line=line, lines=lines, step=step)) is False:
+                raise Cancelled
+        return original(path, **options)
+
+    monkeypatch.setattr(heocr, "extract", extract)
+    monkeypatch.setattr(heocr, "Cancelled", Cancelled, raising=False)
+
+
+def test_lines_are_reported_when_heocr_counts_them(monkeypatch):
+    heocr_with_progress(monkeypatch, [("open", 0, None, 0, None), ("layout", 0, 1, 0, None), ("lines", 0, 1, 0, 2),
+                                      ("lines", 0, 1, 2, 2), ("a later stage", 0, 1, 0, None), ("finish", 0, 1, 0, None)])
+    seen = []
+    assert engine.convert(FIX / "garden.pdf", report=seen.append).kind == "ok"
+    assert [(p.stage, p.step, p.line, p.lines) for p in seen] == [
+        ("reading", None, 0, None), ("pages", "layout", 0, None), ("pages", "lines", 0, 2), ("pages", "lines", 2, 2),
+        ("pages", None, 0, None), ("finishing", None, 0, None)]
+
+
+def test_cancel_stops_in_the_middle_of_a_page(monkeypatch):
+    import threading
+
+    stop, seen = threading.Event(), []
+    heocr_with_progress(monkeypatch, [("lines", 3, 9, n, 40) for n in range(40)])
+
+    def report(progress):
+        seen.append(progress)
+        if progress.line == 5:
+            stop.set()
+
+    with pytest.raises(engine.Cancelled) as stopped:
+        engine.convert(FIX / "garden.pdf", report=report, cancel=stop)
+    assert seen[-1].line == 5 and (stopped.value.done, stopped.value.total) == (3, 9)
+
+
+def test_an_update_held_back_is_shown_a_moment_later(monkeypatch):
+    import time
+
+    api, seen = app.Api(), []
+    monkeypatch.setattr(api, "_push", lambda _, payload: seen.append((payload["step"], payload["line"])))
+    api._progress(engine.Progress(0, 1, "pages", "lines", 0, 40))
+    api._progress(engine.Progress(0, 1, "pages", "lines", 1, 40))
+    api._progress(engine.Progress(0, 1, "pages", "tables"))
+    assert seen == [("lines", 0)]
+    time.sleep(4 * app.PROGRESS_SECONDS)
+    assert seen == [("lines", 0), ("tables", 0)]
+    api._progress(engine.Progress(0, 1, "pages", "lines", 2, 40))
+    api._progress(engine.Progress(0, 1, "pages", "lines", 3, 40))
+    api._forget_progress()  # the reading ended: nothing late
+    time.sleep(2 * app.PROGRESS_SECONDS)
+    assert seen[-1] == ("lines", 2)
+
+
 def test_cancel_stops_before_the_first_page():
     import threading
 
@@ -90,7 +155,7 @@ def test_cancel_stops_before_the_first_page():
     stop.set()
     with pytest.raises(engine.Cancelled) as stopped:
         engine.convert(FIX / "garden.pdf", report=lambda p: None, cancel=stop)
-    assert (stopped.value.done, stopped.value.total) == (0, 1)
+    assert stopped.value.done == 0 and stopped.value.total in (None, 1)  # heocr with progress stops before it counts pages
 
 
 def test_progress_hook_does_not_change_the_reading():

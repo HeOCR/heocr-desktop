@@ -409,6 +409,15 @@
     // Fit long PDFs into one row while preserving individual segments for short readings.
     var count = Math.min(total || 1, 60);
     var done = status === "finishing" ? count : total ? Math.floor(p.done * count / total) : 0;
+    // Inside the page: the step, and the lines read when heocr counts them. heocr may go over a page several times, a
+    // quick pass and then a slow one: each count has its own bar, so the bar always says what the count says.
+    var step = p && p.stage === "pages" && p.step ? p.step : null;
+    var lines = step && p.lines > 0 ? p.lines : 0;
+    $("work-step").hidden = !step;
+    $("step-name").textContent = step ? t("step_" + step) : "";
+    $("step-lines").textContent = lines ? t("line_of", { line: Math.min(p.line + 1, lines), lines: lines }) : "";
+    var share = lines ? Math.min(p.line / lines, 1) : 0;
+    if (lines) label += ", " + $("step-lines").textContent;
     var meter = $("meter");
     if (total) {
       meter.setAttribute("aria-valuemin", "0");
@@ -423,7 +432,14 @@
     while (meter.childElementCount > count) meter.lastElementChild.remove();
     while (meter.childElementCount < count) meter.appendChild(document.createElement("i"));
     Array.prototype.forEach.call(meter.children, function (segment, i) {
-      segment.className = i < done ? "done" : i === Math.min(done, count - 1) ? "now" : "";
+      var now = i === Math.min(done, count - 1);
+      // One segment stands for several pages in a long PDF: only its own share of the page is filled. Without a count it pulses.
+      var filled = now && lines && status !== "finishing";
+      segment.className = i < done ? "done" : filled ? "now lines" : now ? "now" : "";
+      if (filled) {
+        var within = total > count ? p.done * count / total - done + share * count / total : share;
+        segment.style.setProperty("--read", (100 * within).toFixed(1) + "%");
+      }
     });
   }
 
@@ -471,6 +487,7 @@
       showProgress(null);
     },
     progress: function (p) {
+      if (!working) return;
       progress = p;
       showProgress(p);
     },

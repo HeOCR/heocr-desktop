@@ -99,6 +99,9 @@ def page_html(language: str) -> str:
     return html.replace("/*BOOT*/", "window.HEOCR_BOOT = " + json.dumps(boot, ensure_ascii=False) + ";")
 
 
+PROGRESS_SECONDS = 0.15  # the least time between two progress updates of one file
+
+
 class Api:
     """Methods the page calls (``window.pywebview.api.*``). Private state only: pywebview
     exposes every public attribute to the page."""
@@ -116,6 +119,8 @@ class Api:
         self._busy = threading.Lock()
         self._last_push = 0.0
         self._last_progress: engine.Progress | None = None
+        self._late: threading.Timer | None = None  # shows an update the throttle held back
+        self._progress_lock = threading.Lock()
         self._language = i18n.load_language()
         # The model menu's choice. Not remembered: every launch starts on models.DEFAULT (the lead, 2026-11-28).
         self._model = models.DEFAULT
@@ -341,7 +346,7 @@ class Api:
         if not self._busy.acquire(blocking=False):
             return False
         self._cancel.clear()
-        self._last_progress = None
+        self._forget_progress()
         self._result = None
         self._saved = None
         return True
@@ -351,17 +356,43 @@ class Api:
             self._window.evaluate_js(f"{function}({json.dumps(payload, ensure_ascii=False)})")
 
     def _progress(self, progress: engine.Progress) -> None:
-        now = time.monotonic()
-        previous = self._last_progress
-        if (previous is not None and previous.stage == progress.stage == "pages"
-                and progress.done + 1 != progress.total and now - self._last_push < 0.15):
-            return  # Always announce the first and last page, even for fast text-layer PDFs.
+        with self._progress_lock:
+            now = time.monotonic()
+            previous = self._last_progress
+            if self._late is not None:
+                self._late.cancel()
+                self._late = None
+            if (previous is not None and previous.stage == progress.stage == "pages"
+                    and (progress.done + 1 != progress.total or previous.done == progress.done)
+                    and now - self._last_push < PROGRESS_SECONDS):
+                # Always announce the first and last page, even for fast text-layer PDFs. Anything else held back
+                # is shown a moment later, unless a newer update comes first: the next step may be a long one.
+                self._late = threading.Timer(PROGRESS_SECONDS, self._show_late, (progress,))
+                self._late.daemon = True
+                self._late.start()
+                return
+            self._show_progress(progress, now)
+
+    def _show_progress(self, progress: engine.Progress, now: float) -> None:
         self._last_push = now
         self._last_progress = progress
-        self._push("heocr.progress", {"stage": progress.stage, "done": progress.done, "total": progress.total})
+        self._push("heocr.progress", {"stage": progress.stage, "done": progress.done, "total": progress.total,
+                                      "step": progress.step, "line": progress.line, "lines": progress.lines})
+
+    def _show_late(self, progress: engine.Progress) -> None:
+        with self._progress_lock:
+            if self._late is threading.current_thread():  # else a newer update, or the end, came first
+                self._late = None
+                self._show_progress(progress, time.monotonic())
+
+    def _forget_progress(self) -> None:
+        with self._progress_lock:
+            if self._late is not None:
+                self._late.cancel()
+            self._late = self._last_progress = None
 
     def _start_batch_file(self, name: str, index: int, total: int) -> None:
-        self._last_progress = None
+        self._forget_progress()
         self._push("heocr.batchFile", {"name": name, "current": index, "total": total})
 
     def _run_folder(self, folder: Path) -> None:
@@ -394,6 +425,7 @@ class Api:
         except Exception:
             traceback.print_exc()
         finally:
+            self._forget_progress()
             self._busy.release()
         self._push("heocr.finished", payload)
 
@@ -404,11 +436,14 @@ class Api:
                 # Unpaginated formats may complete without reaching a cancel checkpoint.
                 raise engine.Cancelled()
             self._result = result
+            self._forget_progress()
             self._push("heocr.finished", {"kind": result.kind})
         except engine.Cancelled as stopped:
+            self._forget_progress()
             self._push("heocr.finished", {"kind": "cancelled", "done": stopped.done, "total": stopped.total})
         except Exception:  # noqa: BLE001 - shown to the user, never crashes the window
             traceback.print_exc()
+            self._forget_progress()
             self._push("heocr.finished", {"kind": "error"})
         finally:
             self._busy.release()

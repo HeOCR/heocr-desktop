@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.4.24
+
+Built on [HeOCR 0.4.24](https://github.com/HeOCR/heocr/tree/v0.4.24).
+
+- Desktop: the reading screen shows what is being done on the page, and "Line 12 of 40" with a bar that fills by lines.
+  Cancel stops in the middle of a page. heocr 0.4.24 reports both.
+- Newspaper pages are put in order in seconds instead of minutes. Text in Excel drawings and charts is read, and more
+  SmartArt text in PowerPoint. More scanned tables with broken or faint rules are found, and more tables that lie on
+  their side are turned. In PDFs, footnotes and bulleted lists are recognised more often, and brackets and English words
+  inside Hebrew lines keep their place. A handwritten page that lies on its side is read.
 - iPhone: the app looks and behaves like an iPhone app. A navigation bar with Back and Settings, a toolbar under each
   result (Copy all, Share, With image, More) with Apple's own symbols, and settings in groups with a check mark on the
   chosen row.
@@ -18,6 +28,8 @@
 - Phones: a document named with a date ("letter 3.12.2026") keeps the whole name when it is saved or shared.
 - Phones: the lines of a handwritten page are found faster. The network that finds them uses up to four of the phone's
   cores instead of one; the text is the same.
+
+See the [release notes](docs/release-notes/0.4.24.md).
 
 ## 0.4.23
 
