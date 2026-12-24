@@ -80,6 +80,17 @@ class SmokeApp(HeOCR):
         assert seconds <= allowed, (f"{name} took {seconds:.1f} s; allowed {allowed:.1f} s "
                                     f"({READ_LIMIT} x {MAC_READ_SECONDS[name]} s on the Mac x runner {self.slower:.1f})")
 
+    async def check_imported_read(self, name):
+        # The system's file picker starts its own processes, and on CI's few cores a read right behind it took about twice
+        # as long as the same read just before (4.9 and 9.7 s, 5.3 and 10.7 s, 8.0 and 14.3 s; 12-23 and 12-24). A read over
+        # its limit there is read once more without the picker; a reader that is really slow is over the limit again.
+        seconds, allowed = self.last[0].seconds, self.read_seconds(name)
+        if seconds > allowed:
+            print(f"HEOCR_IOS_READ_AGAIN {name}: {seconds:.1f} s behind the picker; allowed {allowed:.1f} s", flush=True)
+            path, shown, photo = self.source
+            await self.read(path, shown, photo=photo)
+        self.check_read(name)
+
     def measure_runner(self, first_read):
         measured = min(calibration_seconds() for _ in range(3))
         self.slower = max(1.0, measured / MAC_CALIBRATION_SECONDS)
@@ -282,7 +293,7 @@ class SmokeApp(HeOCR):
         for name, digest in expected.items():
             await self.import_file(FIXTURES / name)
             assert self.last[0].kind == "ok", name
-            self.check_read(name)
+            await self.check_imported_read(name)
             assert "ocr_photo_pieces" in self.doc.pages[0].flags, name
             assert "photo_detector:ppocrv5_mobile_det" in self.doc.components, name
             assert "orientation:orient-v1.onnx" in self.doc.components, name
@@ -399,7 +410,7 @@ class SmokeApp(HeOCR):
             assert self.last[0].routes == {"ocr": 1}
             assert "heocr_modern_measured" in str(self.last[0].used)
             assert "הדקלים" in self.doc.text
-            self.check_read("sample.png")
+            await self.check_imported_read("sample.png")
             await self.wait_for_text("הדקלים")
             print("HEOCR_IOS_IMAGE_OK", flush=True)
             self.copy()
@@ -411,14 +422,14 @@ class SmokeApp(HeOCR):
             pdf = FIXTURES / "garden.pdf"
             await self.import_file(pdf)
             assert self.last[0].routes == {"text_layer": 1}
-            self.check_read("garden.pdf")
+            await self.check_imported_read("garden.pdf")
             await self.wait_for_text("הדקלים")
             print("HEOCR_IOS_PDF_OK", flush=True)
 
             scan = FIXTURES / "garden-scan.pdf"
             await self.import_file(scan)
             assert self.last[0].routes == {"ocr": 1}
-            self.check_read("garden-scan.pdf")
+            await self.check_imported_read("garden-scan.pdf")
             await self.wait_for_text("הדקלים")
             print("HEOCR_IOS_SCANNED_PDF_OK", flush=True)
 
