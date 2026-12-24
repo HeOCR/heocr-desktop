@@ -35,15 +35,31 @@ PY
   camera_args=(-camera-back "imagefile:$frame" -camera-front "imagefile:$frame")
 fi
 # One emulator at a time: the previous step's emulator may still be shutting down, and adb would then
-# see two devices. Stop it and wait until adb lists none.
-for _ in $(seq 1 30); do
+# see two devices. Stop it and wait up to EMULATOR_CLOSE_WAIT seconds until adb lists none.
+EMULATOR_CLOSE_WAIT="${EMULATOR_CLOSE_WAIT:-300}"
+for _ in $(seq 1 $((EMULATOR_CLOSE_WAIT / 2))); do
   "$ADB" devices | grep -q "^emulator-" || break
   "$ADB" emu kill >/dev/null 2>&1 || true
   sleep 2
 done
 "$ADB" devices | grep -q "^emulator-" && { echo "an earlier emulator is still running"; "$ADB" devices; exit 1; }
 "$SDK/emulator/emulator" -avd "$AVD" -no-window -no-snapshot -no-audio -no-boot-anim ${camera_args[@]+"${camera_args[@]}"} > "dist/ui-smoke-emulator-$AVD.log" 2>&1 &
-trap '"$ADB" emu kill >/dev/null 2>&1 || true' EXIT  # one emulator at a time
+emulator_pid=$!
+# Leave only when this emulator's process has ended, so that the next run starts alone. A shutdown can hang
+# (12-24: still running 100 s after "emu kill"); then end this process itself, by its own id.
+close_emulator() {
+  local status=$? end=$((SECONDS + EMULATOR_CLOSE_WAIT))
+  trap - EXIT
+  "$ADB" emu kill >/dev/null 2>&1 || true
+  while kill -0 "$emulator_pid" 2>/dev/null && [ $SECONDS -lt $end ]; do sleep 1; done
+  if kill -0 "$emulator_pid" 2>/dev/null; then
+    echo "emulator $AVD did not close in ${EMULATOR_CLOSE_WAIT} s; ending its process"
+    kill -KILL "$emulator_pid" 2>/dev/null || true
+  fi
+  wait "$emulator_pid" 2>/dev/null || true
+  exit "$status"
+}
+trap close_emulator EXIT
 # A deadline on each wait: an emulator that never starts fails the step instead of the job's timeout.
 timeout 300 "$ADB" wait-for-device || { echo "emulator $AVD did not start"; tail -20 "dist/ui-smoke-emulator-$AVD.log"; exit 1; }
 echo "emulator $AVD: Android $("$ADB" shell getprop ro.build.version.release | tr -d '\r') (API $("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')), ABIs $("$ADB" shell getprop ro.product.cpu.abilist | tr -d '\r')"
