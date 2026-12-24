@@ -112,13 +112,13 @@
   },
   "heocr_wheel": {
     "version": "0.4.25",
-    "url": "https://github.com/HeOCR/heocr/tree/c92d163",
-    "sha256": "5c635cdefba9742d60e6615648e637e2bc67b43b052240c03e561eaf41d28b7d"
+    "url": "https://files.pythonhosted.org/packages/5f/95/5718ffbf7fb8c2696674ede41820dcae2f594ebe83232dd738991ff55e16/heocr-0.4.25-py3-none-any.whl",
+    "sha256": "c9ffeb806ab4a475584663736a63e59df5ba2eec60026702e6f6dece85137c44"
   },
   "heocr_mobile_wheel": {
     "version": "0.4.25",
-    "commit": "c92d163",
-    "sha256": "5c635cdefba9742d60e6615648e637e2bc67b43b052240c03e561eaf41d28b7d"
+    "commit": "02b9df6ef4c5b8e43d28a173343221d78de73831",
+    "sha256": "c9ffeb806ab4a475584663736a63e59df5ba2eec60026702e6f6dece85137c44"
   },
   "desktop_heocr_model_refs": {
     "modern": {
@@ -140,8 +140,8 @@
   },
   "heocr_line_readers": {
     "heocr_lines_modern": {
-      "revision": "0000000000000000000000000000000000000000",
-      "url": "https://huggingface.co/HeOCR/heocr-reader-modern/resolve/0000000000000000000000000000000000000000/heocr-reader-modern-v1.1.onnx",
+      "revision": "7ca65fcb8852730958cdcaa22084f0a135b40292",
+      "url": "https://huggingface.co/HeOCR/heocr-reader-modern/resolve/7ca65fcb8852730958cdcaa22084f0a135b40292/heocr-reader-modern-v1.1.onnx",
       "sha256": "e046c16fda0c3e34742eb8c97c26761621a1771e260a321ff3771068a0fe0a87",
       "size": 16933302,
       "bundled": true,
