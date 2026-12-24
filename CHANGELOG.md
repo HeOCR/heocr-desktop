@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phones: reading a page needs less memory at its peak, and the app holds much less between pages. The text is the same.
+
 ## 0.4.25
 
 Built on [HeOCR 0.4.25](https://github.com/HeOCR/heocr/tree/v0.4.25).
