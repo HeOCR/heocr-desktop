@@ -1,0 +1,1 @@
+An original phone photo is now read once. Until now, some photos came out with their text twice, or with an empty page after it. In Word files, light grey text is no longer dropped. OCR runs on your device.
