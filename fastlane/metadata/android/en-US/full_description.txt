@@ -6,7 +6,7 @@ HeOCR has no internet permission at all, so Android itself stops it from connect
 HOW TO USE IT
 • Photograph a page, pick a picture or open a file. You can also share a file to HeOCR from another app.
 • Copy the text, share it, or save it as a Word file or a text file.
-• Compare the text with the picture, side by side.
+• Compare the text with the picture of the page.
 
 WHAT IT READS
 • Photos and scans of printed pages: letters, forms, books and newspapers.

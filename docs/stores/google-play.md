@@ -6,10 +6,10 @@ Status (24 Dec 2026): prepared, nothing submitted. The developer account exists 
 
 - **Store listing**, in English (`en-US`) and Hebrew (`iw-IL`, Play's code for Hebrew), under `fastlane/metadata/android/<locale>/`:
   - title, short description (≤ 80 characters) and full description (≤ 4,000);
-  - icon (512 × 512), feature graphic (1024 × 500), three phone screenshots;
+  - icon (512 × 512), feature graphic (1024 × 500), five phone screenshots;
   - release notes for versionCode `42500` (0.4.25), under 500 characters.
   - CI checks the lengths.
-  - The screenshots (home, a reading of the invented sample page, settings) come from the 0.4.22 UI on the arm64 emulator, in English and in Hebrew. The home screen is out of date: it does not list Excel, PowerPoint and saved web pages, which 0.4.25 reads. New ones are needed before the listing is sent. The status bar is cropped off (1080 × 1854).
+  - The screenshots (home, a reading with a table, the text with the picture, sharing, settings) come from the signed 0.4.25 APK on the arm64 emulator, in English and in Hebrew, and show only the invented sample page. The status bar is cropped off (1080 × 1920). Google accepts 2 to 8, and asks for at least 4 at this size before it recommends an app.
 - **Release build:** CI builds `HeOCR-android-release.aab`, the Android App Bundle Play takes (artifact `heocr-android-release`).
   - CI builds it **unsigned**. A worker signs it with the **upload key** generated on the maintainer's Mac. Permissions: CAMERA only.
   - The bundle for Play has versionCode `42500`. It is `HeOCR-android-0.4.25-vc42500-play-upload.aab`, built from `main` at `4f939e1` and signed on 24 Dec 2026, 95,586,838 bytes, sha256 `66fbe230cca4fb9142d50f75e60c9e716d54b6f3725018c4e0c5500b29d37ec1`. No bundle with code `42200`, `42201` or `42202` may be uploaded.
