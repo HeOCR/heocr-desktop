@@ -111,14 +111,14 @@
     }
   },
   "heocr_wheel": {
-    "version": "0.4.24",
-    "url": "https://files.pythonhosted.org/packages/8d/c1/44ca8dc754f3939fcc25ce583ddaf97d9b6a36fbcda04400f489c34964e8/heocr-0.4.24-py3-none-any.whl",
-    "sha256": "f7360ace3ffce66d9307e922a74e6d7d020c8080fd37f3bfbe17e73293a5b0a4"
+    "version": "0.4.25",
+    "url": "https://files.pythonhosted.org/packages/5f/95/5718ffbf7fb8c2696674ede41820dcae2f594ebe83232dd738991ff55e16/heocr-0.4.25-py3-none-any.whl",
+    "sha256": "c9ffeb806ab4a475584663736a63e59df5ba2eec60026702e6f6dece85137c44"
   },
   "heocr_mobile_wheel": {
-    "version": "0.4.24",
-    "commit": "2bafecb209737199234f4cf732965bfc1d7cab36",
-    "sha256": "f7360ace3ffce66d9307e922a74e6d7d020c8080fd37f3bfbe17e73293a5b0a4"
+    "version": "0.4.25",
+    "commit": "02b9df6ef4c5b8e43d28a173343221d78de73831",
+    "sha256": "c9ffeb806ab4a475584663736a63e59df5ba2eec60026702e6f6dece85137c44"
   },
   "desktop_heocr_model_refs": {
     "modern": {
@@ -140,19 +140,19 @@
   },
   "heocr_line_readers": {
     "heocr_lines_modern": {
-      "revision": "569a601b9349deb7ed743b28cb3a5d204966f0a5",
-      "url": "https://huggingface.co/HeOCR/heocr-reader-modern/resolve/569a601b9349deb7ed743b28cb3a5d204966f0a5/heocr-reader-modern-v1.0.onnx",
-      "sha256": "e541e4b3c271e75876200eba6d406a6c955f9ed9206d99d72632ad549f9ebd18",
+      "revision": "7ca65fcb8852730958cdcaa22084f0a135b40292",
+      "url": "https://huggingface.co/HeOCR/heocr-reader-modern/resolve/7ca65fcb8852730958cdcaa22084f0a135b40292/heocr-reader-modern-v1.1.onnx",
+      "sha256": "e046c16fda0c3e34742eb8c97c26761621a1771e260a321ff3771068a0fe0a87",
       "size": 16933302,
       "bundled": true,
       "licence": "Apache-2.0",
       "notice": {
         "file": "NOTICE.heocr_lines_modern",
-        "sha256": "71e9e8232f7b93b39c7787a2731ee2acd3aca256defd9069eac6c25206ae7108"
+        "sha256": "f9f86c8eb91b08aca6a92bf4af0746989efbd142a07f51b3fa9a8dc263704e61"
       },
       "credits": {
         "file": "CREDITS.heocr_lines_modern.txt",
-        "sha256": "79119a28371edc8a914f7b666fe362044bf097594f802080a99ff3ddf23205ff"
+        "sha256": "047f58def15917a183ada746d6af8b370f823b35846c57cecac81d0336dd4073"
       },
       "license": {
         "file": "LICENSE.heocr_lines_modern",

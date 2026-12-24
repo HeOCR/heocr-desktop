@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## 0.4.25
+
+Built on [HeOCR 0.4.25](https://github.com/HeOCR/heocr/tree/v0.4.25).
+
+- Desktop and phones: an original iPhone photo no longer comes out with its text twice. Such a photo can hold a second,
+  smaller picture of the same view, and it was read as another page. Some Pixel photos got an extra empty page.
+- Desktop: upright handwritten pages are read faster. Up to four lines are read side by side, and a page that is surely
+  handwriting is no longer read as print first. A handwritten page that lies on its side or upside down can be read
+  as handwriting on ruled and squared paper too, and takes about 15% longer on average.
+- Scanned number tables in Hebrew start at the row names, on the right. Column names above the table belong to it, and a
+  name that wraps to a second line stays in one row.
+- PDFs: statistics tables without row lines keep each number in its own cell, and tables and pictures inside a form are
+  read in their place. Lines that the first reading of a scan skipped are read.
+- Word: light grey text is no longer dropped.
+- Desktop: the line reader for modern scans is now heocr-reader-modern v1.1, trained without the images of Rivok Labs'
+  benchmark. It is not a gain in accuracy.
+
+See the [release notes](docs/release-notes/0.4.25.md).
+
 ## 0.4.24
 
 Built on [HeOCR 0.4.24](https://github.com/HeOCR/heocr/tree/v0.4.24).
