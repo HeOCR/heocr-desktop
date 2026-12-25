@@ -39,7 +39,7 @@ The full handwriting readers are about 47 MB. The phones take an INT8 student di
 The TRAIN control checks the original manifest and image hashes, all 60 CTC tensor shapes, finite scores and two digests. Use Pillow 13.0.0 and the pinned decoder. The emulator reproduced the same logical strings on consecutive passes. The desktop ARM64 output digest differed even with identical input tensors. Refresh the output digest from the Android ARM64 bridge and pinned decoder after checking repeatability.
 
 1. In manifest order, call `line_pixels` at each of the three scales. Feed the contiguous little-endian float32 bytes into a single SHA-256 in order.
-2. Decode each original image through the Android bridge and the released decoder. Hash the UTF-8 bytes of `json.dumps(texts, ensure_ascii=False, separators=(",", ":"))` for the ordered list of logical strings.
+2. Decode each original image through the Android bridge and the released decoder. Hash the UTF-8 bytes of `json.dumps(texts, ensure_ascii=False, separators=(",", ":"))` for the ordered list of logical strings. Order them with `logical_left_to_right`, as the check does: the digest was recorded that way, though the app shows its lines in `logical_with_order`.
 
 ## Measure a candidate on an arm64 emulator
 

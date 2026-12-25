@@ -1,11 +1,13 @@
 """Optional Android parity check with the separately supplied TRAIN control."""
 
+import copy
 import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from heocr.ocr.bidi import logical_left_to_right
 from heocr.ocr.handwriting_reader import SCALES, line_pixels
 
 from heocr_desktop import engine
@@ -27,7 +29,10 @@ def check_train_smoke(directory: Path) -> None:
     device.prepare()
     assert engine.mobile_handwriting_available()
     factory, _ = engine._mobile_handwriting
-    reader = factory()
+    reader = copy.copy(factory())
+    # The digest is of the network and the decoder, and was recorded in this order. test_mobile_handwriting.py checks the
+    # order that people see.
+    reader.logical = logical_left_to_right
     inputs = hashlib.sha256()
     decodes = []
 

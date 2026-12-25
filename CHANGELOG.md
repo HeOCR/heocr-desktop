@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Phones: reading a page needs less memory at its peak, and the app holds much less between pages. The text is the same.
+- Phones: in handwriting, a full stop, question mark or number that ends a line stays at its end. It used to come out at the
+  start of the line.
 
 ## 0.4.25
 

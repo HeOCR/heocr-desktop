@@ -11,7 +11,7 @@ import weakref
 from functools import lru_cache
 
 import numpy as np
-from heocr.ocr.bidi import logical_left_to_right
+from heocr.ocr.bidi import logical_left_to_right, logical_with_order
 from heocr.ocr.handwriting_reader import HandwritingLineReader, load_alphabet, load_priors
 
 from heocr_desktop import engine
@@ -40,6 +40,11 @@ def configure(runtime, bridge, resources):
 PAGE_SCALES = (1.0,)  # whole pages read each line at one width (a third of the time; CER on Pinkas DEV: 27.94 vs 28.00)
 
 
+def hebrew_order(visual):
+    """The line's text as it is written: a sign or number that ends a Hebrew line stays at its end."""
+    return logical_with_order(visual)[0]
+
+
 def page_reader(line_reader):
     """The line reader for whole pages: the same session and decoder, reading one width view per line.
 
@@ -60,11 +65,11 @@ class MobileReader(HandwritingLineReader):
         with path.open("rb") as model:
             if hashlib.file_digest(model, "sha256").hexdigest() != model_pin:
                 raise ValueError("Mobile handwriting model differs from its pin")
-        self.logical = logical_left_to_right
+        self.logical = hebrew_order  # for the finished line only: the word list below keeps the order it is looked up in
         self.chars = ["", *load_alphabet(
             bundled_models / "heocr_lines_handwriting.alphabet.json", alphabet_pin)]
         self.char_lm, self.word_prior = load_priors(
-            bundled_models / "heocr_lines_handwriting.priors.json.gz", self.logical, priors_pin)
+            bundled_models / "heocr_lines_handwriting.priors.json.gz", logical_left_to_right, priors_pin)
         if len(self.chars) != 55:
             raise ValueError("Mobile handwriting model requires 55 CTC classes")
 
