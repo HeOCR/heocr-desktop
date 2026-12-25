@@ -44,6 +44,8 @@ static Reader *open_session(const char *path, int threads, char *error, size_t s
         || failed(api, api->AddSessionConfigEntry(options, "session.intra_op.allow_spinning", "0"), error, size)
         || failed(api, api->SetInterOpNumThreads(options, 1), error, size)
         || failed(api, api->SetSessionGraphOptimizationLevel(options, ORT_DISABLE_ALL), error, size)
+        /* No arena: it keeps the largest page's and every new line width's memory until the session closes. */
+        || failed(api, api->DisableCpuMemArena(options), error, size)
         || failed(api, api->CreateSession(reader->env, path, options, &reader->session), error, size)
         || failed(api, api->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &reader->memory), error, size);
     if (options) api->ReleaseSessionOptions(options);
