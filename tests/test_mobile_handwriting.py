@@ -1,4 +1,5 @@
 """Offline Android/iPhone settings, model pins and HeOCR routing."""
+import ctypes
 import hashlib
 import json
 from dataclasses import replace
@@ -7,13 +8,15 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import heocr
+import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 from heocr.models import bundled_dir
 from heocr.ocr import handwriting_lines, tesseract
+from heocr.ocr.bidi import display
 
 from heocr_desktop import engine, models
-from heocr_mobile import ios_tesseract, preferences, screens
+from heocr_mobile import handwriting, ios_tesseract, preferences, screens
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -168,3 +171,38 @@ def test_mobile_first_pass(tmp_path, monkeypatch, text):
         assert not result.doc.text.strip()
         assert not result.doc.pages[0].signals.get("handwriting_auto_line", {}).get("chosen")
     assert engine._hook_state.mobile_handwriting is None
+
+
+@pytest.mark.parametrize("platform", ["android", "ios"])
+@pytest.mark.parametrize("text", [
+    "שלום לכולם.",
+    "מה שלומך היום?",
+    "נשאר לשלם 3806 שקל עד 13.10.2026",
+    "חדר 109, קומה 1",
+    "3 ילדים באו.",
+    "שלום לכולם",
+])
+def test_signs_and_numbers_stay_at_their_end_of_the_line(monkeypatch, platform, text):
+    """The whole phone reader but its network: the characters as seen on paper go in as scores, the written text comes out."""
+    seen = display(text)
+    chars = ["", *json.loads((bundled_dir() / "heocr_lines_handwriting.alphabet.json").read_bytes())]
+
+    def run(session, pixels, width, scores, error, size):
+        frames = np.full((width // 4, len(chars)), -20, dtype=np.float32)
+        frames[:, 0] = -0.01
+        for i, char in enumerate(seen):
+            frames[2 * i + 1, 0], frames[2 * i + 1, chars.index(char)] = -20, -0.01
+        ctypes.memmove(scores, frames.ctypes.data, frames.nbytes)
+        return 0
+
+    native = Mock()
+    native.heocr_hw_open.return_value = 1
+    native.heocr_hw_run.side_effect = run
+    monkeypatch.setattr(handwriting.ctypes, "CDLL", lambda path: native)
+    directory = ROOT / platform / "handwriting"
+    pins = json.loads((directory / "pins.json").read_bytes())
+    reader = handwriting.MobileReader(Path("runtime"), Path("bridge"), directory, pins["model_sha256"],
+                                      pins["alphabet_sha256"], pins["priors_sha256"], bundled_dir())
+    line = Image.new("L", (1200, 64), 255)
+    assert reader.read(line)[0] == text
+    assert handwriting.page_reader(reader).read(line)[0] == text
