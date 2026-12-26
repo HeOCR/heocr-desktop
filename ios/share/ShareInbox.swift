@@ -4,7 +4,8 @@ import UniformTypeIdentifiers
 enum ShareInbox {
     static let maxBytes = 200 * 1024 * 1024
     static let typeKeys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
-    static let word = UTType("org.openxmlformats.wordprocessingml.document")!
+    static let office = ["org.openxmlformats.wordprocessingml.document", "org.openxmlformats.spreadsheetml.sheet",
+                         "org.openxmlformats.presentationml.presentation"].compactMap { UTType($0) }
 
     enum ImportError: Error {
         case unsupportedFile
@@ -13,11 +14,18 @@ enum ShareInbox {
     }
 
     static func supports(_ type: UTType) -> Bool {
-        type.conforms(to: .image) || type.conforms(to: .pdf) || type.conforms(to: word)
+        type.conforms(to: .image) || type.conforms(to: .pdf) || type.conforms(to: .html)
+            || office.contains(where: type.conforms(to:))
+    }
+
+    /// An app can offer a document with an HTML copy of its text beside it: the document comes first.
+    static func offered(by provider: NSItemProvider) -> UTType? {
+        let types = provider.registeredTypeIdentifiers.compactMap { UTType($0) }.filter(supports)
+        return types.first { !$0.conforms(to: .html) } ?? types.first
     }
 
     static func save(_ provider: NSItemProvider, to inbox: URL, completion: @escaping (Result<Void, Error>) -> Void) {
-        if let type = provider.registeredTypeIdentifiers.compactMap({ UTType($0) }).first(where: supports) {
+        if let type = offered(by: provider) {
             // The URL is borrowed for the duration of the callback.
             provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, error in
                 completion(Result {
