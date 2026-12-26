@@ -27,6 +27,16 @@ ROOT = Path(__file__).resolve().parents[1]
 PINS = ROOT / "tesseract" / "pins.json"
 UA = {"User-Agent": "research-crawler/1.0"}
 sys.path.insert(0, str(ROOT / "scripts"))
+# Changes to heocr/ocr/tesseract.py that keep the commands and the TSV and hOCR that ios_tesseract.py answers to:
+# (from, to): (SHA-256 before, SHA-256 after).
+REVIEWED_TRANSPORTS = {
+    # The runner hook and the tessdata cache.
+    ("0.4.15", "0.4.16"): ("63bb72ed4004f78eb131ba4c7cac0701f2e9f433b4e2aafd9e2681ee61fb6da1",
+                           "09a55993ffc791136554c499218a97bbd89bd58a1ab25b29da92c154191cf77d"),
+    # An own error class for a Tesseract that is missing or does not start.
+    ("0.4.25", "0.4.27"): ("09a55993ffc791136554c499218a97bbd89bd58a1ab25b29da92c154191cf77d",
+                           "df7332b08143fa07268e19ce42a082a71903cf8e128aa2e8193bc23055322e23"),
+}
 
 
 def fetch(url: str) -> bytes:
@@ -173,11 +183,8 @@ def main() -> None:
     # Checks that need a person: nothing is written until they pass.
     transport = "https://raw.githubusercontent.com/HeOCR/heocr/v{}/src/heocr/ocr/tesseract.py"
     before, after = fetch(transport.format(old)), fetch(transport.format(new))
-    # The reviewed 0.4.16 runner hook and tessdata cache keep command construction intact.
-    # Require the exact reviewed source in the tag and the wheel.
-    reviewed = (old == "0.4.15" and new == "0.4.16"
-                and sha256(before) == "63bb72ed4004f78eb131ba4c7cac0701f2e9f433b4e2aafd9e2681ee61fb6da1"
-                and sha256(after) == "09a55993ffc791136554c499218a97bbd89bd58a1ab25b29da92c154191cf77d")
+    # Each reviewed change needs the exact reviewed source in both tags and in the wheel.
+    reviewed = REVIEWED_TRANSPORTS.get((old, new)) == (sha256(before), sha256(after))
     if (before != after and not reviewed) or archive.read("heocr/ocr/tesseract.py") != after:
         sys.exit(f"heocr/ocr/tesseract.py changed from {old} to {new}: review src/heocr_mobile/ios_tesseract.py first")
     refs = pins["desktop_heocr_model_refs"]  # the revisions the build uses, over heocr_models (assemble_resources.py)

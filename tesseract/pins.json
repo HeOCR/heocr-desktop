@@ -111,14 +111,14 @@
     }
   },
   "heocr_wheel": {
-    "version": "0.4.25",
-    "url": "https://files.pythonhosted.org/packages/5f/95/5718ffbf7fb8c2696674ede41820dcae2f594ebe83232dd738991ff55e16/heocr-0.4.25-py3-none-any.whl",
-    "sha256": "c9ffeb806ab4a475584663736a63e59df5ba2eec60026702e6f6dece85137c44"
+    "version": "0.4.27",
+    "url": "https://files.pythonhosted.org/packages/d2/64/151cc83cb692899123d45369a982b860e929f3fc3ae8a86ec288a0294fa7/heocr-0.4.27-py3-none-any.whl",
+    "sha256": "37556e4a04cc369099dbb0f4d38eab55bb3f03d4ee39cd2cc682b2026e89ac15"
   },
   "heocr_mobile_wheel": {
-    "version": "0.4.25",
-    "commit": "02b9df6ef4c5b8e43d28a173343221d78de73831",
-    "sha256": "c9ffeb806ab4a475584663736a63e59df5ba2eec60026702e6f6dece85137c44"
+    "version": "0.4.27",
+    "commit": "8e1b1e186c5b37562d81da2cd3d1fe01e97a0815",
+    "sha256": "37556e4a04cc369099dbb0f4d38eab55bb3f03d4ee39cd2cc682b2026e89ac15"
   },
   "desktop_heocr_model_refs": {
     "modern": {
@@ -188,7 +188,7 @@
       "licence": "Apache-2.0",
       "notice": {
         "file": "NOTICE.heocr_lines_handwriting",
-        "sha256": "852d6d56656ea5aeccf6d3a6f8beffb691b5ccd1a0691da8d014f66702888853"
+        "sha256": "725b3f9a975f6fe686e07b9fbcf5641dacd6c27d8545331a7e450768ab4328d1"
       },
       "license": {
         "file": "LICENSE.heocr_lines_handwriting",
