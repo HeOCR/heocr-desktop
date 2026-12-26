@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- iPhone: Excel and PowerPoint files and saved web pages can be sent to HeOCR from the share sheet of other apps, like
+  PDF and Word files.
+
 ## 0.4.27
 
 Built on [HeOCR 0.4.27](https://github.com/HeOCR/heocr/tree/v0.4.27). It also brings what is new in 0.4.26, which had no app release.
