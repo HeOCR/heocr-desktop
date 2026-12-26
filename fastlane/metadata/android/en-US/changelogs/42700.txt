@@ -1,0 +1,1 @@
+In handwriting, a full stop or number at the end of a line stays at its end. Text in columns, scanned tables and lists of numbers are read in a better order. PDF pages with long lists or large tables are read much faster. The app needs less memory. OCR runs on your device.

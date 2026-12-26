@@ -2,9 +2,21 @@
 
 ## Unreleased
 
+## 0.4.27
+
+Built on [HeOCR 0.4.27](https://github.com/HeOCR/heocr/tree/v0.4.27). It also brings what is new in 0.4.26, which had no app release.
+
+- Desktop: phone photos of modern print are read by HeOCR's own line reader, which used to read mostly scans.
+- Desktop and phones: in handwriting, a full stop, question mark or number that ends a line stays at its end. It used to
+  come out at the start of the line.
 - Phones: reading a page needs less memory at its peak, and the app holds much less between pages. The text is the same.
-- Phones: in handwriting, a full stop, question mark or number that ends a line stays at its end. It used to come out at the
-  start of the line.
+- Text in columns: short texts side by side are read one after the other. The line at the foot of a two-column scan is read last.
+- Scanned tables: rows piled into one are read again, each in its own row, and more number tables in Hebrew start at the right.
+- Lists of numbers on scans: more of them are read from the right, and fewer numbers are joined.
+- PDFs: a poor hidden text layer with every Hebrew word reversed is recognized more often, and the page is read with OCR
+  instead. Pages with long lists or large statistics tables are read much faster. Fewer round brackets face the wrong way.
+
+See the [release notes](docs/release-notes/0.4.27.md).
 
 ## 0.4.25
 
