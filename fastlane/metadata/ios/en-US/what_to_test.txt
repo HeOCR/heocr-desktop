@@ -1,1 +1,1 @@
-An original iPhone photo is now read once. Until now, the text of some photos came out twice. Choose one photo of a printed page from your photo library, and check that its text appears once. Also try the new design: swipe from the edge to go back, and share the result.
+In handwriting, a full stop or number at the end of a line now stays at its end. The app also needs less memory. Read a handwritten page with a few sentences, and check that each line ends as you wrote it. Then read a long PDF, and check that the app stays open to the last page.
