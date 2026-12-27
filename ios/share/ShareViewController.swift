@@ -75,8 +75,8 @@ final class ShareViewController: UIViewController {
     }
 
     private func showError() {
-        message.text = local("Couldn’t save this file. Choose a PDF, Word document or image under 200 MB.",
-                             "לא הצלחנו לשמור את הקובץ. בחרו תמונה או קובץ PDF או Word שגודלו עד 200 מגה־בייט.")
+        message.text = local("Couldn’t save this file. Choose a PDF, a Word, Excel or PowerPoint file, a saved web page or an image, up to 200 MB.",
+                             "לא הצלחנו לשמור את הקובץ. בחרו תמונה, קובץ PDF,‏ Word,‏ Excel או PowerPoint, או דף אינטרנט שמור, בגודל של עד 200 מגה־בייט.")
         action.isEnabled = false
         cancel.isEnabled = true
     }
