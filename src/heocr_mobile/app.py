@@ -715,11 +715,18 @@ class HeOCR(toga.App):
         try:
             cache = Path(self.paths.cache)
             cache.mkdir(parents=True, exist_ok=True)
-            with TemporaryDirectory(prefix="heocr-import-", dir=cache) as work:
-                document = await asyncio.to_thread(device.receive_shared_document, Path(work))
-                if document is not None:
+            # Every document that waits is read, oldest first, and kept in the saved readings. One that needs the user
+            # (a problem screen), or going Home, leaves the rest for the next visit.
+            while True:
+                with TemporaryDirectory(prefix="heocr-import-", dir=cache) as work:
+                    document = await asyncio.to_thread(device.receive_shared_document, Path(work))
+                    if document is None:
+                        return
                     selected, receipt = document
                     await self.read_ios_document(selected, receipt=receipt)
+                if (self.screen != "result" or self.reading is not None
+                        or device.controller(self).presentedViewController is not None):
+                    return
         finally:
             self.ios_importing = False
 

@@ -212,7 +212,9 @@ class SmokeApp(HeOCR):
             self.share_in(RESOURCES / "sample" / "sample.png", "again.png")
             await self.until(lambda: len(self.results) == 2, "one more share", allowed)
             assert self.results == ["after-home.pdf", "again.png"], self.results
-        assert not list(ios_device.share_inbox().iterdir()) and not self.busy()
+        # After the last result, the app looks once more for a waiting document.
+        await self.until(lambda: not self.busy(), "the app is free again", 12)
+        assert not list(ios_device.share_inbox().iterdir())
 
     async def share_result(self, kind):
         activity = ios_device.UIActivity

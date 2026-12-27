@@ -125,3 +125,37 @@ def test_iphone_a_share_waits_for_a_stopped_import(monkeypatch, tmp_path):
 
     asyncio.run(scene())
     assert len(received) == 1
+
+
+@pytest.mark.parametrize("ends, expected, left", (
+    (("result", "result", "result"), ["1.pdf", "2.pdf", "3.pdf"], []),
+    (("result", "problem", "result"), ["1.pdf", "2.pdf"], ["3.pdf"]),
+    (("home", "result", "result"), ["1.pdf"], ["2.pdf", "3.pdf"]),
+))
+def test_iphone_shared_documents_are_read_one_after_another(monkeypatch, tmp_path, ends, expected, left):
+    """Several documents shared before the app was opened: all in one visit, until one needs the user or Home stops it."""
+    app, module, *_ = phone(monkeypatch, tmp_path)
+    monkeypatch.setattr(module, "IOS", True)
+    app.ios_importing = False
+    waiting, seen, screens = ["1.pdf", "2.pdf", "3.pdf"], [], list(ends)
+    monkeypatch.setattr(module.device, "controller", lambda _: SimpleNamespace(presentedViewController=None), raising=False)
+
+    def receive(folder):
+        if not waiting:
+            return None
+        inbox = tmp_path / "inbox" / waiting[0]
+        inbox.mkdir(parents=True)
+        (inbox / waiting[0]).write_text("invented")
+        (folder / waiting[0]).write_text("invented")
+        return folder / waiting[0], inbox / waiting.pop(0)
+
+    async def read(path, name, shared=False):
+        assert shared and path.read_text() == "invented"
+        seen.append(name)
+        app.screen = screens.pop(0)
+
+    monkeypatch.setattr(module.device, "receive_shared_document", receive, raising=False)
+    monkeypatch.setattr(app, "read", read)
+    asyncio.run(app.read_ios_share())
+    assert seen == expected and waiting == left and not app.ios_importing
+    assert not list((tmp_path / "inbox").iterdir())
