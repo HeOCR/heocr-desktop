@@ -58,12 +58,14 @@ class SmokeApp(HeOCR):
 
     def startup(self):
         self.results = []  # the names of the documents whose result was shown, in order
+        self.reads = []  # their readings
         super().startup()
         self.loop.create_task(self.exercise())
 
     def show(self, page, screen):
         if screen == "result":
             self.results.append(self.result_name)
+            self.reads.append(self.last[0])
         super().show(page, screen)
 
     def read_seconds(self, name):
@@ -162,14 +164,16 @@ class SmokeApp(HeOCR):
         assert not phone.isIdleTimerDisabled(), "the screen is still held on after the reading"
         await self.wait_for_dismissal()
 
-    async def shared_result(self, name, expected_route):
-        # The warm-up: the shared photo is the first read after a cold start; a slow CI simulator took ~25 s.
-        deadline = time.monotonic() + 180
-        while self.result_name != name:
-            if time.monotonic() > deadline:
-                raise AssertionError("Shared document did not reach the result")
-            await asyncio.sleep(.2)
-        assert self.last[0].routes == {expected_route: 1} and "הדקלים" in self.doc.text
+    async def shared_before_launch(self):
+        # The Swift item-provider checks staged a photo and a PDF in the installed App Group: one visit reads both, oldest
+        # first. The photo is the first read after a cold start; a slow CI simulator took ~25 s.
+        await self.until(lambda: len(self.results) == 2, "the two documents shared before launch", 180)
+        assert self.results == ["garden-photo.png", "garden.pdf"], self.results
+        assert [read.routes for read in self.reads] == [{"ocr": 1}, {"text_layer": 1}], self.reads
+        assert all("הדקלים" in read.doc.text for read in self.reads)
+        inbox = ios_device.share_inbox()
+        assert inbox is not None and not list(inbox.iterdir())
+        return self.reads[0].seconds
 
     def share_in(self, file, name):
         """What the Share extension leaves in the inbox, and the return to the app that follows."""
@@ -374,16 +378,7 @@ class SmokeApp(HeOCR):
 
     async def exercise(self):
         try:
-            # The Swift item-provider checks staged these in the installed App Group.
-            await self.shared_result("garden-photo.png", "ocr")
-            first_read = self.last[0].seconds
-            inbox = ios_device.share_inbox()
-            assert inbox is not None
-            assert [path.name for path in inbox.glob("*/*")] == ["garden.pdf"]
-            ObjCClass("NSNotificationCenter").defaultCenter.postNotificationName_object_(
-                "UIApplicationDidBecomeActiveNotification", None)
-            await self.shared_result("garden.pdf", "text_layer")
-            assert not list(inbox.iterdir())
+            first_read = await self.shared_before_launch()
             print("HEOCR_IOS_SHARED_IN_OK", flush=True)
             self.measure_runner(first_read)
             await self.shares_take_turns()
