@@ -3,7 +3,7 @@
 ## Unreleased
 
 - iPhone: Excel and PowerPoint files and saved web pages can be sent to HeOCR from the share sheet of other apps, like
-  PDF and Word files.
+  PDF and Word files. Documents shared before HeOCR is opened are all read in one visit, and kept in the saved readings.
 
 ## 0.4.27
 
