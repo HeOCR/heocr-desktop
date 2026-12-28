@@ -210,6 +210,17 @@ def open_in_browser(activity, url):
     UIApplication.sharedApplication.openURL_options_completionHandler_(NSURL.URLWithString_(url), {}, None)
 
 
+def write_mail(activity, url):
+    """Open a mailto: letter in the mail app. With none installed, iOS itself says so."""
+    open_in_browser(activity, url)
+    return True
+
+
+def system():
+    """The system and the processor type for a problem report. platform.machine() is the model on an iPhone, so it stays out."""
+    return f"{UIDevice.currentDevice.systemName} {UIDevice.currentDevice.systemVersion} arm64"
+
+
 def copy_text(text):
     ObjCClass("UIPasteboard").generalPasteboard.string = text
 

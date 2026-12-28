@@ -1,7 +1,7 @@
 """Report a problem: a letter that opens in the person's own mail program. They read it, fill it in and send it themselves.
 
 It starts with the app's version, the system and three questions. Nothing of a document goes in: no text, no file name and
-no path. That is why this module takes only a language and a version.
+no path. That is why this module takes only a language, a version and, on phones, the system's name.
 """
 
 from __future__ import annotations
@@ -27,8 +27,8 @@ def system() -> str:
     return f"macOS {mac} {platform.machine()}" if mac else f"{platform.system()} {platform.release()} {platform.machine()}"
 
 
-def letter(language: str, version: str) -> str:
+def letter(language: str, version: str, on: str | None = None) -> str:
     """The mailto: address of the letter. Windows takes about 2,000 characters, and a Hebrew letter costs six."""
     subject, lines = _LETTER["en" if language == "en" else "he"]
-    body = "\r\n".join((*lines, "", f"HeOCR {version}", system()))
+    body = "\r\n".join((*lines, "", f"HeOCR {version}", on or system()))
     return f"mailto:{EMAIL}?subject={quote(subject, safe='')}&body={quote(body, safe='')}"

@@ -229,6 +229,7 @@ Sections are headed by a mono label (12, muted). Privacy: lock icon and the stat
 | `heocr:share` | Result | Opens the system share sheet with the text |
 | `heocr:open-saved` | Saved toast | Opens the saved file |
 | `heocr:diagnostics` | Sheet, About | Copies the technical details, shows the toast |
+| `heocr:report` | About | Opens a letter to the HeOCR team in the phone's mail app; a toast when there is none |
 | `heocr:licences` | About | Shows the full licence list |
 | `heocr:retry` | Partly done | Reads the same file again from the start |
 | `heocr:next` | Problem states | The primary step for that state (see 8.11) |
