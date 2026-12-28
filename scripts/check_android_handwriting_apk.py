@@ -47,7 +47,7 @@ def check_apk(path):
             for archive, name, pin in (
                 (code, GRAPH + "reader.ort", "model_sha256"),
                 (wheel, MODELS + "alphabet.json", "alphabet_sha256"),
-                (wheel, MODELS + "priors.json.gz", "priors_sha256"),
+                (code, GRAPH + "priors.json.gz", "priors_sha256"),
             ):
                 if hashlib.sha256(archive.read(name)).hexdigest() != pins[pin]:
                     raise ValueError(f"Handwriting APK entry differs from its pin: {name}")

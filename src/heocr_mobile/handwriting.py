@@ -19,7 +19,8 @@ from heocr_desktop import engine
 
 def configure(runtime, bridge, resources):
     pins_path = resources / "pins.json"
-    if not all(path.is_file() for path in (runtime, bridge, pins_path, resources / "reader.ort")):
+    files = (runtime, bridge, pins_path, resources / "reader.ort", resources / "priors.json.gz")
+    if not all(path.is_file() for path in files):
         return
     pins = json.loads(pins_path.read_bytes())
 
@@ -68,8 +69,8 @@ class MobileReader(HandwritingLineReader):
         self.logical = hebrew_order  # for the finished line only: the word list below keeps the order it is looked up in
         self.chars = ["", *load_alphabet(
             bundled_models / "heocr_lines_handwriting.alphabet.json", alphabet_pin)]
-        self.char_lm, self.word_prior = load_priors(
-            bundled_models / "heocr_lines_handwriting.priors.json.gz", logical_left_to_right, priors_pin)
+        # The priors this graph was tested with. heocr's own copy belongs to its desktop reader.
+        self.char_lm, self.word_prior = load_priors(resources / "priors.json.gz", logical_left_to_right, priors_pin)
         if len(self.chars) != 55:
             raise ValueError("Mobile handwriting model requires 55 CTC classes")
 

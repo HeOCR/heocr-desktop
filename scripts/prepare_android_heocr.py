@@ -19,6 +19,9 @@ from assemble_resources import JNILIBS, MOBILE_RESOURCES, PINS, ROOT, heocr_whee
 PHOTO_RUNTIME = json.loads((ROOT / "android/photo-runtime-pins.json").read_text("utf-8"))
 PHOTO_MODELS = PHOTO_RUNTIME["models"]
 TABLE_DETECTOR = "heocr/models_data/scan_tables.onnx"
+HANDWRITING_FILES = ("reader.ort", "priors.json.gz", "pins.json")
+# The phones carry the priors their own reader was tested with, and heocr's reader is left out: its priors go too.
+DESKTOP_PRIORS = "heocr/models_data/heocr_lines_handwriting.priors.json.gz"
 TABLE_FILES = ("scan_tables.ort", "table_reader.ort", "pins.json")
 
 
@@ -69,7 +72,7 @@ def stage(output=ROOT / "build" / "android-wheels", *, source=None) -> None:
         with zipfile.ZipFile(temporary, "w") as android:
             for member in original.infolist():
                 name = member.filename
-                if name == record_path:
+                if name in (record_path, DESKTOP_PRIORS):
                     continue
                 if (name.startswith("heocr/models_data/") and name.endswith(".onnx")
                         and name.rsplit("/", 1)[-1].removesuffix(".onnx") not in PHOTO_MODELS
@@ -124,14 +127,16 @@ def stage_photo_models(wheel, target):
 
 
 def stage_handwriting_model(resources, *, prefix):
-    """Stage the platform's ORT graph and check its content hash."""
+    """Stage the platform's ORT graph and its decoder priors, and check their hashes."""
     target = resources / "models/handwriting"
     source = ROOT / prefix / "handwriting"
     pins = json.loads((source / "pins.json").read_text("utf-8"))
     if sha256(source / "reader.ort") != pins["model_sha256"]:
         raise ValueError(f"{prefix} handwriting model differs from its pin")
+    if sha256(source / "priors.json.gz") != pins["priors_sha256"]:
+        raise ValueError(f"{prefix} handwriting priors differ from their pin")
     target.mkdir(parents=True, exist_ok=True)
-    for name in ("reader.ort", "pins.json"):
+    for name in HANDWRITING_FILES:
         shutil.copyfile(source / name, target / name)
     licences = resources / "licenses"
     licences.mkdir(parents=True, exist_ok=True)
@@ -179,7 +184,7 @@ def stage_handwriting():
     target = MOBILE_RESOURCES / "models" / "handwriting"
     libraries = [jni / name for name in ("libonnxruntime.so", "libheocr_handwriting.so")]
     if not any(path.is_file() for path in libraries):
-        for name in ("reader.ort", "pins.json"):
+        for name in HANDWRITING_FILES:
             (target / name).unlink(missing_ok=True)
         for name in TABLE_FILES:
             (MOBILE_RESOURCES / "models" / "tables" / name).unlink(missing_ok=True)

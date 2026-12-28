@@ -2,6 +2,7 @@
 import ctypes
 import hashlib
 import json
+import shutil
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -34,8 +35,9 @@ def test_platform_graph_and_released_decoder(platform, expected_size, expected_p
         assert pins["source_onnx_sha256"] == "69533587daabe4a47a522c4ef29e09fe48daedf054961b9d819b261010ac9b73"
     assert graph.stat().st_size == expected_size
     assert hashlib.sha256(graph.read_bytes()).hexdigest() == pins["model_sha256"] == expected_pin
-    for key, suffix in (("alphabet", "alphabet.json"), ("priors", "priors.json.gz")):
-        asset = bundled_dir() / f"heocr_lines_handwriting.{suffix}"
+    # heocr's own priors may change with its desktop reader; the phones keep the ones their graphs were tested with.
+    for key, asset in (("alphabet", bundled_dir() / "heocr_lines_handwriting.alphabet.json"),
+                       ("priors", directory / "priors.json.gz")):
         assert hashlib.sha256(asset.read_bytes()).hexdigest() == pins[f"{key}_sha256"]
 
 
@@ -182,7 +184,7 @@ def test_mobile_first_pass(tmp_path, monkeypatch, text):
     "3 ילדים באו.",
     "שלום לכולם",
 ])
-def test_signs_and_numbers_stay_at_their_end_of_the_line(monkeypatch, platform, text):
+def test_signs_and_numbers_stay_at_their_end_of_the_line(monkeypatch, tmp_path, platform, text):
     """The whole phone reader but its network: the characters as seen on paper go in as scores, the written text comes out."""
     seen = display(text)
     chars = ["", *json.loads((bundled_dir() / "heocr_lines_handwriting.alphabet.json").read_bytes())]
@@ -201,8 +203,13 @@ def test_signs_and_numbers_stay_at_their_end_of_the_line(monkeypatch, platform, 
     monkeypatch.setattr(handwriting.ctypes, "CDLL", lambda path: native)
     directory = ROOT / platform / "handwriting"
     pins = json.loads((directory / "pins.json").read_bytes())
+    # A heocr whose own decoder priors are other ones, as when its desktop reader changes: the phones never read them.
+    engine_models = tmp_path / "models_data"
+    engine_models.mkdir()
+    shutil.copy(bundled_dir() / "heocr_lines_handwriting.alphabet.json", engine_models)
+    (engine_models / "heocr_lines_handwriting.priors.json.gz").write_bytes(b"another reader's priors")
     reader = handwriting.MobileReader(Path("runtime"), Path("bridge"), directory, pins["model_sha256"],
-                                      pins["alphabet_sha256"], pins["priors_sha256"], bundled_dir())
+                                      pins["alphabet_sha256"], pins["priors_sha256"], engine_models)
     line = Image.new("L", (1200, 64), 255)
     assert reader.read(line)[0] == text
     assert handwriting.page_reader(reader).read(line)[0] == text

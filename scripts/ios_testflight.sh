@@ -113,9 +113,12 @@ if not engine.is_file() or BytesParser().parsebytes(engine.read_bytes())["Versio
 resources = app / "app/heocr_mobile/resources"
 model = resources / "models/handwriting/reader.ort"
 graph_pin = Path(project).parent / "ios/handwriting/pins.json"
-digest = json.loads(graph_pin.read_bytes())["model_sha256"]
-if not model.is_file() or hashlib.sha256(model.read_bytes()).hexdigest() != digest:
+pins = json.loads(graph_pin.read_bytes())
+if not model.is_file() or hashlib.sha256(model.read_bytes()).hexdigest() != pins["model_sha256"]:
     sys.exit("The archive does not contain the pinned mobile handwriting graph.")
+priors = model.with_name("priors.json.gz")
+if not priors.is_file() or hashlib.sha256(priors.read_bytes()).hexdigest() != pins["priors_sha256"]:
+    sys.exit("The archive does not contain the pinned handwriting priors.")
 with open(options, "wb") as stream:
     plistlib.dump({"method": "app-store-connect", "destination": "upload", "teamID": identity.team_id or "DRYRUNONLY",
                    "signingStyle": "automatic", "testFlightInternalTestingOnly": True,
