@@ -12,7 +12,7 @@ Android uses the **v1.4A QAT INT8 student**. HeOCR distilled a regular-stride co
 
 On an API 35 ARM64 emulator with two virtual CPUs, native inference took 4.47 seconds per line at the median and 6.73 seconds at p95. This run used the v0.4.16 native libraries with the new graph, 20 warmup lines and 20 timed lines. Timings sum three width views and exclude preprocessing and beam decoding. Emulator load affects the result. Measure on a handset for device latency.
 
-The released HeOCR decoder converts each line crop to Pillow grayscale and resizes it with bilinear sampling to height 64. The input is ink-high float32, and widths are aligned to four pixels and clamped to 4–2048. The decoder uses width scales `1.0`, `0.9`, `1.1` in that order, keeps the earlier scale on a confidence tie, and uses a CTC beam of 12 with top-k 8 and the pinned priors. It converts the selected decode to logical text once.
+The released HeOCR decoder converts each line crop to Pillow grayscale and resizes it with bilinear sampling to height 64. The input is ink-high float32, and widths are aligned to four pixels and clamped to 4–2048. The decoder uses width scales `1.0`, `0.9`, `1.1` in that order, keeps the earlier scale on a confidence tie, and uses a CTC beam of 12 with top-k 8 and the pinned priors (`priors.json.gz` beside each platform's graph; heocr's own copy belongs to its desktop reader and may change). It converts the selected decode to logical text once.
 
 The Android CI job builds ONNX Runtime 1.32.0 at the pinned revision with the student operator list. To reproduce the runtime locally, point `ORT_SRC` at that revision, set `ANDROID_SDK` to an SDK with NDK 30.0.16248370, and run `android/handwriting/build.sh` before `python scripts/prepare_android_heocr.py`. The latter stages the verified weights and notices alongside the reduced library and bridge. The runtime uses the C API on arm64 and leaves the photo detector on ncnn.
 
@@ -27,7 +27,7 @@ The full handwriting readers are about 47 MB. The phones take an INT8 student di
    ```
 
    The script refuses a student with other characters than heocr's alphabet, an operator the apps' runtime lacks, more than 8,000,000 bytes, or output that differs from the source graph's.
-2. Score `$DIR/reader.ort` itself on development data. Do not score the ONNX file in its place: at ONNX Runtime's default level it runs other kernels and gives slightly different scores. Do not convert again either: every conversion has another hash. Compare with the reader the app has now, with three views per line and with one, as whole pages are read.
+2. Score `$DIR/reader.ort` itself on development data, with the decoder priors it will ship with. If those are new, replace `priors.json.gz` and its pin in the same change. Do not score the ONNX file in its place: at ONNX Runtime's default level it runs other kernels and gives slightly different scores. Do not convert again either: every conversion has another hash. Compare with the reader the app has now, with three views per line and with one, as whole pages are read.
 3. If it is no worse, run `python scripts/convert_handwriting_reader.py --install "$DIR" --platform android ios`. It lists the files that still name the old reader. Update them, and the TRAIN control's output digest below.
 4. The Android workflow checks the package and reads with it in the emulator. Run the iPhone smoke in the simulator, and the timing harness below on an arm64 emulator.
 

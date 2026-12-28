@@ -1,5 +1,6 @@
 """Phone builds share the same engine wheel staging code."""
 import hashlib
+import shutil
 import importlib.util
 import sys
 import zipfile
@@ -41,6 +42,7 @@ def test_stage_preserves_code_and_lattice(tmp_path, monkeypatch):
     with zipfile.ZipFile(source, "w") as original:
         for name, data in assets.items():
             original.writestr(name, data)
+        original.writestr(mobile.DESKTOP_PRIORS, b"the desktop reader's priors")
         original.writestr(info + "METADATA", ORT + ZXING + b"Requires-Dist: Pillow>=10\n")
         original.writestr(info + "RECORD", b"")
     before = source.read_bytes()
@@ -51,3 +53,20 @@ def test_stage_preserves_code_and_lattice(tmp_path, monkeypatch):
         for name, data in assets.items():
             assert phone.read(name) == data
         assert b"heocr/models_data/numeric_lattice.json,sha256=" in phone.read(info + "RECORD")
+        assert mobile.DESKTOP_PRIORS not in phone.namelist()
+        assert b"priors" not in phone.read(info + "RECORD")
+
+
+@pytest.mark.parametrize("platform", ["android", "ios"])
+def test_the_phones_get_the_priors_their_reader_was_tested_with(tmp_path, monkeypatch, platform):
+    source = mobile.ROOT / platform / "handwriting"
+    mobile.stage_handwriting_model(tmp_path / "app", prefix=platform)
+    staged = tmp_path / "app/models/handwriting"
+    assert (staged / "priors.json.gz").read_bytes() == (source / "priors.json.gz").read_bytes()
+
+    changed = tmp_path / "repo" / platform / "handwriting"
+    shutil.copytree(source, changed)
+    (changed / "priors.json.gz").write_bytes(b"another reader's priors")
+    monkeypatch.setattr(mobile, "ROOT", tmp_path / "repo")
+    with pytest.raises(ValueError, match="priors differ"):
+        mobile.stage_handwriting_model(tmp_path / "other", prefix=platform)
