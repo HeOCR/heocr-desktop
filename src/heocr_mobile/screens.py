@@ -18,7 +18,7 @@ import sys
 from html import escape
 from pathlib import Path
 
-from heocr_desktop import i18n, render
+from heocr_desktop import i18n, render, report
 from heocr_mobile import result_image
 
 HERE = Path(__file__).resolve().parent
@@ -480,6 +480,7 @@ def about(t: dict, lang: str, versions: dict[str, str], back: str = "home") -> s
 
     items = "".join(f"<li>{x}</li>" for x in t["what_items"])
     policy_url = "https://heocr.org/privacy" if lang == "he" else "https://heocr.org/en/privacy"
+    report_url = report.PAGE["he" if lang == "he" else "en"]
     policy_label = "מדיניות הפרטיות" if lang == "he" else "Privacy policy"
     dois = " · ".join(f'<bdi dir="ltr">{x}</bdi>' for x in MODEL_DOIS)
     kv = (f'<dt>{t["v_app"]}</dt><dd><bdi dir="ltr">{escape(versions["app"])}</bdi></dd>'
@@ -502,6 +503,12 @@ def about(t: dict, lang: str, versions: dict[str, str], back: str = "home") -> s
 {lic(t["lic_models"], "Apache-2.0", t["lic_models_sub"] + "<br>" + dois)}
 {lic(t["lic_fonts"], "OFL 1.1", '<bdi dir="ltr">Noto Sans Hebrew, JetBrains Mono</bdi>')}
 <a class="row" href="heocr:licences" role="button"><div><strong>{t["lic_all"]}</strong></div>{ico("chevron", "sm")}</a>
+</div>
+<p class="sectionhead">{t["report"]}</p>
+<p>{t["report_what"]}</p>
+<div class="rows">
+<a id="report-problem" class="row" href="heocr:report" role="button">{ico("external")}<div><strong>{t["report_mail"]}</strong></div></a>
+<a class="row" href="{report_url}">{ico("external")}<div><strong>{t["report_page"]}</strong><span>{t["site_sub"]}</span></div></a>
 </div>
 <p class="sectionhead">{t["help_h"]}</p>
 <div class="rows">

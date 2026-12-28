@@ -9,7 +9,7 @@ from heocr_desktop import i18n
 from heocr_mobile import preferences, result_image, screens, unsure, view
 
 ACTIONS = {"photo", "gallery", "open", "sample", "cancel", "home", "back", "about", "save-docx", "save-txt", "copy",
-           "diagnostics", "licences", "more", "dismiss", "next", "share", "share-text", "share-txt", "share-docx", "share-json", "unsure", "side", "open-saved", "retry",
+           "diagnostics", "report", "licences", "more", "dismiss", "next", "share", "share-text", "share-txt", "share-docx", "share-json", "unsure", "side", "open-saved", "retry",
            "settings", "set-kind", "set-reading-language", "app-language", "saved-readings", "view-saved",
            "delete-saved", "clear-saved", "confirm-clear-saved", "read-anyway"}
 

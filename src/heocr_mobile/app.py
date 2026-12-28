@@ -29,7 +29,7 @@ from urllib.parse import parse_qs
 import toga
 from toga.style import Pack
 
-from heocr_desktop import diagnostics, engine, exports, i18n, models
+from heocr_desktop import diagnostics, engine, exports, i18n, models, report
 from heocr_mobile import __version__, back, camera, photo_quality, preferences, result_image, screens, unsure, view
 
 IOS = sys.platform == "ios"
@@ -52,7 +52,7 @@ ACTIONS = {
     "set-handwriting": "set_handwriting",
     "app-language": "open_app_language", "saved-readings": "show_saved_readings", "view-saved": "view_saved_reading",
     "delete-saved": "delete_saved_part", "confirm-clear-saved": "confirm_clear_saved", "clear-saved": "clear_saved",
-    "read-anyway": "read_anyway",
+    "read-anyway": "read_anyway", "report": "report_problem",
 }
 TOAST_SECONDS = 4
 TOAST_ACTION_SECONDS = 8  # a toast with an action (Open) stays longer (SPEC 8.10)
@@ -468,6 +468,12 @@ class HeOCR(toga.App):
             self.before_about = self.screen
         back_to = "back" if self.before_about in ("result", "settings") else "home"
         self.show(screens.about(self.t, self.lang, self.versions(), back=back_to), "about")
+
+    def report_problem(self):
+        """Open a letter to us in the phone's mail app. The person fills it in and sends it; the app itself sends nothing."""
+        url = report.letter(self.lang, self.versions()["app"], device.system())
+        if not device.write_mail(self._impl.native, url):
+            self.toast(self.t["report_failed"], self.t["report_failed_sub"])
 
     def show_licences(self):
         text = (device.RESOURCES / "THIRD_PARTY_LICENSES.md").read_text("utf-8")
@@ -1157,14 +1163,14 @@ class HeOCR(toga.App):
         versions = self.versions()
         if self.last is not None:
             result, copied, declared = self.last
-            report = diagnostics.report(result, app="heocr_mobile", app_version=versions["app"],
-                                        input_bytes=copied, declared_bytes=declared)
+            details = diagnostics.report(result, app="heocr_mobile", app_version=versions["app"],
+                                         input_bytes=copied, declared_bytes=declared)
         else:
-            report = {"app": "heocr_mobile", "app_version": versions["app"], "heocr": versions["heocr"]}
-        report["tesseract"] = versions["tesseract"]
-        report["phone"] = device.phone()
-        report["error"] = self.last_error
-        device.copy_text(diagnostics.text(report))
+            details = {"app": "heocr_mobile", "app_version": versions["app"], "heocr": versions["heocr"]}
+        details["tesseract"] = versions["tesseract"]
+        details["phone"] = device.phone()
+        details["error"] = self.last_error
+        device.copy_text(diagnostics.text(details))
         print("HeOCR diagnostics copied", flush=True)
         self.toast(self.t["diag_done"], self.t["diag_done_sub"])
 

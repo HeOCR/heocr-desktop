@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import os
+import platform
 from base64 import b64encode
 from pathlib import Path
 
@@ -455,6 +456,21 @@ def open_in_browser(activity, url: str) -> bool:
     except Exception:  # noqa: BLE001 - no browser on the phone
         return False
     return True
+
+
+def write_mail(activity, url: str) -> bool:
+    """Open a mailto: letter in the phone's mail app, for the person to finish and send; False when there is none."""
+    Intent = _jclass("android.content.Intent")
+    try:
+        activity.startActivity(Intent(Intent.ACTION_SENDTO, _jclass("android.net.Uri").parse(url)))
+    except Exception:  # noqa: BLE001 - no mail app on the phone
+        return False
+    return True
+
+
+def system() -> str:
+    """The system and the processor type for a problem report. The phone's model stays out: the privacy page doesn't name it."""
+    return f"Android {phone()['android']} {platform.machine()}"
 
 
 def phone() -> dict:
