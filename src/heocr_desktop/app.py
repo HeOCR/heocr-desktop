@@ -18,7 +18,7 @@ from importlib import metadata
 from pathlib import Path
 from uuid import uuid4
 
-from heocr_desktop import batch, engine, exports, i18n, licences, menus, model_updates, models, render, reveal, self_update, updates
+from heocr_desktop import batch, engine, exports, i18n, licences, menus, model_updates, models, render, report, reveal, self_update, updates
 
 UI = Path(__file__).resolve().parent / "ui"
 APP_NAME = "HeOCR"
@@ -325,6 +325,12 @@ class Api:
         if not isinstance(link, str) or link not in PROJECT_LINKS:
             return False
         return self._open_url(PROJECT_LINKS[link])
+
+    def report_problem(self, how: str) -> bool:
+        """Open a letter to us in the person's mail program ("mail"), or our page about it ("page"). Nothing is sent here."""
+        if how == "mail":
+            return self._open_url(report.letter(self._language, app_version()))
+        return how == "page" and self._open_url(report.PAGE["en" if self._language == "en" else "he"])
 
     def _open_url(self, url: str) -> bool:
         try:
