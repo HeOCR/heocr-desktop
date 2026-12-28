@@ -76,8 +76,17 @@ class SavedReadings:
     def __init__(self, root):
         self.root = root / "saved-readings"
 
-    def save(self, name, text, photo=None):
+    def save(self, name, text, photo=None, *, replaces=None):
+        """Keep a reading. ``replaces``: a kept one of the same document, whose text and name change in their place."""
         self.root.mkdir(parents=True, exist_ok=True)
+        before = self.get(replaces) if replaces else None
+        if before is not None:
+            folder = self.folder(replaces)
+            staged = folder / "text.new"
+            staged.write_text(text, "utf-8")
+            staged.replace(folder / "text.txt")
+            write_json(folder / "details.json", {"name": name, "created": before.created})
+            return replaces
         key = uuid4().hex
         with TemporaryDirectory(dir=self.root, prefix=".pending-") as work:
             stage = Path(work) / key

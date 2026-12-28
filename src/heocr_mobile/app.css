@@ -467,6 +467,7 @@ details.what ul { margin: 0 0 6px; padding-inline-start: 20px; }
 .saved-reading h2, .saved-text { overflow-wrap: anywhere; }
 .saved-text { white-space: pre-wrap; }
 .saved-photo { max-width: 100%; height: auto; margin-inline: auto; }
+.saved-photo + .saved-photo { margin-block-start: 12px; }
 /* Camera and file problems */
 .problem-photo { width: 112px; max-height: 148px; object-fit: contain; object-position: center;
   border: 1px solid var(--line-strong); background: var(--surface); }

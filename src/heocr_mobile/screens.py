@@ -637,11 +637,12 @@ def saved_readings(t, lang, readings, confirm=False):
                 body_class="grouped" if IOS else "")
 
 
-def saved_reading(t, lang, name, *, text=None, photo=None):
+def saved_reading(t, lang, name, *, text=None, photos=()):
     if text is not None:
         content = f'<p class="saved-text" dir="auto">{escape(text)}</p>'
-    elif photo:
-        content = f'<img class="saved-photo" alt="{t["saved_photo"]}" src="{photo}">'
+    elif photos:
+        content = "".join(f'<img class="saved-photo" alt="{t["saved_photo"]}{f" {n}/{len(photos)}" if len(photos) > 1 else ""}" src="{photo}">'
+                          for n, photo in enumerate(photos, 1))
     else:
         content = f'<p>{t["photo_unavailable"]}</p>'
     return html(lang, appbar_back(t, escape(name), file=True, about=False, back="back")

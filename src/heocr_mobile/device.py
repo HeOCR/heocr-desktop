@@ -81,22 +81,27 @@ def model_files():
     return rows
 
 
-def saved_photo_uri(path):
+def saved_photo_uris(path):
+    """The saved picture's pages, small enough to show together; none when it can't be opened."""
     from PIL import Image, ImageOps
 
+    pages = []
     try:
         with Image.open(path) as source:
-            oriented = ImageOps.exif_transpose(source)
-            try:
-                oriented.thumbnail((1200, 1200))
-                with oriented.convert("RGB") as rgb:
-                    output = io.BytesIO()
-                    rgb.save(output, format="JPEG", quality=86)
-            finally:
-                oriented.close()
+            # Only a TIFF's frames are pages: a phone's JPEG may hold a second picture for its own use.
+            count = source.n_frames if source.format == "TIFF" else 1
+            edge = max(600, round(1200 * min(1, 10 / count) ** .5))  # a long document: smaller pages, none left out
+            for frame in range(count):
+                source.seek(frame)
+                with ImageOps.exif_transpose(source) as oriented:
+                    oriented.thumbnail((edge, edge))
+                    with oriented.convert("RGB") as rgb:
+                        output = io.BytesIO()
+                        rgb.save(output, format="JPEG", quality=86)
+                pages.append("data:image/jpeg;base64," + b64encode(output.getvalue()).decode("ascii"))
     except (OSError, ValueError, Image.DecompressionBombError):
-        return None
-    return "data:image/jpeg;base64," + b64encode(output.getvalue()).decode("ascii")
+        return []
+    return pages
 
 
 def app_locale_available() -> bool:
