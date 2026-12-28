@@ -456,10 +456,10 @@ class HeOCR(toga.App):
         if part == "text":
             page = screens.saved_reading(self.t, self.lang, item.name, text=(folder / "text.txt").read_text("utf-8"))
         else:
-            photo = await asyncio.to_thread(device.saved_photo_uri, folder / "photo")
+            photos = await asyncio.to_thread(device.saved_photo_uris, folder / "photo")
             if self.screen != origin or self.saved_readings.get(key) != item:
                 return
-            page = screens.saved_reading(self.t, self.lang, item.name, photo=photo)
+            page = screens.saved_reading(self.t, self.lang, item.name, photos=photos)
         self.before_saved_item = origin
         self.show(page, "saved-item")
 
@@ -905,10 +905,11 @@ class HeOCR(toga.App):
         if self.screen != "problem" or self.problem_kind != "partial" or self.source is None:
             return None
         path, name, photo = self.source
-        return self.read(path, name, photo=photo)
+        return self.read(path, name, photo=photo, replaces=self.active_saved_id)
 
     async def read(self, path: Path, name: str, copied: int | None = None, declared: int | None = None,
-                   shared: bool = False, photo: bool = False, *, check_quality=True):
+                   shared: bool = False, photo: bool = False, *, check_quality=True, replaces: str | None = None):
+        """Read a document and keep the result. ``replaces``: the saved reading of the same document, which gets the new text."""
         if self.reading is not None:
             return
         camera_cache = Path(self.paths.cache) / camera.DOCUMENT_NAME
@@ -1020,7 +1021,7 @@ class HeOCR(toga.App):
             try:
                 text = result.doc.text
                 title = text.strip().splitlines()[0][:120] if photo else name
-                self.active_saved_id = self.saved_readings.save(title, text, image_path)
+                self.active_saved_id = self.saved_readings.save(title, text, image_path, replaces=replaces)
                 if image_path == camera_cache:
                     self.source = (self.saved_readings.folder(self.active_saved_id) / "photo", name, photo)
                     camera_cache.unlink(missing_ok=True)

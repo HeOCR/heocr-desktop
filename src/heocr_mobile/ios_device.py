@@ -18,7 +18,7 @@ from heocr_desktop import engine
 from heocr_mobile import photo_inference, screens
 from heocr_mobile.device import MAX_BYTES, RESOURCES
 from heocr_mobile.device import model_files as model_files
-from heocr_mobile.device import saved_photo_uri as saved_photo_uri
+from heocr_mobile.device import saved_photo_uris as saved_photo_uris
 from heocr_mobile.ios_tesseract import install
 
 NSBundle = ObjCClass("NSBundle")

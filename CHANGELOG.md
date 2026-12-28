@@ -4,6 +4,8 @@
 
 - iPhone: Excel and PowerPoint files and saved web pages can be sent to HeOCR from the share sheet of other apps, like
   PDF and Word files. Documents shared before HeOCR is opened are all read in one visit, and kept in the saved readings.
+- Phones: reading a partly read document again updates its saved reading instead of saving a second one. The saved photo of
+  a document with several pages shows all of them, not only the first.
 
 ## 0.4.27
 
