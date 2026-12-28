@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Desktop: “Report a problem”, in the About window and the Help menu, opens an email to the HeOCR team in your own mail program,
+  with the app version and your system filled in. Nothing from your documents is added, and you send it yourself.
 - iPhone: Excel and PowerPoint files and saved web pages can be sent to HeOCR from the share sheet of other apps, like
   PDF and Word files. Documents shared before HeOCR is opened are all read in one visit, and kept in the saved readings.
 - Phones: reading a partly read document again updates its saved reading instead of saving a second one. The saved photo of

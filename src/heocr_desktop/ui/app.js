@@ -597,6 +597,7 @@
     if (dialog.open) return;
     var pre = $("third-party");
     if (!pre.textContent && api()) api().third_party().then(function (s) { pre.textContent = s; });
+    $("report-status").textContent = "";
     dialog.showModal();
     document.body.classList.add("about-open");
   }
@@ -613,6 +614,18 @@
 
   function openProjectLink(link) {
     if (api()) api().open_project_link(link);
+  }
+
+  async function reportProblem(how) {
+    $("report-status").textContent = "";
+    if (api() && !(await api().report_problem(how))) $("report-status").textContent = t(how === "mail" ? "report_mail_failed" : "report_page_failed");
+  }
+
+  // The note about private documents is read before a letter opens, so the menu leads to it and not straight to the mail.
+  function openReport() {
+    openAbout();
+    $("report-title").scrollIntoView({ block: "start" });
+    $("report-mail").focus({ preventScroll: true });
   }
 
   // Native menus and keyboard shortcuts share the web view's screen guards.
@@ -643,6 +656,7 @@
     language: function () { $("lang").click(); },
     website: function () { openProjectLink("website"); },
     github: function () { openProjectLink("github"); },
+    report: openReport,
     about: openAbout
   };
 
@@ -817,6 +831,8 @@
     document.querySelectorAll("[data-project-link]").forEach(function (button) {
       button.addEventListener("click", function () { openProjectLink(button.dataset.projectLink); });
     });
+    $("report-mail").addEventListener("click", function () { reportProblem("mail"); });
+    $("report-page").addEventListener("click", function () { reportProblem("page"); });
     $("about-close").addEventListener("click", function () { $("about").close(); });
     $("about").addEventListener("close", function () { document.body.classList.remove("about-open"); });
     // The web view paints the veil; the native drop handler receives the full path.

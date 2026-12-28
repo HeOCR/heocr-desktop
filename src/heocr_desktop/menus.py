@@ -50,6 +50,7 @@ def build(language, dispatch, quit_app, platform):
         Menu(label("Help", "עזרה"), [
             item("HeOCR Website", "האתר של HeOCR", "website"),
             item("HeOCR on GitHub", "HeOCR ב־GitHub", "github"),
+            item("Report a Problem", "דיווח על בעיה", "report"),
             about,
         ]),
     ])

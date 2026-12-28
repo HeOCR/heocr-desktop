@@ -372,6 +372,7 @@ dialog#about::backdrop { background: var(--scrim); }
 #about h2 svg { width: 32px; height: 32px; } #about h2 b { color: var(--accent); }
 #about h3 { margin: 6px 0 0; font: 500 11.5px/1.4 var(--font-mono); color: var(--muted); }
 #about .muted { color: var(--muted); font-size: 13.5px; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 8px; } #report-status:empty { display: none; }
 #about .rows { display: flex; flex-direction: column; }
 #about .rows > * { display: flex; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 #about .rows .end { margin-inline-start: auto; font: 500 12.5px var(--font-mono); color: var(--muted); }
