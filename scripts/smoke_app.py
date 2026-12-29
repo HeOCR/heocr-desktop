@@ -9,6 +9,7 @@
 
 The app reads ``tests/fixtures`` (invented text only) with its bundled Tesseract, exactly as
 the window does, and writes ``smoke-report.json``. Then the window is loaded, but never shown.
+The report is kept in ``build/``; the temporary folder of the run is removed, also when it fails.
 """
 
 from __future__ import annotations
@@ -46,7 +47,12 @@ def main(where: str) -> int:
     exe = executable(where)
     if not exe.is_file():
         sys.exit(f"no app at {exe}")
-    work = Path(tempfile.mkdtemp(prefix="heocr-smoke-"))
+    # On Windows a file the app still holds open must not turn a finished run into a failed one.
+    with tempfile.TemporaryDirectory(prefix="heocr-smoke-", ignore_cleanup_errors=True) as work:
+        return smoke(where, exe, Path(work))
+
+
+def smoke(where: str, exe: Path, work: Path) -> int:
     shutil.copytree(ROOT / "tests" / "fixtures", work / "fixtures")
     env = dict(os.environ, HEOCR_DESKTOP_SMOKE=str(work / "fixtures"))
     print("running", exe, flush=True)
@@ -57,11 +63,11 @@ def main(where: str) -> int:
     if not report_path.is_file():
         print(f"no smoke report; exit code {proc.returncode}")
         return 1
-    report = json.loads(report_path.read_text("utf-8"))
-    print(json.dumps(report, ensure_ascii=False, indent=2))
     out = ROOT / "build" / f"smoke-report-{where if os.sep not in where else 'custom'}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, ensure_ascii=False, indent=2), "utf-8")
+    shutil.copyfile(report_path, out)  # before it is parsed, so a broken report is kept too
+    report = json.loads(report_path.read_text("utf-8"))
+    print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report.get("ok") and proc.returncode == 0 and window_works(argv, work) else 1
 
 
