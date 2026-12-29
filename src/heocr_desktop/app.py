@@ -75,10 +75,13 @@ def page_html(language: str) -> str:
     """The whole interface as one HTML string, styles and script inline."""
     import heocr
 
+    version = app_version()
     boot = {
         "language": language,
         "strings": i18n.STRINGS,
-        "version": app_version(),
+        "version": version,
+        "report_address": report.EMAIL,
+        "report_text": {lang: report.draft(lang, version)[1] for lang in i18n.STRINGS},
         "updates": updates.enabled(),
         "automatic_install": self_update.opted_in(),
         "model_policy": model_updates.preference(),
@@ -327,9 +330,11 @@ class Api:
         return self._open_url(PROJECT_LINKS[link])
 
     def report_problem(self, how: str) -> bool:
-        """Open a letter to us in the person's mail program ("mail"), or our page about it ("page"). Nothing is sent here."""
+        """Only open a fixed destination. Never accept a URL or document content from the page."""
         if how == "mail":
             return self._open_url(report.letter(self._language, app_version()))
+        if how == "gmail":
+            return self._open_url(report.gmail(self._language, app_version()))
         return how == "page" and self._open_url(report.PAGE["en" if self._language == "en" else "he"])
 
     def _open_url(self, url: str) -> bool:

@@ -222,11 +222,7 @@
 <option value="always" data-i18n="model_always"></option><option value="off" data-i18n="model_off"></option></select></label>
 <button type="button" class="btn" id="model-rollback" data-i18n="model_rollback" hidden></button>
 <p id="model-restart" data-i18n="model_restart" role="status" hidden></p>
-<h3 id="report-title" data-i18n="report_title"></h3>
-<p data-i18n="report_what"></p>
-<p class="report-actions"><button type="button" class="btn" id="report-mail" data-i18n="report_mail"></button>
-<button type="button" class="btn quiet" id="report-page" data-i18n="report_page"></button></p>
-<p id="report-status" role="status"></p>
+<p><button type="button" class="btn" id="report-open" data-i18n="report_title"></button></p>
 <h3 data-i18n="about_links"></h3>
 <div class="rows">
   <div><button type="button" class="linkbtn" data-project-link="website"><bdi>heocr.org</bdi><svg class="ico flip" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5H5v14h14v-6M14 4h6v6M20 4l-9 9"/></svg></button></div>
@@ -252,6 +248,30 @@
 <button type="button" class="btn primary" id="about-close"><span data-i18n="close"></span><kbd class="k-mac">Esc</kbd><kbd class="k-win">Esc</kbd>
 </button>
 </div>
+</dialog>
+
+<dialog id="report" aria-labelledby="report-title">
+  <h2 id="report-title" data-i18n="report_title"></h2>
+  <p data-i18n="report_what"></p>
+  <div class="report-draft">
+    <div>
+      <bdi id="report-address" class="selectable" dir="ltr"></bdi>
+      <button type="button" class="btn" id="report-copy-address" data-i18n="report_copy_address"></button>
+    </div>
+    <div>
+      <pre id="report-text" class="selectable"></pre>
+      <button type="button" class="btn" id="report-copy-text" data-i18n="report_copy_text"></button>
+    </div>
+  </div>
+  <div class="report-actions">
+    <button type="button" class="btn primary" id="report-mail" data-i18n="report_mail"></button>
+    <button type="button" class="btn" id="report-gmail" data-i18n="report_gmail"></button>
+  </div>
+  <p id="report-status" role="status"></p>
+  <div class="report-footer">
+    <button type="button" class="linkbtn" id="report-page" data-i18n="report_page"></button>
+    <button type="button" class="btn" id="report-close" data-i18n="close"></button>
+  </div>
 </dialog>
 
 <script>/*BOOT*/</script>

@@ -1,0 +1,95 @@
+"""Exercise real buttons in an offscreen Mac web view. Never open a URL or write the system clipboard."""
+
+import sys
+import time
+
+import pytest
+
+from heocr_desktop import app, i18n, report
+
+pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="Native Mac WebKit")
+
+
+@pytest.fixture
+def page(monkeypatch):
+    from AppKit import NSApplication, NSApplicationActivationPolicyProhibited
+    from Foundation import NSDate, NSMakeRect, NSRunLoop
+    from WebKit import WKWebView, WKWebViewConfiguration, WKWebsiteDataStore
+
+    def wait(condition):
+        deadline = time.monotonic() + 15
+        while not condition():
+            assert time.monotonic() < deadline, "WebKit timeout"
+            NSRunLoop.currentRunLoop().runUntilDate_(NSDate.dateWithTimeIntervalSinceNow_(0.02))
+
+    def js(script):
+        result = []
+        web.evaluateJavaScript_completionHandler_(script, lambda value, error: result.append((value, error)))
+        wait(lambda: result)
+        value, error = result[0]
+        assert error is None, error
+        return value
+
+    NSApplication.sharedApplication().setActivationPolicy_(NSApplicationActivationPolicyProhibited)
+    config = WKWebViewConfiguration.new()
+    config.setWebsiteDataStore_(WKWebsiteDataStore.nonPersistentDataStore())
+    web = WKWebView.alloc().initWithFrame_configuration_(NSMakeRect(0, 0, 720, 520), config)
+    assert web.window() is None
+    monkeypatch.setattr(app, "app_version", lambda: "1.2.3")
+    monkeypatch.setattr(report, "system", lambda: "Example OS 12")
+    web.loadHTMLString_baseURL_(app.page_html("he"), None)
+    wait(lambda: not web.isLoading())
+    js("""
+        const el = id => document.getElementById(id);
+        const copied = [], opened = [];
+        window.pywebview = {api: {
+          report_problem: async how => { opened.push(how); return true; },
+          third_party: async () => "", set_language: () => {}
+        }};
+        Object.defineProperty(navigator, "clipboard", {value: {writeText: async text => copied.push(text)}});
+        document.execCommand = () => { throw Error("Unexpected clipboard access"); };
+        void 0;
+    """)
+    return js
+
+
+def test_report_buttons_and_accepted_but_blank_mail_handoff(page):
+    page("heocr.action('report')")
+    assert page("el('report').open && !el('about').open && opened.length === 0")
+    assert page("el('report-address').textContent") == report.EMAIL
+    assert page("el('report-text').textContent") == report.draft("he", "1.2.3")[1]
+    page("el('report-copy-address').click()")
+    page("el('report-copy-text').click()")
+    assert list(page("copied")) == [report.EMAIL, report.draft("he", "1.2.3")[1]]
+    assert page("el('report-status').textContent") == i18n.STRINGS["he"]["copied"]
+    page("el('report-mail').click()")
+    assert page("el('report-status').textContent") == i18n.STRINGS["he"]["report_hint"]
+    page("el('report-gmail').click(); el('report-page').click()")
+    assert list(page("opened")) == ["mail", "gmail", "page"]
+    assert page("el('report').open")
+    page("pywebview.api.report_problem = async () => false; el('report-mail').click()")
+    assert page("el('report-status').textContent") == i18n.STRINGS["he"]["report_hint"]
+    page("el('report-gmail').click()")
+    assert page("el('report-status').textContent") == i18n.STRINGS["he"]["report_gmail_failed"]
+
+
+def test_from_about_after_switching_language_with_clipboard_denied(page):
+    page("""
+        el('lang').click(); el('about-open').click(); el('report-open').click();
+        navigator.clipboard.writeText = async () => { throw Error("Denied"); };
+        document.execCommand = command => {
+          const area = el("report").querySelector("textarea");
+          copied.push(area.value.slice(area.selectionStart, area.selectionEnd));
+          return command === "copy";
+        };
+        void 0;
+    """)
+    assert page("el('about').open && el('report').open && opened.length === 0")
+    page("el('report-copy-address').click()")
+    page("el('report-copy-text').click()")
+    assert list(page("copied")) == [report.EMAIL, report.draft("en", "1.2.3")[1].replace("\r\n", "\n")]
+    assert page("el('report-status').textContent") == i18n.STRINGS["en"]["copied"]
+    page("document.execCommand = () => false; el('report-copy-text').click()")
+    assert page("el('report-status').textContent") == i18n.STRINGS["en"]["report_copy_failed"]
+    page("el('report-close').click()")
+    assert page("el('about').open && !el('report').open")
