@@ -507,8 +507,8 @@ def about(t: dict, lang: str, versions: dict[str, str], back: str = "home") -> s
 <p class="sectionhead">{t["report"]}</p>
 <p>{t["report_what"]}</p>
 <div class="rows">
-<a id="report-problem" class="row" href="heocr:report" role="button">{ico("external")}<div><strong>{t["report_mail"]}</strong></div></a>
-<a class="row" href="{report_url}">{ico("external")}<div><strong>{t["report_page"]}</strong><span>{t["site_sub"]}</span></div></a>
+<a id="report-problem" class="row" href="{report_url}">{ico("external")}<div><strong>{t["report_page"]}</strong><span>{t["site_sub"]}</span></div></a>
+<a class="row" href="heocr:report" role="button">{ico("external")}<div><strong>{t["report_mail"]}</strong></div></a>
 </div>
 <p class="sectionhead">{t["help_h"]}</p>
 <div class="rows">

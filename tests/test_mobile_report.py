@@ -16,7 +16,7 @@ VERSIONS = {"app": "9.9.9", "heocr": "8.8.8", "tesseract": "7.7.7"}
 @pytest.mark.parametrize("lang, ask", [("he", "נא לא לצרף מסמכים פרטיים"), ("en", "Please don’t attach private documents")])
 def test_about_says_what_happens_before_the_button(lang, ask):
     page = screens.about(screens.UI[lang], lang, VERSIONS)
-    assert page.index(ask) < page.index('href="heocr:report"') < page.index(f'href="{report.PAGE[lang]}"')
+    assert page.index(ask) < page.index(f'href="{report.PAGE[lang]}"') < page.index('href="heocr:report"')
     assert report.EMAIL in page
 
 
@@ -62,3 +62,13 @@ def test_android_asks_for_a_mail_app(monkeypatch, installed):
 
     assert device.write_mail(SimpleNamespace(startActivity=begin), "mailto:x") is installed
     assert asked == [("sendto", "mailto:x")]
+
+@pytest.mark.parametrize("lang", ["he", "en"])
+def test_phone_uses_the_external_browser_for_the_form(monkeypatch, tmp_path, lang):
+    app, module = start(monkeypatch, tmp_path)
+    opened = []
+    monkeypatch.setattr(module.device, "open_in_browser", lambda _, url: opened.append(url))
+    page = screens.about(screens.UI[lang], lang, VERSIONS)
+    assert f'id="report-problem" class="row" href="{report.PAGE[lang]}"' in page
+    app.navigate(None, report.PAGE[lang])
+    assert opened == [report.PAGE[lang]]
