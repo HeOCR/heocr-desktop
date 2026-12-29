@@ -59,6 +59,7 @@ heocr passes Tesseract PNG images only; Leptonica's other image libraries come w
 |---|---|---|---|
 | pywebview | 6.2.1 | BSD-3-Clause | both |
 | bottle | 0.13.5 | MIT | both (a pywebview dependency; the app never starts its server) |
+| truststore | 0.10.5 | MIT | both |
 | proxy_tools | 0.1.0 | MIT | both |
 | typing_extensions | 4.16.0 | PSF-2.0 | both |
 | PyObjC (core, Cocoa, Quartz, WebKit, Security, UniformTypeIdentifiers) | 13.1 | MIT | macOS |

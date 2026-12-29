@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import hashlib
+import http.client
 import json
 import platform
 import re
-import subprocess
+import secrets
+import ssl
 
-from heocr_desktop import updates
+import truststore
 
-ENDPOINT = "https://donate.heocr.org/v1/report"
+from heocr_desktop import engine
 
 
 def details(version: str) -> dict[str, str]:
@@ -21,32 +24,55 @@ def details(version: str) -> dict[str, str]:
     }
 
 
-def send(message: str, email: str, version: str) -> str | None:
-    """Use the updater's fixed system curl outside the offline OCR process. No redirect or retry."""
-    if not isinstance(message, str) or not isinstance(email, str):
-        return None
-    message, email = message.strip(), email.strip()
-    if not message or len(message) > 4000 or len(email) > 254:
-        return None
-    payload = dict(details(version), message=message)
-    if email:
-        payload["email"] = email
-    try:
+class Sender:
+    """Keep only a fingerprint and random ID for the current unconfirmed draft, in memory."""
+
+    def __init__(self):
+        self._pending = None
+
+    def send(self, message: str, email: str, version: str) -> str | None:
+        if not isinstance(message, str) or not isinstance(email, str):
+            return None
+        message, email = message.strip(), email.strip()
+        if not message or len(message) > 4000 or len(email) > 254:
+            return None
+        payload = dict(details(version), message=message)
+        if email:
+            payload["email"] = email
+        fingerprint = hashlib.sha256(json.dumps(payload).encode()).digest()
+        if not self._pending or self._pending[0] != fingerprint:
+            self._pending = (fingerprint, secrets.token_hex(16))
+        payload["id"] = self._pending[1]
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         if len(body) > 16384:
             return None
-        result = subprocess.run(
-            [updates.curl(), "-q", "--silent", "--fail", "--proto", "=https", "--noproxy", "*",
-             "--max-time", "10", "--max-filesize", "256", "--user-agent", "research-crawler/1.0",
-             "--header", "Content-Type: application/json", "--data-binary", "@-",
-             "--write-out", "%{http_code}", ENDPOINT],
-            input=body, capture_output=True, timeout=12, check=True,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        if result.stdout[-3:] != b"201" or len(result.stdout) > 259:
-            return None
-        receipt = json.loads(result.stdout[:-3])
-        number = receipt.get("number") if isinstance(receipt, dict) else None
-        return number if isinstance(number, str) and re.fullmatch("[0-9A-F]{12}", number) else None
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+        number = _post(body)
+        if number == payload["id"][:12].upper():
+            self._pending = None
+            return number
         return None
+
+
+def _post(body: bytes) -> str | None:
+    """One bounded HTTPS POST. Never redirect or automatically retry."""
+    connection = None
+    try:
+        with engine.report_connection():
+            context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            connection = http.client.HTTPSConnection(engine.REPORT_HOST, 443, timeout=10, context=context)
+            connection.request("POST", "/v1/report", body=body, headers={
+                "Content-Type": "application/json", "User-Agent": "HeOCR-Desktop"})
+            response = connection.getresponse()
+            if response.status != 201:
+                return None
+            raw = response.read(257)
+            if len(raw) > 256:
+                return None
+            receipt = json.loads(raw)
+            number = receipt.get("number") if isinstance(receipt, dict) else None
+            return number if isinstance(number, str) and re.fullmatch("[0-9A-F]{12}", number) else None
+    except (OSError, http.client.HTTPException, ValueError):
+        return None
+    finally:
+        if connection:
+            connection.close()

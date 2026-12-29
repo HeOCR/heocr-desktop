@@ -122,6 +122,7 @@ class Api:
         self._cancel = threading.Event()
         self._busy = threading.Lock()
         self._sending_report = threading.Lock()
+        self._report_sender = problem.Sender()
         self._last_push = 0.0
         self._last_progress: engine.Progress | None = None
         self._late: threading.Timer | None = None  # shows an update the throttle held back
@@ -336,7 +337,7 @@ class Api:
         if not self._sending_report.acquire(blocking=False):
             return None
         try:
-            return problem.send(message, email, app_version())
+            return self._report_sender.send(message, email, app_version())
         finally:
             self._sending_report.release()
 
