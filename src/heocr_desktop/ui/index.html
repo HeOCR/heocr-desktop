@@ -252,7 +252,20 @@
 
 <dialog id="report" aria-labelledby="report-title">
   <h2 id="report-title" data-i18n="report_title"></h2>
-  <p data-i18n="report_what"></p>
+  <form id="report-form" autocomplete="off">
+    <label for="report-message" data-i18n="report_what"></label>
+    <textarea id="report-message" rows="4" maxlength="4000" dir="auto" required autofocus></textarea>
+    <label for="report-email" data-i18n="report_email"></label>
+    <input id="report-email" type="email" maxlength="254" dir="ltr" pattern=".+@.+[.].+">
+    <p id="report-details"></p>
+    <button class="btn primary" type="submit" id="report-send" data-i18n="report_send"></button>
+  </form>
+  <p id="report-result" class="selectable" role="status"></p>
+  <p class="report-who"><span data-i18n="report_who"></span>
+    <button class="linkbtn" type="button" id="report-privacy" data-i18n="report_privacy"></button>
+  </p>
+  <details id="report-alternative">
+  <summary data-i18n="report_alternative"></summary>
   <div class="report-draft">
     <div>
       <bdi id="report-address" class="selectable" dir="ltr"></bdi>
@@ -268,6 +281,7 @@
     <button type="button" class="btn" id="report-gmail" data-i18n="report_gmail"></button>
   </div>
   <p id="report-status" role="status"></p>
+  </details>
   <div class="report-footer">
     <button type="button" class="linkbtn" id="report-page" data-i18n="report_page"></button>
     <button type="button" class="btn" id="report-close" data-i18n="close"></button>

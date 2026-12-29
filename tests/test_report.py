@@ -52,3 +52,56 @@ def test_the_help_menu_leads_to_the_report(language, title, platform):
     item, = [i for i in menus.build(language, chosen.append, None, platform)[-1].items if i.title == title]
     item.function()
     assert chosen == ["report"]
+
+
+def test_report_post_is_explicit_bounded_and_does_not_include_document_data(monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    from heocr_desktop import problem
+
+    def post(argv, **kwargs):
+        assert argv[-1] == "https://donate.heocr.org/v1/report"
+        assert "--location" not in argv and "--retry" not in argv and "@-" in argv
+        assert kwargs["timeout"] == 12
+        assert "example.org" not in str(argv) and "מספור" not in str(argv)
+        assert json.loads(kwargs["input"]) == {
+            "product": "desktop", "message": "מספור", "email": "writer@example.org",
+            "version": "1.2.3", "system": "macOS 14.1", "processor": "arm64",
+        }
+        return SimpleNamespace(stdout=b'{"number":"123456789ABC"}201')
+
+    monkeypatch.setattr(problem.platform, "mac_ver", lambda: ("14.1", (), ""))
+    monkeypatch.setattr(problem.platform, "machine", lambda: "arm64")
+    monkeypatch.setattr(app, "app_version", lambda: "1.2.3")
+    api = app.Api()
+    api._source = app.Path("invented.pdf")
+    monkeypatch.setattr(problem.subprocess, "run", post)
+    assert api.send_report(" מספור ", "writer@example.org") == "123456789ABC"
+    assert api.send_report(" ", "") is None
+    assert api.send_report("x" * 4001, "") is None
+
+
+@pytest.mark.parametrize("failure", ["refused", "timeout", "offline", "bad_receipt", "redirect"])
+def test_problem_post_never_retries_or_reports_false_success(monkeypatch, failure):
+    import subprocess
+    from types import SimpleNamespace
+
+    from heocr_desktop import problem
+
+    calls = []
+
+    def post(argv, **kwargs):
+        calls.append(1)
+        assert b'"email"' not in kwargs["input"]
+        if failure == "refused":
+            raise subprocess.CalledProcessError(22, argv)
+        if failure == "timeout":
+            raise subprocess.TimeoutExpired(argv, 12)
+        if failure == "offline":
+            raise OSError()
+        return SimpleNamespace(stdout=b'{}201' if failure == "bad_receipt" else b'{"number":"123456789ABC"}302')
+
+    monkeypatch.setattr(problem.subprocess, "run", post)
+    assert problem.send("Missing counter", "", "1.2.3") is None
+    assert calls == [1]

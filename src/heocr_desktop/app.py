@@ -18,7 +18,7 @@ from importlib import metadata
 from pathlib import Path
 from uuid import uuid4
 
-from heocr_desktop import batch, engine, exports, i18n, licences, menus, model_updates, models, render, report, reveal, self_update, updates
+from heocr_desktop import batch, engine, exports, i18n, licences, menus, model_updates, models, problem, render, report, reveal, self_update, updates
 
 UI = Path(__file__).resolve().parent / "ui"
 APP_NAME = "HeOCR"
@@ -80,6 +80,7 @@ def page_html(language: str) -> str:
         "language": language,
         "strings": i18n.STRINGS,
         "version": version,
+        "report_details": problem.details(version),
         "report_address": report.EMAIL,
         "report_text": {lang: report.draft(lang, version)[1] for lang in i18n.STRINGS},
         "updates": updates.enabled(),
@@ -120,6 +121,7 @@ class Api:
         self._folder: Path | None = None
         self._cancel = threading.Event()
         self._busy = threading.Lock()
+        self._sending_report = threading.Lock()
         self._last_push = 0.0
         self._last_progress: engine.Progress | None = None
         self._late: threading.Timer | None = None  # shows an update the throttle held back
@@ -329,10 +331,21 @@ class Api:
             return False
         return self._open_url(PROJECT_LINKS[link])
 
+    def send_report(self, message: str, email: str) -> str | None:
+        """pywebview runs each bridge call on a worker thread. Never overlap two sends."""
+        if not self._sending_report.acquire(blocking=False):
+            return None
+        try:
+            return problem.send(message, email, app_version())
+        finally:
+            self._sending_report.release()
+
     def report_problem(self, how: str) -> bool:
         """Only open a fixed destination. Never accept a URL or document content from the page."""
         if how == "mail":
             return self._open_url(report.letter(self._language, app_version()))
+        if how == "privacy":
+            return self._open_url("https://heocr.org/" + ("en/" if self._language == "en" else "") + "privacy")
         if how == "gmail":
             return self._open_url(report.gmail(self._language, app_version()))
         return how == "page" and self._open_url(report.PAGE["en" if self._language == "en" else "he"])
