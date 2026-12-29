@@ -23,7 +23,6 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
@@ -69,26 +68,8 @@ def _is_loopback(address) -> bool:
     return isinstance(host, str) and (host in _LOOPBACK or host.startswith("127."))
 
 
-REPORT_HOST = "donate.heocr.org"
-_report = threading.local()
-
-
-@contextmanager
-def report_connection():
-    """Only the Send bridge thread may resolve the report host and connect to its HTTPS port."""
-    _report.addresses = set()
-    try:
-        yield
-    finally:
-        del _report.addresses
-
-
-def _report_destination(address) -> bool:
-    return isinstance(address, tuple) and address[1] == 443 and address[0] in getattr(_report, "addresses", ())
-
-
 def install_offline_guard() -> None:
-    """Refuse connections except loopback and an explicit report from the sending thread.
+    """Refuse every network connection from this process, except loopback.
 
     The document engine and web view have no network access. This turns that promise into a check: a library that
     tried would fail loudly instead of sending anything. Loopback stays open because some
@@ -102,20 +83,16 @@ def install_offline_guard() -> None:
     real_getaddrinfo = socket.getaddrinfo
 
     def connect(self, address):
-        if self.family in (socket.AF_INET, socket.AF_INET6) and not (_is_loopback(address) or _report_destination(address)):
+        if self.family in (socket.AF_INET, socket.AF_INET6) and not _is_loopback(address):
             raise NetworkBlocked(f"HeOCR is offline: refused a connection to {address!r}")
         return real_connect(self, address)
 
     def connect_ex(self, address):
-        if self.family in (socket.AF_INET, socket.AF_INET6) and not (_is_loopback(address) or _report_destination(address)):
+        if self.family in (socket.AF_INET, socket.AF_INET6) and not _is_loopback(address):
             raise NetworkBlocked(f"HeOCR is offline: refused a connection to {address!r}")
         return real_connect_ex(self, address)
 
     def getaddrinfo(host, *args, **kwargs):
-        if host == REPORT_HOST and hasattr(_report, "addresses"):
-            found = real_getaddrinfo(host, *args, **kwargs)
-            _report.addresses.update(entry[4][0] for entry in found)
-            return found
         if host is not None and not _is_loopback(host if isinstance(host, str) else str(host)):
             raise NetworkBlocked(f"HeOCR is offline: refused to look up {host!r}")
         return real_getaddrinfo(host, *args, **kwargs)

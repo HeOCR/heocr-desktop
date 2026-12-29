@@ -34,9 +34,11 @@ OCR works without a connection. The optional update check is on by default. It m
 
 The app separates document handling from this check.
 - the window is one page passed to the system web view as a string, with a content security policy that lets it load nothing (`default-src 'none'`, `connect-src 'none'`);
-- the offline guard blocks external connections during OCR. Only when you press Send in Report a problem can the sending thread connect to `donate.heocr.org` over HTTPS. It sends your message, optional reply address, a random report ID and the displayed app and system details. No document content, filename or path is added. An unchanged retry uses the same ID;
+- the app's own process refuses every network connection except to itself (`engine.install_offline_guard`); a library that tried to connect would fail instead of sending anything;
 - heocr's optional model download is never called; OCR uses bundled models or a locally verified [model update](docs/model-updates.md). Downloads require approval unless you choose Always download;
 - the app keeps language and update preferences, the last check time and public release metadata locally. The fixed update request uses system curl, outside the offline engine.
+
+Only when you press Send in Report a problem does system curl send the message, optional reply address, random report ID and displayed technical details over HTTPS. No document text, filename or path is added. The ID stays in memory through retries and edits until delivery is confirmed.
 
 ## Inside
 
