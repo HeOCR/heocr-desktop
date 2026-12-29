@@ -22,3 +22,26 @@
 .update { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px;
   padding: 6px 12px; border-block-end: 1px solid var(--control-line); background: var(--drop-bg); }
 .update-setting { display: flex; align-items: center; gap: 8px; margin-block: 14px; }
+
+#report {
+  width: min(580px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto;
+  margin: auto; padding: 20px 24px; border: 1px solid var(--control-line); border-radius: var(--radius);
+  color: var(--text); background: var(--bg);
+}
+#report[open] { display: flex; flex-direction: column; gap: 12px; height: max-content; }
+#report::backdrop { background: var(--scrim); }
+#report h2 { font-size: 20px; line-height: 1.2; }
+.report-draft { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.report-draft > div, .report-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.report-draft > div { padding: 10px 14px; }
+.report-draft > div + div { align-items: flex-start; border-block-start: 1px solid var(--line); }
+#report-address { font-weight: 500; }
+#report-text { margin: 0; font: inherit; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+#report #report-status { display: block; min-height: 1.55em; color: var(--muted); font-size: 14px; }
+.report-footer { border-block-start: 1px solid var(--line); padding-block-start: 12px; }
+@media (max-height: 600px) {
+  #report[open] { padding-block: 12px; gap: 6px; }
+  .report-draft > div { padding-block: 6px; }
+  #report-text { line-height: 1.2; }
+  .report-footer { padding-block-start: 6px; }
+}

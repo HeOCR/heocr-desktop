@@ -511,23 +511,33 @@
   };
 
   // -- user actions ----------------------------------------------------------------------
-  function copyText(text) {
-    var done = function () { toast(t("copied")); };
-    var fallback = function () {
+  async function copyText(text, dialog) {
+    var copied = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch (_) {
+      // Local web views may deny the Clipboard API. Outside a modal the page is inert,
+      // so the temporary selection must live inside the active dialog.
+      var focus = document.activeElement;
       var area = document.createElement("textarea");
       area.value = text;
       area.setAttribute("readonly", "");
       area.style.position = "fixed";
       area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      try { document.execCommand("copy"); done(); } finally { document.body.removeChild(area); }
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, fallback);
-    } else {
-      fallback();
+      (dialog || document.body).appendChild(area);
+      try {
+        area.select();
+        copied = document.execCommand("copy");
+      } catch (_) {
+        copied = false;
+      } finally {
+        area.remove();
+        focus.focus({ preventScroll: true });
+      }
     }
+    if (dialog) $("report-status").textContent = t(copied ? "copied" : "report_copy_failed");
+    else if (copied) toast(t("copied"));
   }
 
   function availableFormats() {
@@ -597,7 +607,6 @@
     if (dialog.open) return;
     var pre = $("third-party");
     if (!pre.textContent && api()) api().third_party().then(function (s) { pre.textContent = s; });
-    $("report-status").textContent = "";
     dialog.showModal();
     document.body.classList.add("about-open");
   }
@@ -616,16 +625,20 @@
     if (api()) api().open_project_link(link);
   }
 
-  async function reportProblem(how) {
+  function openReport() {
+    $("report-address").textContent = BOOT.report_address;
+    $("report-text").textContent = BOOT.report_text[lang];
     $("report-status").textContent = "";
-    if (api() && !(await api().report_problem(how))) $("report-status").textContent = t(how === "mail" ? "report_mail_failed" : "report_page_failed");
+    $("report").showModal();
   }
 
-  // The note about private documents is read before a letter opens, so the menu leads to it and not straight to the mail.
-  function openReport() {
-    openAbout();
-    $("report-title").scrollIntoView({ block: "start" });
-    $("report-mail").focus({ preventScroll: true });
+  async function reportProblem(how) {
+    // Even a successful OS handoff can leave the user looking at an empty browser tab.
+    $("report-status").textContent = how === "mail" ? t("report_hint") : "";
+    var opened = api() && await api().report_problem(how);
+    if (!opened && how !== "mail") {
+      $("report-status").textContent = t(how === "gmail" ? "report_gmail_failed" : "report_page_failed");
+    }
   }
 
   // Native menus and keyboard shortcuts share the web view's screen guards.
@@ -661,7 +674,9 @@
   };
 
   window.heocr.action = function (name) {
-    if (!$("about").open && !$("batch-confirm").open && Object.prototype.hasOwnProperty.call(actions, name)) actions[name]();
+    if ($("report").open || $("batch-confirm").open) return;
+    if ($("about").open && name !== "report") return;
+    if (Object.prototype.hasOwnProperty.call(actions, name)) actions[name]();
   };
 
   var mac = BOOT.platform === "darwin";
@@ -685,7 +700,7 @@
   }
 
   function keyboard(event) {
-    if (event.isComposing || $("about").open || $("batch-confirm").open) return;
+    if (event.isComposing || $("report").open || $("about").open || $("batch-confirm").open) return;
     var menuOpen = document.body.classList.contains("menu-open");
     if (event.key === "Escape") {
       if (menuOpen) setSaveMenu(false, true);
@@ -831,8 +846,16 @@
     document.querySelectorAll("[data-project-link]").forEach(function (button) {
       button.addEventListener("click", function () { openProjectLink(button.dataset.projectLink); });
     });
-    $("report-mail").addEventListener("click", function () { reportProblem("mail"); });
-    $("report-page").addEventListener("click", function () { reportProblem("page"); });
+    $("report-open").addEventListener("click", openReport);
+    $("report-close").addEventListener("click", function () { $("report").close(); });
+    ["address", "text"].forEach(function (field) {
+      $("report-copy-" + field).addEventListener("click", function () {
+        copyText($("report-" + field).textContent, $("report"));
+      });
+    });
+    ["mail", "gmail", "page"].forEach(function (how) {
+      $("report-" + how).addEventListener("click", function () { reportProblem(how); });
+    });
     $("about-close").addEventListener("click", function () { $("about").close(); });
     $("about").addEventListener("close", function () { document.body.classList.remove("about-open"); });
     // The web view paints the veil; the native drop handler receives the full path.
