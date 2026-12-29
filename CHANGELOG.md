@@ -2,13 +2,32 @@
 
 ## Unreleased
 
-- Desktop: “Report a problem”, in the About window and the Help menu, opens an email to the HeOCR team in your own mail program,
-  with the app version and your system filled in. Nothing from your documents is added, and you send it yourself.
-- Phones: the same “Report a problem”, on the About screen. It opens your mail app.
+- Phones: “Report a problem”, on the About screen, opens an email to the HeOCR team in your mail app. Nothing from your
+  documents is added, and you send it yourself.
 - iPhone: Excel and PowerPoint files and saved web pages can be sent to HeOCR from the share sheet of other apps, like
   PDF and Word files. Documents shared before HeOCR is opened are all read in one visit, and kept in the saved readings.
 - Phones: reading a partly read document again updates its saved reading instead of saving a second one. The saved photo of
   a document with several pages shows all of them, not only the first.
+
+## 0.4.28
+
+Built on [HeOCR 0.4.28](https://github.com/HeOCR/heocr/tree/v0.4.28).
+
+- Desktop: “Report a problem”, in the About window and the Help menu, opens an email to the HeOCR team in your own mail program,
+  with the app version and your system filled in. Nothing from your documents is added, and you send it yourself.
+- PDFs whose letters are drawn as shapes: such a page is also read with OCR when a whole line is drawn as one shape. It could
+  come back empty. A page with only a few words can still come back empty.
+- Scans: lines that were passed over are looked for on every scan. What is found but can't be read surely counts under “parts
+  not read”, so the app can show that note more often, now and then where nothing is missing.
+- Scans: a line read twice, or a number cut into two lines, is given once. More rows that ran together are read apart.
+- Scanned tables: letters and digits at the edge of a cell are read whole. Number tables below each other stay separate, and
+  codes beside the row names get a column of their own. An upright page with a ruled table is no longer read on its side.
+- Scans: the +, − or ± of a figure on a line of its own is told by its shape, and a printed maqaf is kept more often.
+- Scans with hidden text: numbers that came out backwards are in the right order. A page whose hidden text has damaged words
+  is read with OCR too, and takes longer.
+- PDFs: list items and unfinished sentences are broken into lines less often in the text, Markdown and Word views.
+
+See the [release notes](docs/release-notes/0.4.28.md).
 
 ## 0.4.27
 
