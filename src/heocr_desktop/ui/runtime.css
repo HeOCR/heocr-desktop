@@ -45,3 +45,21 @@
   #report-text { line-height: 1.2; }
   .report-footer { padding-block-start: 6px; }
 }
+
+#report-form { display: grid; gap: 8px; }
+#report-form label { font-weight: 500; }
+#report-form textarea, #report-form input {
+  font: inherit; color: var(--text); background: var(--surface); width: 100%; min-width: 0;
+  padding: 6px 10px; border: 1px solid var(--control-line); border-radius: var(--radius);
+  -webkit-user-select: text; user-select: text;
+}
+#report-form textarea { resize: vertical; min-height: 72px; }
+#report-details, .report-who { color: var(--muted); font-size: 14px; }
+#report-send { justify-self: start; min-width: 100px; }
+#report-result { padding: 10px; background: var(--accent-soft); overflow-wrap: anywhere; }
+#report-result:empty { display: none; }
+#report-alternative summary { color: var(--accent); font-weight: 500; }
+#report-alternative[open] > * + * { margin-block-start: 10px; }
+@media (max-height: 600px) {
+  #report-form textarea { height: 84px; }
+}

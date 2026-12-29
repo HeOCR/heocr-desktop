@@ -58,7 +58,7 @@ def test_report_buttons_and_accepted_but_blank_mail_handoff(page):
     assert page("el('report').open && !el('about').open && opened.length === 0")
     assert page("el('report-address').textContent") == report.EMAIL
     assert page("el('report-text').textContent") == report.draft("he", "1.2.3")[1]
-    page("el('report-copy-address').click()")
+    page("el('report-alternative').open = true; el('report-copy-address').click()")
     page("el('report-copy-text').click()")
     assert list(page("copied")) == [report.EMAIL, report.draft("he", "1.2.3")[1]]
     assert page("el('report-status').textContent") == i18n.STRINGS["he"]["copied"]
@@ -78,14 +78,14 @@ def test_from_about_after_switching_language_with_clipboard_denied(page):
         el('lang').click(); el('about-open').click(); el('report-open').click();
         navigator.clipboard.writeText = async () => { throw Error("Denied"); };
         document.execCommand = command => {
-          const area = el("report").querySelector("textarea");
+          const area = el("report").querySelector("textarea[readonly]");
           copied.push(area.value.slice(area.selectionStart, area.selectionEnd));
           return command === "copy";
         };
         void 0;
     """)
     assert page("el('about').open && el('report').open && opened.length === 0")
-    page("el('report-copy-address').click()")
+    page("el('report-alternative').open = true; el('report-copy-address').click()")
     page("el('report-copy-text').click()")
     assert list(page("copied")) == [report.EMAIL, report.draft("en", "1.2.3")[1].replace("\r\n", "\n")]
     assert page("el('report-status').textContent") == i18n.STRINGS["en"]["copied"]
@@ -93,3 +93,31 @@ def test_from_about_after_switching_language_with_clipboard_denied(page):
     assert page("el('report-status').textContent") == i18n.STRINGS["en"]["report_copy_failed"]
     page("el('report-close').click()")
     assert page("el('about').open && !el('report').open")
+
+
+def test_send_only_on_press_no_double_send_and_keep_text_on_failure(page):
+    page("""
+        const attempts = [];
+        let finish;
+        pywebview.api.send_report = (text, email) => new Promise(resolve => {
+          attempts.push([text, email]); finish = resolve;
+        });
+        heocr.action('report');
+        el('report-message').value = 'מונה חסר';
+        el('report-message').dispatchEvent(new Event('input'));
+        el('report-email').value = 'reader@example.org';
+        void 0;
+    """)
+    assert page("attempts.length === 0 && !el('report-alternative').open")
+    page("el('report-send').click(); el('report-send').click()")
+    assert page("attempts.length === 1 && el('report-send').disabled")
+    assert list(page("attempts[0]")) == ["מונה חסר", "reader@example.org"]
+    page("finish(null)")
+    assert page("el('report-alternative').open && !el('report-send').disabled")
+    assert page("el('report-email').value") == "reader@example.org"
+    assert page("el('report-message').value") == "מונה חסר"
+    page("el('report-copy-text').click()")
+    assert page("copied[0].startsWith('מונה חסר') && !copied[0].includes('@')")
+    page("el('report-send').click(); finish('123456789ABC')")
+    assert page("attempts.length === 2 && el('report-form').hidden && !el('report-message').value")
+    assert "123456789ABC" in page("el('report-result').textContent")

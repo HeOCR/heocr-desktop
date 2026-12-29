@@ -38,6 +38,8 @@ The app separates document handling from this check.
 - heocr's optional model download is never called; OCR uses bundled models or a locally verified [model update](docs/model-updates.md). Downloads require approval unless you choose Always download;
 - the app keeps language and update preferences, the last check time and public release metadata locally. The fixed update request uses system curl, outside the offline engine.
 
+Only when you press Send in Report a problem does system curl send the message, optional reply address, random report ID and displayed technical details over HTTPS. No document text, filename or path is added. The ID stays in memory through retries and edits until delivery is confirmed.
+
 ## Inside
 
 | Part | Version | Licence |

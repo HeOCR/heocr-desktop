@@ -625,18 +625,60 @@
     if (api()) api().open_project_link(link);
   }
 
+  var sendingReport = false;
   function openReport() {
+    if ($("report-form").hidden && !$("report-result").dataset.unseen) {
+      $("report-form").hidden = false;
+      $("report-alternative").hidden = false;
+      $("report-result").textContent = "";
+    }
+    delete $("report-result").dataset.unseen;
+    $("report-details").textContent = t("report_details", BOOT.report_details);
     $("report-address").textContent = BOOT.report_address;
     $("report-text").textContent = BOOT.report_text[lang];
     $("report-status").textContent = "";
+    $("report-send").disabled = sendingReport || !$("report-message").value.trim();
     $("report").showModal();
+  }
+
+  async function sendReport(event) {
+    event.preventDefault();
+    var message = $("report-message"), email = $("report-email"), send = $("report-send");
+    if (sendingReport || $("report-form").hidden || !message.value.trim()) return;
+    sendingReport = true;
+    send.disabled = message.readOnly = email.readOnly = true;
+    send.textContent = t("report_sending");
+    var result = $("report-result");
+    result.textContent = "";
+    var number;
+    try {
+      number = await api().send_report(message.value, email.value);
+    } catch (_) {
+      // No automatic retries: the response could have been lost after storage.
+    } finally {
+      sendingReport = false;
+      send.disabled = message.readOnly = email.readOnly = false;
+      send.textContent = t("report_send");
+    }
+    if (number) {
+      $("report-form").reset();
+      $("report-form").hidden = $("report-alternative").hidden = true;
+      $("report-alternative").open = false;
+      result.textContent = t("report_sent", { number: "\u2066" + number + "\u2069" });
+      if ($("report").open) $("report-close").focus();
+      else result.dataset.unseen = "1";
+    } else {
+      result.textContent = t("report_failed");
+      $("report-alternative").open = true;
+      if ($("report").open) result.scrollIntoView({ block: "nearest" });
+    }
   }
 
   async function reportProblem(how) {
     // Even a successful OS handoff can leave the user looking at an empty browser tab.
     $("report-status").textContent = how === "mail" ? t("report_hint") : "";
     var opened = api() && await api().report_problem(how);
-    if (!opened && how !== "mail") {
+    if (!opened && (how === "gmail" || how === "page")) {
       $("report-status").textContent = t(how === "gmail" ? "report_gmail_failed" : "report_page_failed");
     }
   }
@@ -846,14 +888,21 @@
     document.querySelectorAll("[data-project-link]").forEach(function (button) {
       button.addEventListener("click", function () { openProjectLink(button.dataset.projectLink); });
     });
+    $("report-form").addEventListener("submit", sendReport);
+    $("report-message").addEventListener("input", function () {
+      $("report-send").disabled = !this.value.trim();
+    });
     $("report-open").addEventListener("click", openReport);
     $("report-close").addEventListener("click", function () { $("report").close(); });
     ["address", "text"].forEach(function (field) {
       $("report-copy-" + field).addEventListener("click", function () {
-        copyText($("report-" + field).textContent, $("report"));
+        var text = $("report-" + field).textContent;
+        var message = $("report-message").value.trim();
+        if (field === "text" && message) text = message + "\n\n" + $("report-details").textContent;
+        copyText(text, $("report"));
       });
     });
-    ["mail", "gmail", "page"].forEach(function (how) {
+    ["mail", "gmail", "page", "privacy"].forEach(function (how) {
       $("report-" + how).addEventListener("click", function () { reportProblem(how); });
     });
     $("about-close").addEventListener("click", function () { $("about").close(); });
