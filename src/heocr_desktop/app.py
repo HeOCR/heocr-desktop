@@ -91,6 +91,7 @@ def page_html(language: str) -> str:
         "tesseract": tesseract_version(),
         "platform": sys.platform,
         "suffixes": list(engine.SUPPORTED_SUFFIXES),
+        "batch_formats": list(batch.formats()),
         "models": bundled_models(),
         # The model menu (docs/plan-models.md): off until the four models ship with the app.
         "model_menu": list(models.CHOICES) if models.enabled() else [],
@@ -119,6 +120,8 @@ class Api:
         self._source: Path | None = None
         self._saved: tuple[str, Path] | None = None
         self._folder: Path | None = None
+        self._selection: tuple[Path, ...] = ()
+        self._destination: Path | None = None
         self._cancel = threading.Event()
         self._busy = threading.Lock()
         self._sending_report = threading.Lock()
@@ -226,11 +229,23 @@ class Api:
         all_files = i18n.text(self._language, "file_dialog_all_files")
         chosen = self._window.create_file_dialog(
             webview.FileDialog.OPEN,
-            allow_multiple=False,
+            allow_multiple=True,
             file_types=(f"{documents} ({patterns})", f"{all_files} (*.*)"),
         )
         if chosen:
-            self.start(chosen[0] if isinstance(chosen, (list, tuple)) else chosen)
+            self._choose(chosen if isinstance(chosen, (list, tuple)) else [chosen])
+
+    def _choose(self, paths) -> None:
+        if self._busy.locked() or self._selection or not paths:
+            return
+        selected = tuple(Path(p) for p in paths)
+        if len(selected) == 1 and not selected[0].is_dir():
+            self.start(str(selected[0]))
+            return
+        self._selection = selected
+        self._folder = selected[0] if len(selected) == 1 else selected[0].parent
+        self._destination = None
+        self._push("heocr.configureBatch", {"count": len(selected), "name": self._folder.name})
 
     def start(self, path: str) -> bool:
         if not path or not self._begin():
@@ -244,17 +259,38 @@ class Api:
         import webview
 
         chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+        self._destination = None
         self._folder = Path(chosen[0] if isinstance(chosen, (list, tuple)) else chosen) if chosen else None
+        self._selection = (self._folder,) if self._folder else ()
         return (self._folder.name or self._folder.anchor) if self._folder is not None else None
 
-    def start_folder(self) -> bool:
+    def batch_destination(self) -> str | None:
+        import webview
+
+        if not self._selection or self._busy.locked():
+            return None
+        chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+        if chosen:
+            self._destination = Path(chosen[0] if isinstance(chosen, (list, tuple)) else chosen)
+            return str(self._destination)
+        return None
+
+    def discard_batch(self) -> None:
+        self._selection = ()
+        self._folder = self._destination = None
+
+    def start_folder(self, formats=None) -> bool:
         folder = self._folder
+        if formats is not None and (not self._destination or not isinstance(formats, list) or not formats
+                                    or any(kind not in batch.formats() for kind in formats)):
+            return False
         if folder is None or not self._begin():
             return False
-        self._folder = None
+        args = (folder, self._selection, tuple(dict.fromkeys(formats or ["docx"])), self._destination)
+        self.discard_batch()
         self._source = None
-        self._push("heocr.started", {"name": folder.name or folder.anchor})
-        threading.Thread(target=self._run_folder, args=(folder,), daemon=True).start()
+        self._push("heocr.started", {"name": folder.name or folder.anchor, "batch": True})
+        threading.Thread(target=self._run_folder, args=args, daemon=True).start()
         return True
 
     def cancel(self) -> None:
@@ -423,12 +459,17 @@ class Api:
         self._forget_progress()
         self._push("heocr.batchFile", {"name": name, "current": index, "total": total})
 
-    def _run_folder(self, folder: Path) -> None:
+    def _completed(self, index: int, item: dict) -> None:
+        self._forget_progress()
+        self._push("heocr.batchItem", {"current": index, "item": item})
+
+    def _run_folder(self, folder: Path, paths=None, kinds=("docx",), destination=None) -> None:
         payload = {"kind": "batch_read_error"}
         try:
             result = batch.convert_folder(
                 folder, self._start_batch_file, self._progress, self._cancel, language=self._language,
-                model=self._menu_choice(),
+                model=self._menu_choice(), paths=paths, kinds=kinds, destination=destination,
+                queued=lambda names: self._push("heocr.queued", {"names": names}), completed=self._completed,
             )
             files = [item["output"] for item in result.items if "output" in item]
             token = None
@@ -441,15 +482,17 @@ class Api:
                 self._saved = (token, first)
             payload = {
                 "kind": "batch",
-                "name": folder.name or folder.anchor,
+                "name": "" if paths and len(paths) > 1 else folder.name or folder.anchor,
                 "items": result.items,
                 "total": result.total,
-                "saved": len(files),
+                "saved": sum(item["kind"] == "ok" for item in result.items),
                 "cancelled": result.cancelled,
                 "directory": result.directory.name if result.directory is not None else None,
                 "report_error": result.report is None,
                 "reveal": token,
             }
+        except OSError:
+            payload = {"kind": "batch_write_error"}
         except Exception:
             traceback.print_exc()
         finally:
@@ -482,12 +525,10 @@ def _bind_drop(window, api: Api) -> None:
 
     def on_drop(event) -> None:
         files = (event.get("dataTransfer") or {}).get("files") or []
-        for item in files:
-            path = item.get("pywebviewFullPath")
-            if path:
-                api.start(path)
-                return
-        if files:
+        paths = [item.get("pywebviewFullPath") for item in files]
+        if paths and all(paths):
+            api._choose(paths)
+        elif files:
             window.evaluate_js("heocr.dropFailed()")
 
     window.dom.document.events.drop += DOMEventHandler(on_drop, prevent_default=True)

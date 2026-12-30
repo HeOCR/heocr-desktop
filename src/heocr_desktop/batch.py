@@ -1,4 +1,4 @@
-"""Read the regular files directly inside one folder and save Word copies and a report."""
+"""Read selected files one at a time and save separate copies and a report."""
 
 from __future__ import annotations
 
@@ -46,10 +46,12 @@ def _write_new_file(target: Path, data: bytes) -> None:
         raise
 
 
-def _write_word(directory: Path, source: Path, data: bytes) -> str:
+def _write_copy(directory: Path, source: Path, kind: str, data: bytes) -> str:
     for n in count(1):
         stem = source.stem if n == 1 else f"{source.stem} ({n})"
-        target = directory / f"{stem}.docx"
+        target = directory / f"{stem}.{kind}"
+        if target.name.casefold() == REPORT_NAME:
+            continue
         try:
             _write_new_file(target, data)
         except FileExistsError:
@@ -79,6 +81,10 @@ def _report_bytes(items: list[dict], total: int, cancelled: bool, language: str)
             unread = item["unread"]
             warning = strings["unread_1" if unread == 1 else "unread_n"].format(n=unread)
             lines.append(f"- {name}: {warning}")
+    for item in items:
+        for kind, reason in item.get("skipped", {}).items():
+            name = json.dumps(item["name"], ensure_ascii=False)
+            lines.append(f"- {name} ({kind.upper()}): {strings[reason]}")
     chosen = [item for item in items if item.get("model")]
     if chosen:
         # The model menu (docs/plan-models.md): which model read each file, and with Automatic why.
@@ -90,8 +96,111 @@ def _report_bytes(items: list[dict], total: int, cancelled: bool, language: str)
     lines.extend(("", strings["batch_report_failures"].format(n=len(failures))))
     for item in failures:
         name = json.dumps(item["name"], ensure_ascii=False)
-        lines.append(f"- {name}: {strings.get(item['kind'], strings['error'])}")
+        if item.get("errors"):
+            for kind, reason in item["errors"].items():
+                lines.append(f"- {name} ({kind.upper()}): {strings[reason]}")
+        else:
+            lines.append(f"- {name}: {strings.get(item['kind'], strings['error'])}")
     return ("\n".join(lines) + "\n").encode("utf-8-sig", errors="backslashreplace")
+
+
+def formats() -> tuple[str, ...]:
+    """Use the desktop writers when installed, otherwise the shared formats."""
+    return getattr(exports, "desktop_formats", exports.formats)()
+
+
+def _collect(paths, cancel):
+    """List the immediate children in the worker. Never follow a folder link."""
+    seen = set()
+    for path in paths:
+        if cancel.is_set():
+            return
+        if path.is_symlink():
+            continue
+        if not path.is_dir():
+            candidates = [path]
+        else:
+            candidates = []
+            try:
+                for entry in path.iterdir():
+                    if cancel.is_set():
+                        return
+                    if not entry.name.startswith(".") and not entry.is_symlink() and entry.is_file():
+                        candidates.append(entry)
+            except OSError:
+                # A dropped folder can disappear or become inaccessible.
+                candidates = [path]
+            candidates.sort(key=lambda p: (p.name.casefold(), p.name))
+        for candidate in candidates:
+            if candidate not in seen:
+                seen.add(candidate)
+                yield candidate
+
+
+def _convert_one(path, directory, kinds, report, cancel, model):
+    """Only the status leaves this function. Release the reading before opening the next file."""
+    if path.is_dir():
+        return {"name": path.name, "kind": "batch_read_error"}
+    result = engine.convert(path, report=report, cancel=cancel, model=model)
+    if cancel.is_set():
+        raise engine.Cancelled()
+    item = {"name": path.name, "kind": result.kind, "unread": result.unread}
+    if result.chose is not None:
+        item["model"] = result.used.get("model") or "unknown"
+        item["route_reason"] = result.used.get("route_reason")
+    if result.kind != "ok":
+        if result.doc and any(u.reason == "pdf_encrypted" for u in result.doc.unread):
+            item["kind"] = "batch_password"
+        return item
+    doc = result.doc
+    note = None
+    if result.chose is not None:
+        note = {**result.used, "choice": result.chose,
+                "line": models.read_with_line(result.used, heocr.__version__, result.chose)}
+    item["pages"] = doc.page_count if doc.page_count is not None else len(doc.pages)
+    outputs = []
+    errors = {}
+    skipped = {}
+    options = exports.save_options(doc) if any(k not in exports.formats() for k in kinds) else None
+    for kind in kinds:
+        if cancel.is_set():
+            break
+        try:
+            if kind in exports.formats():
+                data = exports.export(doc, kind, note)
+            elif kind == "xlsx" and not options["tables"]:
+                skipped[kind] = "batch_no_table"
+                continue
+            elif kind == "pdf" and kind not in options["formats"]:
+                skipped[kind] = "batch_no_pdf"
+                continue
+            else:
+                data = exports.desktop_export(doc, kind, path, note)
+            if cancel.is_set():
+                break
+            outputs.append(_write_copy(directory, path, kind, data))
+            del data
+        except ValueError:
+            errors[kind] = "batch_bad_pdf" if kind == "pdf" else "batch_write_error"
+        except Exception:
+            errors[kind] = "batch_write_error"
+    if not outputs and cancel.is_set():
+        raise engine.Cancelled()
+    if skipped:
+        if outputs:
+            item["skipped"] = skipped
+        else:
+            errors.update(skipped)
+    if cancel.is_set():
+        for kind in kinds:
+            if kind not in errors and kind not in skipped and not any(name.endswith("." + kind) for name in outputs):
+                errors[kind] = "batch_stopped"
+    if outputs:
+        item["output"] = outputs[0]
+        item["outputs"] = outputs
+    if errors:
+        item.update(kind="batch_write_error", errors=errors)
+    return item
 
 
 def convert_folder(
@@ -102,53 +211,42 @@ def convert_folder(
     *,
     language: str = "en",
     model: str | None = None,
+    paths: tuple[Path, ...] | None = None,
+    kinds: tuple[str, ...] = ("docx",),
+    destination: Path | None = None,
+    queued: Callable[[list[str]], None] | None = None,
+    completed: Callable[[int, dict], None] | None = None,
 ) -> BatchResult:
-    files = sorted(
-        (p for p in folder.iterdir() if not p.name.startswith(".") and not p.is_symlink() and p.is_file()),
-        key=lambda p: (p.name.casefold(), p.name),
-    )
-    directory = None
+    if not kinds or any(kind not in formats() for kind in kinds):
+        raise ValueError("Choose a supported format")
+    files = list(_collect(paths or (folder,), cancel))
+    if queued:
+        queued([p.name for p in files])
+    if cancel.is_set():
+        return BatchResult(None, [], len(files), True, None)
+    directory = _new_directory(destination or folder)
     items = []
     for index, path in enumerate(files, 1):
         if cancel.is_set():
             break
         start_file(path.name, index, len(files))
+        if cancel.is_set():
+            break
         try:
-            result = engine.convert(path, report=report, cancel=cancel, model=model)
+            item = _convert_one(path, directory, kinds, report, cancel, model)
         except engine.Cancelled:
             break
         except Exception:
             traceback.print_exc()
-            items.append({"name": path.name, "kind": "error"})
-            continue
-        if cancel.is_set():
-            break
-        item = {"name": path.name, "kind": result.kind, "unread": result.unread}
-        note = None
-        if result.chose is not None:
-            item["model"] = result.used.get("model") or "unknown"
-            item["route_reason"] = result.used.get("route_reason")
-            note = {**result.used, "choice": result.chose,
-                    "line": models.read_with_line(result.used, heocr.__version__, result.chose)}
-        if result.kind == "ok":
-            doc = result.doc
-            item["pages"] = doc.page_count if doc.page_count is not None else len(doc.pages)
-            try:
-                data = exports.export(doc, "docx", note)
-                if cancel.is_set():
-                    break
-                if directory is None:
-                    directory = _new_directory(folder)
-                item["output"] = _write_word(directory, path, data)
-            except Exception:
-                traceback.print_exc()
-                item["kind"] = "batch_write_error"
+            item = {"name": path.name, "kind": "error"}
         items.append(item)
-    cancelled = cancel.is_set() and len(items) < len(files)
+        if completed:
+            completed(index, item)
+    cancelled = cancel.is_set() and (len(items) < len(files) or any(
+        "batch_stopped" in item.get("errors", {}).values() for item in items
+    ))
     report_path = None
     try:
-        if directory is None:
-            directory = _new_directory(folder)
         target = directory / REPORT_NAME
         _write_new_file(target, _report_bytes(items, len(files), cancelled, language))
         report_path = target

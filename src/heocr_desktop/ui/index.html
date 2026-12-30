@@ -61,6 +61,7 @@
 <div class="meta" id="work-batch" role="status" dir="auto" hidden></div>
 </div>
 </div>
+<ol id="batch-queue" hidden data-label="batch_title" tabindex="0"></ol>
 <div class="scan" aria-hidden="true">
 <div class="sheet-lines"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
 <div class="read"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
@@ -197,12 +198,15 @@
 </div>
 
 <dialog id="batch-confirm" aria-labelledby="batch-confirm-title" aria-describedby="batch-confirm-hint">
-<h2 id="batch-confirm-title" data-i18n="open_folder" dir="auto"></h2>
+<h2 id="batch-confirm-title" data-i18n="batch_title" dir="auto"></h2>
 <p class="fname"><bdi id="batch-confirm-name"></bdi></p>
 <p id="batch-confirm-hint" data-i18n="batch_hint" dir="auto"></p>
+<fieldset id="batch-formats"><legend data-i18n="batch_formats"></legend></fieldset>
+<button type="button" class="btn" id="batch-pick" data-i18n="batch_destination"></button>
+<p id="batch-path" dir="auto" role="status"></p>
 <form method="dialog" class="row">
 <button type="submit" class="btn" value="cancel" data-i18n="cancel" autofocus></button>
-<button type="submit" class="btn primary" value="read" data-i18n="batch_start"></button>
+<button type="submit" class="btn primary" id="batch-go" disabled value="read" data-i18n="batch_start"></button>
 </form>
 </dialog>
 

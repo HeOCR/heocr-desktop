@@ -57,7 +57,12 @@
       el.setAttribute("aria-label", t(el.dataset.label));
     });
     if (modelSize !== null) labelModelOffer();
-    if (working) showProgress(progress);
+    if (working) {
+      Array.from($("batch-queue").children).forEach(function (row) {
+        row.lastChild.textContent = row.reading ? batchDetails(row.reading) : t("batch_waiting");
+      });
+      showProgress(progress);
+    }
     if (currentMessage) localizeMessage();
     if (batchResult) localizeBatch();
     setShortcutTitles();
@@ -320,6 +325,8 @@
     needs_converter: { title: "m_unsupported_t", mark: "converter", body: "needs_converter" },
     unsupported: { title: "unsupported_title", mark: "warning", body: "unsupported", hint: "drop_hint" },
     unreadable: { title: "m_damaged_t", mark: "warning", body: "unreadable" },
+    batch_write_error: { title: "batch_write_error", mark: "warning" },
+    batch_password: { title: "batch_password", mark: "warning" },
     batch_read_error: { title: "batch_read_error", mark: "warning" },
     error: { title: "m_damaged_t", mark: "warning", body: "error" },
     empty: { title: "m_empty_t", mark: "image", body: "empty", hint: "m_empty_hint" },
@@ -351,12 +358,36 @@
     $("message-title").focus();
   }
 
+  function batchDetails(item) {
+    if (item.errors || item.skipped) {
+      var reasons = Object.assign({}, item.skipped, item.errors);
+      return (item.kind === "ok" ? t("batch_finished") + " · " : "") + Object.keys(reasons).map(function (kind) {
+        return kind.toUpperCase() + " · " + t(reasons[kind]);
+      }).join(" / ");
+    }
+    if (item.kind === "ok") return t("batch_finished");
+    var state = messages[item.kind] || messages.error;
+    return t(state.body || state.title);
+  }
+
+  function queueRow(name, detail) {
+    var row = document.createElement("li");
+    var filename = document.createElement("bdi");
+    filename.textContent = name;
+    filename.title = name;
+    var status = document.createElement("small");
+    status.textContent = detail;
+    row.append(filename, status);
+    return row;
+  }
+
   function localizeBatch() {
     var result = batchResult;
     var title = result.cancelled ? "m_cancelled_t" : "batch_done";
     setText($("batch-title"), title);
     setText($("batch-summary"), result.total ? "batch_saved" : "batch_empty", result);
     $("batch-name").textContent = result.name;
+    $("batch-name").parentElement.hidden = !result.name;
     $("batch-directory").hidden = !result.directory;
     $("batch-directory").firstElementChild.textContent = result.directory || "";
     $("batch-report-error").hidden = !result.report_error;
@@ -364,28 +395,25 @@
     var list = $("batch-items");
     list.replaceChildren();
     list.hidden = !result.items.length;
+    var rows = document.createDocumentFragment();
     result.items.forEach(function (item) {
-      var row = document.createElement("li");
-      var name = document.createElement("bdi");
-      name.textContent = item.name;
-      row.appendChild(name);
-      var detail = document.createElement("small");
-      if (item.output) {
+      var row = queueRow(item.name, batchDetails(item));
+      if (item.outputs) {
         var output = document.createElement("bdi");
-        output.textContent = item.output;
-        detail.appendChild(output);
-        if (item.unread) {
-          detail.append(" · " + t(item.unread === 1 ? "unread_1" : "unread_n", { n: item.unread }));
-        }
-      } else {
-        var state = messages[item.kind] || messages.error;
-        var key = item.kind === "batch_write_error" ? "batch_write_error" : (state.body || state.title);
-        detail.dir = "auto";
-        setText(detail, key);
+        output.textContent = item.outputs.join(" · ");
+        row.lastChild.append(" · ", output);
+        if (item.unread) row.lastChild.append(" · " + t(item.unread === 1 ? "unread_1" : "unread_n", {n: item.unread}));
       }
-      row.appendChild(detail);
-      list.appendChild(row);
+      rows.appendChild(row);
     });
+    var pending = $("batch-queue").children;
+    if (result.cancelled) {
+      for (var i = result.items.length; i < pending.length; i++) {
+        rows.appendChild(queueRow(pending[i].firstChild.textContent, t("batch_stopped")));
+      }
+    }
+    list.hidden = !rows.childElementCount;
+    list.appendChild(rows);
   }
 
   function showElapsed() {
@@ -400,6 +428,10 @@
     if (p && p.stage === "finishing") status = "finishing";
     var label = t(status, p && { done: total ? Math.min(p.done + 1, total) : p.done + 1, total: total });
     if ($("work-status").textContent !== label) $("work-status").textContent = label;
+    if (batchPosition) {
+      var row = $("batch-queue").children[batchPosition.current - 1];
+      if (row) row.lastChild.textContent = label;
+    }
     $("work-batch").hidden = !batchPosition;
     setText($("work-batch"), batchPosition ? "batch_file" : null, batchPosition);
     var type = $("work-name").textContent.match(/\.([^.]+)$/);
@@ -464,6 +496,9 @@
       $("update").hidden = !$("update-check").checked;
     },
     started: function (p) {
+      $("batch-queue").replaceChildren();
+      $("batch-queue").hidden = !p.batch;
+      $("view-reading").classList.toggle("many", !!p.batch);
       readingId++;
       working = true;
       current = null;
@@ -480,7 +515,24 @@
       show("reading");
       $("cancel").focus();
     },
+    configureBatch: configureBatch,
+    queued: function (p) {
+      var rows = document.createDocumentFragment();
+      p.names.forEach(function (name) { rows.appendChild(queueRow(name, t("batch_waiting"))); });
+      $("batch-queue").replaceChildren(rows);
+    },
+    batchItem: function (p) {
+      var row = $("batch-queue").children[p.current - 1];
+      row.lastChild.textContent = batchDetails(p.item);
+      row.className = p.item.kind === "ok" ? "complete" : "problem";
+      row.reading = p.item;
+    },
     batchFile: function (p) {
+      var row = $("batch-queue").children[p.current - 1];
+      if (row) {
+        row.className = "active";
+        row.scrollIntoView({block: "nearest"});
+      }
       batchPosition = p;
       $("work-name").textContent = p.name;
       progress = null;
@@ -568,15 +620,52 @@
     if (!working && api()) api().open_file();
   }
 
+  function selectedFormats() {
+    return Array.from($("batch-formats").querySelectorAll("input:checked"), function (input) { return input.value; });
+  }
+
+  function updateBatchStart() {
+    $("batch-go").disabled = !$("batch-path").textContent || !selectedFormats().length;
+  }
+
+  function configureBatch(p) {
+    var dialog = $("batch-confirm");
+    if (working || dialog.open) return;
+    dialog.returnValue = "";
+    var name = $("batch-confirm-name");
+    if (p.count > 1) {
+      name.dataset.i18n = "batch_selected";
+      name.dataset.n = p.count;
+      setText(name, "batch_selected", {n: p.count});
+    } else {
+      delete name.dataset.i18n;
+      delete name.dataset.n;
+      name.textContent = p.name;
+    }
+    $("batch-path").textContent = "";
+    $("batch-formats").querySelectorAll("label").forEach(function (label) { label.remove(); });
+    BOOT.batch_formats.forEach(function (kind, index) {
+      var label = document.createElement("label");
+      var input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = kind;
+      input.checked = index === 0;
+      var text = document.createElement("span");
+      text.dataset.i18n = "save_" + kind;
+      setText(text, text.dataset.i18n);
+      label.append(input, text);
+      $("batch-formats").appendChild(label);
+    });
+    updateBatchStart();
+    dialog.showModal();
+  }
+
   function openFolder() {
     if (working || choosingFolder || !api()) return;
     choosingFolder = true;
     api().open_folder().then(function (name) {
       if (!name || working) return;
-      var dialog = $("batch-confirm");
-      dialog.returnValue = "";
-      $("batch-confirm-name").textContent = name;
-      dialog.showModal();
+      configureBatch({name: name});
     }).finally(function () { choosingFolder = false; });
   }
 
@@ -796,8 +885,17 @@
     $("batch-reveal").addEventListener("click", function () {
       if (batchResult && batchResult.reveal && api()) api().reveal_saved(batchResult.reveal);
     });
+    $("batch-formats").addEventListener("change", updateBatchStart);
+    $("batch-pick").addEventListener("click", async function () {
+      if (!api()) return;
+      var path = await api().batch_destination();
+      if (path) $("batch-path").textContent = path;
+      updateBatchStart();
+    });
     $("batch-confirm").addEventListener("close", function () {
-      if (this.returnValue === "read" && !working && api()) api().start_folder();
+      if (!api()) return;
+      if (this.returnValue === "read" && !working) api().start_folder(selectedFormats());
+      else api().discard_batch();
     });
     $("again").addEventListener("click", openFile);
     $("message-again").addEventListener("click", openFile);

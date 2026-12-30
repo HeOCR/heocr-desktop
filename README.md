@@ -10,7 +10,7 @@ It is a window around [heocr](https://github.com/HeOCR/heocr), HeOCR's open pipe
 
 ## What it does
 
-- **Opens** PDF, Word (DOCX), and images (PNG, JPEG, TIFF; also GIF, BMP, WebP, JPEG 2000), plus Excel (XLSX), PowerPoint (PPTX) and saved web pages (HTML). Drag a file into the window, or use **Open file…**. The format is decided from the file's content, not its name.
+- **Opens** PDF, Word (DOCX), and images (PNG, JPEG, TIFF; also GIF, BMP, WebP, JPEG 2000), plus Excel (XLSX), PowerPoint (PPTX) and saved web pages (HTML). Drag files or a folder into the window, or use **Open files…**. The format is decided from the file's content, not its name.
   - **Older Word files (.doc), RTF and OpenDocument** need LibreOffice to convert, which the app does not include (its licence is copyleft). The app says so, and asks you to save the file as DOCX or PDF.
 - **Shows** the text right to left where it is Hebrew and left to right where it is English, with headings, paragraphs, lists and tables. Three views: formatted, plain text, and Markdown.
 - **Says how it was read:**
@@ -20,6 +20,7 @@ It is a window around [heocr](https://github.com/HeOCR/heocr), HeOCR's open pipe
   It also says when parts could not be read (details in the JSON record), and marks OCR text as a reading that may have mistakes.
 - **Copies** the text, or **saves** it as Word (`.docx`), `.txt`, `.md` (Markdown, tables kept) or `.json` (heocr's full `heocr_document.v1` record).
 - **Progress:** page by page for long PDFs, with Cancel.
+- **Several files**. Choose formats and an output folder once. The app reads one file at a time, skips subfolders and keeps completed copies if you cancel. Each run creates a fresh HeOCR folder with separate files and a report. Duplicate names get a suffix. A problem with one file does not stop the others.
 - **Language:** Hebrew or English, following your system, with a toggle.
 
 ## Download

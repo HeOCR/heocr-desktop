@@ -9,6 +9,8 @@
 - Phones: reading a partly read document again updates its saved reading instead of saving a second one. The saved photo of
   a document with several pages shows all of them, not only the first.
 
+- Desktop: choose or drop several files or a folder, pick the output formats and follow each reading in the queue.
+
 ## 0.4.28
 
 Built on [HeOCR 0.4.28](https://github.com/HeOCR/heocr/tree/v0.4.28).
