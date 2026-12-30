@@ -65,6 +65,7 @@
     $("about-version").textContent = t("version", { v: BOOT.version, h: BOOT.heocr, t: BOOT.tesseract });
     if (current) {
       showChips(current);
+      setText($("save-counts"), current.tables ? "save_counts" : "save_no_tables", current);
       indexRows.forEach(function (row) {
         if (row.pageLabel) row.label.textContent = row.target.textContent;
       });
@@ -310,6 +311,7 @@
     // Save offers what the installed heocr can write: Word first when it can.
     var formats = r.formats || ["txt", "md", "json"];
     document.querySelectorAll("[data-save]").forEach(function (b) { b.hidden = formats.indexOf(b.getAttribute("data-save")) < 0; });
+    document.querySelector('[data-save="xlsx"]').disabled = !r.tables;
     buildIndex();
     applyLanguage(); // fills the page and section labels inside the document
     show("result");
@@ -541,7 +543,7 @@
   }
 
   function availableFormats() {
-    return Array.from($("save-menu").querySelectorAll("[data-save]:not([hidden])"));
+    return Array.from($("save-menu").querySelectorAll("[data-save]:not([hidden]):not(:disabled)"));
   }
 
   function setSaveMenu(open, returnFocus) {
@@ -584,7 +586,12 @@
     if (!current || !api()) return;
     var result = current;
     api().save(format).then(function (saved) {
-      if (saved && current === result) toast(t("saved"), saved);
+      if (saved && current === result) {
+        if (saved.error) toast(t(saved.error));
+        else toast(t("saved"), saved);
+      }
+    }).catch(function () {
+      if (current === result) toast(t("save_error"));
     });
   }
 

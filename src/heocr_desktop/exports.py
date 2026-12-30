@@ -78,3 +78,53 @@ def export(doc, kind: str, note: dict | None = None) -> bytes:
             record["app"] = {k: note.get(k) for k in ("choice", "model", "route_reason", "line")}
         return (json.dumps(record, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     raise ValueError(f"unknown format {kind!r}; known: {', '.join(formats())}")
+
+
+def desktop_formats() -> tuple[str, ...]:
+    """Additional writers are desktop-only. Keep the mobile sharing contract unchanged."""
+    kinds = formats()
+    try:
+        from heocr.xlsx_layout import REVIEW  # noqa: F401 - matches the workbook's review fill
+    except ImportError:
+        pass
+    else:
+        if callable(getattr(heocr.Document, "to_xlsx", None)):
+            kinds += ("xlsx",)
+    if callable(getattr(heocr, "write_searchable_pdf", None)):
+        kinds += ("pdf",)
+    return kinds
+
+
+def save_options(doc) -> dict:
+    """Count the logical tables and flagged cells the Excel writer actually exports."""
+    kinds = desktop_formats()
+    count = checks = 0
+    if "xlsx" in kinds:
+        from heocr.table_export import tables
+        from heocr.xlsx_layout import REVIEW
+
+        blocks = tables(doc)
+        count = len(blocks)
+        checks = sum(not REVIEW.isdisjoint(c.flags) for b in blocks for row in b.cells for c in row
+                     if "merged_above" not in c.flags)
+    if "pdf" in kinds:
+        from heocr.api import IMAGE_FORMATS
+
+        if doc.format != "pdf" and doc.format not in IMAGE_FORMATS:
+            kinds = tuple(k for k in kinds if k != "pdf")
+    return {"formats": list(kinds), "tables": count, "checks": checks}
+
+
+def desktop_export(doc, kind: str, source, note: dict | None = None) -> bytes:
+    """Generate all bytes before opening the destination, including on a refused PDF."""
+    if kind in formats():
+        return export(doc, kind, note)
+    options = save_options(doc)
+    if kind == "xlsx" and kind in options["formats"] and options["tables"]:
+        return doc.to_xlsx()
+    if kind == "pdf" and kind in options["formats"] and source is not None:
+        # Same source hash, signature and permission checks as write_searchable_pdf.
+        from heocr.pdf.searchable import searchable_pdf
+
+        return searchable_pdf(doc, source)
+    raise ValueError("Format unavailable for this document")

@@ -19,6 +19,7 @@ It is a window around [heocr](https://github.com/HeOCR/heocr), HeOCR's open pipe
   - from the document file itself, for Word, Excel and PowerPoint.
   It also says when parts could not be read (details in the JSON record), and marks OCR text as a reading that may have mistakes.
 - **Copies** the text, or **saves** it as Word (`.docx`), `.txt`, `.md` (Markdown, tables kept) or `.json` (heocr's full `heocr_document.v1` record).
+- **Excel and searchable PDF** (requires the engine with the updated writers). Choose Excel for tables. The Save menu counts tables and cells to check in orange. For scans and pictures, save a searchable PDF to keep the page appearance. Use Word for copying. Choose a new name for the copy.
 - **Progress:** page by page for long PDFs, with Cancel.
 - **Language:** Hebrew or English, following your system, with a toggle.
 
