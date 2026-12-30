@@ -38,7 +38,7 @@ Every answer below is a statement about the build in this repository. Re-check t
 | Sensitive permissions / foreground services / photo-video access | None used. Files are opened through the system file picker and the share sheet |
 | News app, government app, financial features, health, COVID-19 | No to all |
 | Privacy policy URL | https://heocr.org/privacy.html |
-| Contact details | Email: heocrproject@gmail.com, the address our privacy policy already gives, unless the maintainer prefers another (Play shows it on the listing). Website: https://heocr.org |
+| Contact details | Email: contact@heocr.org, the address our privacy policy already gives, unless the maintainer prefers another (Play shows it on the listing). Website: https://heocr.org |
 | Store listing | Texts, icon, feature graphic and phone screenshots in `fastlane/metadata/android/{en-US,iw-IL}/`. Default language: Hebrew (`iw-IL`), with English as a translation |
 
 ## Closed-testing plan (12 testers, 14 days)
