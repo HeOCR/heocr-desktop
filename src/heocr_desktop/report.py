@@ -9,7 +9,7 @@ from __future__ import annotations
 import platform
 from urllib.parse import quote, urlencode
 
-EMAIL = "heocrproject@gmail.com"
+EMAIL = "contact@heocr.org"
 PAGE = {"he": "https://heocr.org/report", "en": "https://heocr.org/en/report"}  # for a computer with no mail program
 
 _LETTER = {
