@@ -23,6 +23,25 @@
   padding: 6px 12px; border-block-end: 1px solid var(--control-line); background: var(--drop-bg); }
 .update-setting { display: flex; align-items: center; gap: 8px; margin-block: 14px; }
 
+#batch-formats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px;
+  border: 0; padding: 0; margin: 18px 0; }
+#batch-formats legend { font-weight: 600; padding: 0 0 8px; }
+#batch-formats label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+#batch-formats input { accent-color: var(--accent); width: 16px; height: 16px; flex-shrink: 0; }
+#batch-path { overflow-wrap: anywhere; font-size: 13px; margin-top: 6px; }
+#batch-confirm .row { justify-content: flex-end; }
+#batch-go:disabled { opacity: .5; cursor: default; }
+#view-reading.many .scan, #view-reading.many .hint { display: none; }
+#view-reading.many .work { width: min(680px, 100%); max-height: 100%; }
+#batch-queue { overflow: auto; min-height: 72px; max-height: 38vh; margin: 0; padding: 0;
+  border: 1px solid var(--control-line); border-radius: var(--radius); }
+#batch-queue li { display: flex; padding: 9px 12px; gap: 16px; align-items: baseline; }
+#batch-queue li + li { border-top: 1px solid var(--line); }
+#batch-queue bdi { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#batch-queue small { max-width: 60%; color: var(--muted); }
+#batch-queue .active { background: var(--accent-soft); font-weight: 600; }
+#batch-queue .active small, #batch-queue .problem small { color: var(--text); }
+
 #report {
   width: min(580px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto;
   margin: auto; padding: 20px 24px; border: 1px solid var(--control-line); border-radius: var(--radius);
