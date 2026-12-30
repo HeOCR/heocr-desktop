@@ -63,3 +63,8 @@
 @media (max-height: 600px) {
   #report-form textarea { height: 84px; }
 }
+
+#save-menu { width: min(320px, 74vw); max-height: 60vh; overflow-y: auto; }
+#save-menu strong { font-weight: inherit; }
+#save-menu small { display: block; direction: inherit; white-space: normal; font-family: inherit; font-size: 12.5px; line-height: 1.4; }
+#save-menu button:disabled { color: var(--muted); background: transparent; cursor: default; }

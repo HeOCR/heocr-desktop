@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -289,7 +290,7 @@ class Api:
             "html": render.document_html(doc) if r.kind == "ok" else "",
             "text": doc.text if r.kind == "ok" else "",
             "markdown": doc.markdown if r.kind == "ok" else "",
-            "formats": list(exports.formats()),
+            **exports.save_options(doc),
             "chose": r.chose,
             "model": r.used.get("model"),
             "model_choice": r.used.get("choice"),
@@ -300,19 +301,43 @@ class Api:
         import webview
 
         r = self._result
-        if r is None or r.doc is None or kind not in exports.formats():
+        source = self._source
+        if r is None or r.doc is None or r.kind != "ok":
             return None
-        stem = self._source.stem if self._source else "heocr"
+        options = exports.save_options(r.doc)
+        if kind not in options["formats"] or (kind == "xlsx" and not options["tables"]):
+            return None
+        stem = source.stem if source else "heocr"
+        if kind == "pdf":
+            stem += ".searchable"
+        elif kind == "xlsx" and source and source.suffix.lower() == ".xlsx":
+            stem += ".tables"
         target = self._window.create_file_dialog(
             webview.FileDialog.SAVE,
             save_filename=f"{stem}.{kind}",
-            directory=str(self._source.parent) if self._source else "",
+            directory=str(source.parent) if source else "",
         )
         if not target:
             return None
         target = target[0] if isinstance(target, (list, tuple)) else target
         target = Path(target)
-        target.write_bytes(exports.export(r.doc, kind, self._note(r)))
+        try:
+            if source and (source == target or (target.exists() and target.samefile(source))):
+                return {"error": "save_original"}
+            data = exports.desktop_export(r.doc, kind, source, self._note(r))
+            # The native Save dialog confirms replacement. Keep the previous copy on a failed write.
+            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
+                temp = Path(stream.name)
+                try:
+                    stream.write(data)
+                    stream.close()
+                    temp.replace(target)
+                finally:
+                    temp.unlink(missing_ok=True)
+        except ValueError:
+            return {"error": "save_pdf_error" if kind == "pdf" else "save_error"}
+        except Exception:
+            return {"error": "save_error"}
         path = reveal.local_file(target)
         token = None
         if self._result is r:
