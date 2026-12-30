@@ -465,7 +465,10 @@ class Api:
                 raise engine.Cancelled()
             self._result = result
             self._forget_progress()
-            self._push("heocr.finished", {"kind": result.kind})
+            payload = {"kind": result.kind}
+            if result.kind == "needs_converter":
+                payload["hint"] = i18n.converter_hint(result.format)
+            self._push("heocr.finished", payload)
         except engine.Cancelled as stopped:
             self._forget_progress()
             self._push("heocr.finished", {"kind": "cancelled", "done": stopped.done, "total": stopped.total})
