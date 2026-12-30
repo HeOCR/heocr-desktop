@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Desktop: when a file needs converting, the instructions now name the right app and format for spreadsheets and presentations.
+
 - Phones: “Report a problem”, on the About screen, opens an email to the HeOCR team in your mail app. Nothing from your
   documents is added, and you send it yourself.
 - iPhone: Excel and PowerPoint files and saved web pages can be sent to HeOCR from the share sheet of other apps, like

@@ -119,7 +119,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "unread_n": "{n} parts not read.",
         "unread_1": "1 part not read.",
         "ocr_note": "Text read by OCR may have mistakes. Check it before you rely on it.",
-        "needs_converter": "Older Word files (.doc), RTF and OpenDocument files aren't supported yet: reading them needs LibreOffice, which this app does not include. Open the file in Word or LibreOffice, save it as .docx or PDF, and drop that here.",
+        "needs_converter": "Open the document in Word or LibreOffice. Save a copy as DOCX or PDF, then open the copy here.",
+        "convert_sheet": "Open the spreadsheet in Excel or LibreOffice. Save a copy as XLSX, then open the copy here.",
+        "convert_slides": "Open the presentation in PowerPoint or LibreOffice. Save a copy as PPTX, then open the copy here.",
         "unsupported_title": "Unsupported file type",
         "unsupported": "HeOCR cannot read this file type.",
         "unreadable": "This file could not be read. It may be damaged or password-protected.",
@@ -281,7 +283,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "unread_n": "{n} חלקים לא נקראו.",
         "unread_1": "חלק אחד לא נקרא.",
         "ocr_note": "טקסט שנקרא ב-OCR עלול לכלול טעויות. כדאי לבדוק אותו לפני שמסתמכים עליו.",
-        "needs_converter": "קובצי וורד ישנים (‎.doc), ‏RTF וקובצי OpenDocument עדיין לא נתמכים: קריאתם דורשת את LibreOffice, שלא כלול ביישום. פתחו את הקובץ בוורד או ב-LibreOffice, שמרו אותו כ-‎.docx או כ-PDF, וגררו אותו לכאן.",
+        "needs_converter": "פתחו את המסמך ב־Word או ב־LibreOffice. שמרו עותק בפורמט DOCX או PDF ופתחו אותו כאן.",
+        "convert_sheet": "פתחו את הגיליון ב־Excel או ב־LibreOffice. שמרו עותק בפורמט XLSX ופתחו אותו כאן.",
+        "convert_slides": "פתחו את המצגת ב־PowerPoint או ב־LibreOffice. שמרו עותק בפורמט PPTX ופתחו אותו כאן.",
         "unsupported_title": "סוג קובץ לא נתמך",
         "unsupported": "HeOCR לא יכול לקרוא את סוג הקובץ הזה.",
         "unreadable": "לא ניתן היה לקרוא את הקובץ. ייתכן שהוא פגום או מוגן בסיסמה.",
@@ -337,6 +341,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "licence": "רישיון",
     },
 }
+
+
+def converter_hint(fmt: str) -> str:
+    if fmt in ("xls", "ods"):
+        return "convert_sheet"
+    if fmt in ("ppt", "odp"):
+        return "convert_slides"
+    return "needs_converter"
 
 
 def text(language: str, key: str) -> str:

@@ -90,7 +90,7 @@ def _report_bytes(items: list[dict], total: int, cancelled: bool, language: str)
     lines.extend(("", strings["batch_report_failures"].format(n=len(failures))))
     for item in failures:
         name = json.dumps(item["name"], ensure_ascii=False)
-        lines.append(f"- {name}: {strings.get(item['kind'], strings['error'])}")
+        lines.append(f"- {name}: {strings.get(item.get('hint', item['kind']), strings['error'])}")
     return ("\n".join(lines) + "\n").encode("utf-8-sig", errors="backslashreplace")
 
 
@@ -124,6 +124,8 @@ def convert_folder(
         if cancel.is_set():
             break
         item = {"name": path.name, "kind": result.kind, "unread": result.unread}
+        if result.kind == "needs_converter":
+            item["hint"] = i18n.converter_hint(result.format)
         note = None
         if result.chose is not None:
             item["model"] = result.used.get("model") or "unknown"

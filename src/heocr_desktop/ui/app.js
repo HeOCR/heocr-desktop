@@ -335,9 +335,10 @@
     $("message-hint").textContent = state.hint ? t(state.hint) : "";
   }
 
-  function message(kind, stopped) {
+  function message(kind, stopped, hint) {
     current = null;
     var state = messages[kind] || messages.unreadable;
+    if (hint) state = Object.assign({}, state, { body: hint });
     currentMessage = { state: state, progress: stopped && stopped.total && stopped.done > 0 ? stopped : null };
     $("message-name").textContent = $("work-name").textContent;
     document.querySelectorAll("[data-message-mark]").forEach(function (icon) {
@@ -379,7 +380,7 @@
         }
       } else {
         var state = messages[item.kind] || messages.error;
-        var key = item.kind === "batch_write_error" ? "batch_write_error" : (state.body || state.title);
+        var key = item.kind === "batch_write_error" ? "batch_write_error" : (item.hint || state.body || state.title);
         detail.dir = "auto";
         setText(detail, key);
       }
@@ -501,7 +502,7 @@
         $("batch-title").focus();
         return;
       }
-      if (p.kind !== "ok") { message(p.kind, p.kind === "cancelled" ? p : null); return; }
+      if (p.kind !== "ok") { message(p.kind, p.kind === "cancelled" ? p : null, p.hint); return; }
       var finishedId = readingId;
       api().result().then(function (result) {
         if (readingId === finishedId && result.kind === "ok") render(result);
