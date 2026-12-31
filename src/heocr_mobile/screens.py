@@ -379,7 +379,8 @@ def unsure_sheet(t, mark, index, picture, can_compare):
             f'<a class="scrim" href="heocr:dismiss" role="button" aria-label="{t["close"]}"></a>')
 
 
-def side(t, lang, name, formats, pages, page, image, lines, selected, *, ocr=False):
+def side(t, lang, name, formats, pages, page, image, lines, selected):
+    ocr = getattr(page, "route", None) == "ocr"
     position = pages.index(page) if page in pages else 0
     pager = []
     for delta, label, icon in ((-1, "side_prev", "back"), (1, "side_next", "next-page")):

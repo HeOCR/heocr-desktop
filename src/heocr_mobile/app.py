@@ -148,7 +148,6 @@ class HeOCR(toga.App):
         self.side_position = 0
         self.image_request = None
         self.result_name = ""
-        self.result_ocr = False
         self.result_page = ""
         self.reading_page = ""
         self.toast_id = 0
@@ -574,7 +573,7 @@ class HeOCR(toga.App):
             return
         try:
             markup = screens.side(self.t, self.lang, self.result_name, exports.formats(),
-                                  pages, record_page, image, lines, selected, ocr=self.result_ocr)
+                                  pages, record_page, image, lines, selected)
         finally:
             if image:
                 image.close()
@@ -1042,7 +1041,6 @@ class HeOCR(toga.App):
         page_count = sum(result.routes.values()) if result.routes else 0
         self.annotations = unsure.Annotations()
         self.result_name = name
-        self.result_ocr = ocr
         self.side_position = 0
         model = result.used.get("choice")
         label = self.d.get(f"model_{model}") if ocr else None

@@ -19,7 +19,8 @@ def test_ocr_caution_in_both_views_stays_outside_the_document(lang):
     page = SimpleNamespace(index=0)
     doc = SimpleNamespace(text="", blocks=[], pages=[page], format="pdf")
     for ocr in (True, False):
+        page.route = "ocr" if ocr else "text"
         main = screens.result(t, i18n.STRINGS[lang], lang, doc, "דף.pdf", 1, ocr, ["txt"], unsure.Annotations())
-        side = screens.side(t, lang, "דף.pdf", ["txt"], [page], page, None, [], 0, ocr=ocr)
+        side = screens.side(t, lang, "דף.pdf", ["txt"], [page], page, None, [], 0)
         assert main.count(t["ocr_caution"]) == side.count(t["ocr_caution"]) == int(ocr)
         assert t["ocr_caution"] not in main.partition("</head>")[2].split('<article class="doc"', 1)[1]
