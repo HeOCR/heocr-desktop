@@ -506,7 +506,7 @@ def problem(t, d, lang, kind, photo=False, body=None, *, file=None, picture=None
         hint, primary, secondary = t["p2_h"], ("open", "open-file", t["p2_a"]), home_action
     elif kind == "partial":
         title, text, icon = t["p4_t"], body, "warning"
-        hint = t["p4_h"] if IOS or not getattr(doc, "unread", None) else ""
+        hint = t["p4_h"] if IOS else ("" if getattr(doc, "unread", None) else t["check_original"])
         primary = ("next", "text-file", t["p4_a"])
         secondary = ("retry", "retry", t["p4_s"])
     elif kind == "empty":

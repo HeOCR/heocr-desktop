@@ -587,7 +587,7 @@ class HeOCR(toga.App):
             return
         record_page = pages[position]
         lines = list(result_image.lines_on_page(doc, record_page))
-        unread = () if IOS else doc.unread
+        unread = () if IOS else getattr(doc, "unread", ())
         selected = -1 if unread else 0
         if annotation:
             selected = result_image.nearest_line(lines, result_image.box_on_page(annotation.box, record_page))
@@ -1076,7 +1076,7 @@ class HeOCR(toga.App):
                                           save_formats(result.doc), self.annotations, label, result.chose == models.AUTO)
         if result.unread:
             count = self.d["unread_1" if result.unread == 1 else "unread_n"].format(n=result.unread)
-            if not IOS:
+            if not IOS and getattr(result.doc, "unread", None):
                 affected = {part.page for part in result.doc.unread}
                 self.side_position = next((i for i, p in enumerate(result_image.pages_for(result.doc))
                                            if p.index in affected), 0)
