@@ -351,7 +351,8 @@ class HeOCR(toga.App):
         self.show(self.home_html(), "home")
 
     def home_html(self):
-        return screens.home(self.t, self.lang, self.saved_readings.entries()[:5])
+        handwriting = not IOS and self.choices.handwriting and engine.mobile_handwriting_available()
+        return screens.home(self.t, self.lang, self.saved_readings.entries()[:5], handwriting=handwriting)
 
     def go_home(self):
         """Home. A reading in progress stops at its next page: one left running would hold up the next document."""
