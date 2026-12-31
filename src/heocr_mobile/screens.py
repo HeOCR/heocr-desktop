@@ -355,6 +355,44 @@ def ocr_caution(t, ocr):
     return f'<p class="unsure-note">{t["ocr_caution"]}</p>' if ocr and not IOS else ""
 
 
+def check_reason(reason):
+    # Use only the record's reason codes. Detail may include document text or diagnostics.
+    if reason.startswith(("table_cell_", "table_row_", "table_figure_")):
+        return "check_cell"
+    if reason in ("number_possibly_missed", "digit_boxes_unsure"):
+        return "check_number"
+    if reason.startswith("image_region_"):
+        return "check_picture"
+    return "check_missing"
+
+
+def check_pages(t, doc):
+    """One link per affected page. A page index need not be its position in Compare."""
+    if IOS or not getattr(doc, "unread", None):
+        return ""
+    positions = {page.index: i for i, page in enumerate(result_image.pages_for(doc))}
+    reasons = {}
+    for part in doc.unread:
+        reasons.setdefault(part.page, []).append(part)
+    items = []
+    for index, parts in reasons.items():
+        if index is None:
+            items.append(t["check_scan" if positions else "check_original"])
+            continue
+        why = " ".join(dict.fromkeys(t[check_reason(part.reason)] for part in parts))
+        if index in positions:
+            if any(not part.bbox for part in parts):
+                why += " " + t["check_scan"]
+            label = t["check_page"].format(page=index + 1)
+            items.append(f'{why}<a class="btn secondary block" role="button" href="heocr:side?page={positions[index]}">{label}</a>')
+        else:
+            items.append(t["check_on_page"].format(page=index + 1) + " · " + why + " " + t["check_original"])
+    rows = [f'<div class="unsure-note">{item}</div>' for item in items]
+    if len(rows) > 3:
+        return f'{rows[0]}<details><summary>{t["check_more"]}</summary>{"".join(rows[1:])}</details>'
+    return "".join(rows)
+
+
 def result(t, d, lang, doc, name, pages, ocr, formats, annotations, model=None, automatic=False):
     chips = []
     if pages:
@@ -369,7 +407,7 @@ def result(t, d, lang, doc, name, pages, ocr, formats, annotations, model=None, 
     return html(lang, appbar_back(t, file_name(name), file=True, settings=True) + f'''
 <main class="screen result">
 <div class="chips">{chips_html}</div>
-{ocr_caution(t, ocr)}{note}{article}
+{check_pages(t, doc)}{ocr_caution(t, ocr)}{note}{article}
 </main>
 {result_actions(t, bool(result_image.pages_for(doc)))}{share_sheet(t, formats)}{more_sheet(t, formats)}''', zoom=True, body_class="has-toolbar" if IOS else "")
 
@@ -392,7 +430,7 @@ def unsure_sheet(t, mark, index, picture, can_compare):
             f'<a class="scrim" href="heocr:dismiss" role="button" aria-label="{t["close"]}"></a>')
 
 
-def side(t, lang, name, formats, pages, page, image, lines, selected):
+def side(t, lang, name, formats, pages, page, image, lines, selected, unread=()):
     ocr = getattr(page, "route", None) == "ocr"
     position = pages.index(page) if page in pages else 0
     pager = []
@@ -411,6 +449,22 @@ def side(t, lang, name, formats, pages, page, image, lines, selected):
                          f'<div class="pager">{pager[0]}<bdi>{count}</bdi>{pager[1]}</div>')
     boxes = "".join(f'<span class="line-box" data-line="{index}" style="{box_style(line.box)}"></span>'
                     for index, line in enumerate(lines) if line.box)
+    warning = ""
+    if unread and not IOS:
+        # Missing text has no matching line. Never outline the nearest line in its place.
+        parts = [part for part in unread if part.page == page.index]
+        regions = [result_image.box_on_page(part.bbox, page) for part in parts] if image else []
+        for box in dict.fromkeys(regions):
+            if box:
+                boxes += (f'<span class="unread-box" aria-hidden="true" style="{box_style(box)};'
+                          'position:absolute;pointer-events:none;outline:3px dashed #b53a00;box-shadow:0 0 0 4px white"></span>')
+        hints = []
+        if any(regions):
+            hints.append(t["check_box"])
+        if None in regions or (not parts and any(part.page is None for part in unread)):
+            hints.append(t["check_scan"])
+        if hints:
+            warning = f'<p class="unsure-note">{" ".join(hints)}</p>'
     rows = "".join(f'<p dir="auto" class="side-line" data-line="{index}">{escape(line.text)}</p>'
                    for index, line in enumerate(lines))
     source = (f'<div id="page-image" style="aspect-ratio:{image.width}/{image.height}">'
@@ -421,7 +475,7 @@ def side(t, lang, name, formats, pages, page, image, lines, selected):
 <section id="image-pane" aria-label="{t["side_source"]}">{source}</section>
 <div id="split-control" role="separator" tabindex="0" aria-label="{t["side_split"]}"
      aria-valuemin="20" aria-valuemax="75" aria-valuenow="44"></div>
-<section id="text-pane" tabindex="0" aria-label="{t["side_text"]}">{ocr_caution(t, ocr)}{rows}</section>
+<section id="text-pane" tabindex="0" aria-label="{t["side_text"]}">{warning}{ocr_caution(t, ocr)}{rows}</section>
 </main>{result_actions(t, True, side=True)}{share_sheet(t, formats)}{more_sheet(t, formats)}''', body_class="side-screen has-toolbar" if IOS else "side-screen")
 
 
@@ -442,7 +496,7 @@ def desktop_copy(d: dict, lang: str, key: str) -> str:
 
 
 # Problem states (8.11): engine kind -> (strings, icon, primary, secondary).
-def problem(t, d, lang, kind, photo=False, body=None, *, file=None, picture=None, image=False):
+def problem(t, d, lang, kind, photo=False, body=None, *, file=None, picture=None, image=False, doc=None):
     home_action = ("home", "back", t["home_btn"])
     pick_file = ("open", "open-file", t["uf_a"])
     pick_picture = ("gallery", "image-file", t["nt_s"])
@@ -452,7 +506,7 @@ def problem(t, d, lang, kind, photo=False, body=None, *, file=None, picture=None
         hint, primary, secondary = t["p2_h"], ("open", "open-file", t["p2_a"]), home_action
     elif kind == "partial":
         title, text, icon = t["p4_t"], body, "warning"
-        hint = t["p4_h"]
+        hint = t["p4_h"] if IOS else ("" if getattr(doc, "unread", None) else t["check_original"])
         primary = ("next", "text-file", t["p4_a"])
         secondary = ("retry", "retry", t["p4_s"])
     elif kind == "empty":
@@ -483,7 +537,7 @@ def problem(t, d, lang, kind, photo=False, body=None, *, file=None, picture=None
            if hint and kind in ("dark", "blurred") else f'<p class="hint">{hint}</p>' if hint else "")
     return html(lang, appbar_home(t) + f'''
 <main class="screen problem">
-{shot}<h2 role="alert">{title}</h2>{f'<p>{text}</p>' if text else ''}{card}{tip}
+{shot}<h2 role="alert">{title}</h2>{f'<p>{text}</p>' if text else ''}{card}{tip}{check_pages(t, doc) if kind == "partial" else ""}
 <div class="stack">{button(primary)}{button(secondary, secondary=True)}</div>
 </main>''')
 
