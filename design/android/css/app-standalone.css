@@ -356,6 +356,8 @@ body.app {
 .toast { position: fixed; inset-inline: 12px; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 7;
   display: flex; align-items: center; gap: 10px; min-height: var(--touch); padding-block: 4px; padding-inline: 14px 6px;
   background: var(--toast-bg); color: var(--toast-text); border-radius: var(--radius); font-size: 14.5px; line-height: 1.4; }
+/* A previous save confirmation must not cover the next menu. Its timer keeps running. */
+body:not(.ios):has(.sheet.open) .toast { display: none; }
 .toast.low { bottom: calc(16px + env(safe-area-inset-bottom)); }
 .toast > div { flex: 1; min-width: 0; padding-block: 8px; }
 .toast small { display: block; font-size: 12.5px; opacity: 0.78; overflow-wrap: anywhere; }
