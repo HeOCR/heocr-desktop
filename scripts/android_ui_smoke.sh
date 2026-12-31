@@ -422,11 +422,18 @@ if [ "${SMOKE_CAMERA:-0}" = 1 ]; then
   "$ADB" exec-out screencap -p > "$OUT/6b-camera-result.png"
 fi
 # The design's screens (design/android/SPEC.md): every control is a link the app intercepts.
+# tap_retry leaves the accessibility tree used for the successful tap in ui.xml.
+sheet_is_modal() {
+  if grep -Eiq '(text|content-desc)="Copy all"' "$OUT/ui.xml"; then
+    fail "a screen reader can still reach Copy all behind the $1 sheet"
+  fi
+}
 # Share before Copy so Android's clipboard overlay cannot intercept a tap on the app's Share button.
 "$ADB" logcat -c
 tap_retry "^share$" || fail "no Share button"
 logged "HeOCR action share$" || fail "the app did not open its share format sheet"
 tap_retry "^text( |$)" || fail "no Text row in the share format sheet"
+sheet_is_modal Share
 logged "HeOCR share: chars=" || fail "Share did nothing"
 sleep 3
 "$ADB" exec-out screencap -p > $OUT/7b-share.png
@@ -448,6 +455,7 @@ sleep 4
 tap_retry "^more actions$" || fail "no More button before Save"
 sleep 1
 tap_retry "^save as text" || fail "no Save as text row in the sheet"
+sheet_is_modal More
 sleep 5
 "$ADB" exec-out screencap -p > $OUT/7c-save-picker.png
 tap_retry "^save$" || fail "the save screen had no Save button"

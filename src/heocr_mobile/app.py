@@ -58,6 +58,22 @@ TOAST_SECONDS = 4
 TOAST_ACTION_SECONDS = 8  # a toast with an action (Open) stays longer (SPEC 8.10)
 
 
+# A fixed-position sheet hides the result visually. Keep its controls out of Android's
+# accessibility tree too, while leaving the sheet and its dismiss button reachable.
+FOCUS_SHEET = "" if IOS else """
+    document.querySelector('.sheet.open a')?.focus();
+    document.querySelectorAll('body > header, body > main, body > footer, #toast')
+        .forEach(el => el.inert = true);
+"""
+RESTORE_RESULT = "" if IOS else """
+    document.querySelectorAll('body > header, body > main, body > footer, #toast')
+        .forEach(el => el.inert = false);
+    const trigger = document.querySelector('.unsure.active') ||
+        document.querySelector('footer a[href="heocr:' + document.querySelector('.sheet.open')?.id + '"]');
+    trigger?.focus({preventScroll: true});
+"""
+
+
 def guarded(handler):
     """An action that cannot fail silently: Toga drops exceptions from async handlers, so log the
     error's type and where it happened (never document text), and show the problem screen."""
@@ -482,7 +498,7 @@ class HeOCR(toga.App):
     def open_sheet(self, sheet="more"):
         self.close_sheet()
         self.sheet = sheet
-        self.js(f"document.getElementById('{sheet}').classList.add('open')")
+        self.js(f"document.getElementById('{sheet}').classList.add('open');" + FOCUS_SHEET)
 
     def open_share_sheet(self):
         if IOS:
@@ -502,8 +518,10 @@ class HeOCR(toga.App):
         self.image_request = None
         if self.sheet:
             self.sheet = ""
-            self.js("""document.querySelectorAll('.sheet.open, .unsure.active').forEach(el => el.classList.remove('open', 'active'));
-                       document.getElementById('dynamic-sheet')?.remove();""")
+            self.js("(() => {" + RESTORE_RESULT + """
+                document.querySelectorAll('.sheet.open, .unsure.active').forEach(el => el.classList.remove('open', 'active'));
+                document.getElementById('dynamic-sheet')?.remove();
+            })()""")
 
     async def page_raster(self, page, doc):
         # PDFium calls must not overlap a reading of a newly shared document.
@@ -540,7 +558,7 @@ class HeOCR(toga.App):
         self.js(f"""document.getElementById('unsure-{mark}')?.classList.add('active');
                     document.body.insertAdjacentHTML('beforeend', '<div id="dynamic-sheet"></div>');
                     document.getElementById('dynamic-sheet').innerHTML = {markup};
-                    document.getElementById('explanation').querySelector('.why-actions a').focus();""")
+                    document.getElementById('explanation').querySelector('.why-actions a').focus();""" + FOCUS_SHEET)
 
     @guarded
     async def show_side(self, page=None, mark=None):
