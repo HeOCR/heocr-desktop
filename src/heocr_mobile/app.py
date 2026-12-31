@@ -41,7 +41,7 @@ else:
 # heocr:<action> -> the HeOCR method that runs it (design/android/SPEC.md, section 9).
 ACTIONS = {
     "photo": "take_photo", "gallery": "pick_picture", "open": "open_file",
-    "sample": "read_sample", "cancel": "cancel",
+    "sample": "read_sample", "cancel": "cancel", "save-xlsx": "save_xlsx",
     "home": "go_home", "back": "on_back", "about": "show_about", "save-docx": "save_docx", "save-txt": "save_txt",
     "copy": "copy", "diagnostics": "copy_diagnostics", "licences": "show_licences",
     "more": "open_sheet", "dismiss": "close_sheet", "next": "next_step",
@@ -76,6 +76,11 @@ def guarded(handler):
 
 
 OWN_NAMES = {"sample.png", "photo.jpg", "photo.png", camera.DOCUMENT_NAME, *camera.PICTURES_NAME.values()}
+
+
+def save_formats(doc):
+    """Android and desktop can save recognized tables. iOS saves through its share sheet."""
+    return exports.formats() if IOS else exports.desktop_formats(doc)
 
 
 def log_name(name: str) -> str:
@@ -571,7 +576,7 @@ class HeOCR(toga.App):
                 image.close()
             return
         try:
-            markup = screens.side(self.t, self.lang, self.result_name, exports.formats(),
+            markup = screens.side(self.t, self.lang, self.result_name, save_formats(doc),
                                   pages, record_page, image, lines, selected)
         finally:
             if image:
@@ -1044,7 +1049,7 @@ class HeOCR(toga.App):
         model = result.used.get("choice")
         label = self.d.get(f"model_{model}") if ocr else None
         self.result_page = screens.result(self.t, self.d, self.lang, result.doc, name, page_count, ocr,
-                                          exports.formats(), self.annotations, label, result.chose == models.AUTO)
+                                          save_formats(result.doc), self.annotations, label, result.chose == models.AUTO)
         if result.unread:
             count = self.d["unread_1" if result.unread == 1 else "unread_n"].format(n=result.unread)
             self.problem("partial", body=count)
@@ -1056,22 +1061,29 @@ class HeOCR(toga.App):
     def save_docx(self):
         return self.save("docx")
 
+    def save_xlsx(self):
+        return self.save("xlsx")
+
     def save_txt(self):
         return self.save("txt")
 
     @guarded
     async def save(self, kind: str):
-        """Save the reading where the user chooses: Word (.docx) or text (.txt), the same bytes as the desktop."""
+        """Save the reading where the user chooses: the same bytes as the desktop."""
         self.close_sheet()
         doc = self.doc
-        if doc is None or kind not in exports.formats():
+        if doc is None or kind not in save_formats(doc):
             return
-        file_name = f"{self.name}.{kind}"
+        stem = self.name
+        if kind == "xlsx" and self.result_name.lower().endswith(".xlsx"):
+            stem += "-tables"
+        file_name = f"{stem}.{kind}"
         if IOS:
             await device.share(self, file_name, exports.export(doc, kind))
             return
         done = asyncio.get_running_loop().create_future()
-        intent = device.create_document_intent(file_name, exports.MIME[kind])
+        mime = device.XLSX_MIME if kind == "xlsx" else exports.MIME[kind]
+        intent = device.create_document_intent(file_name, mime)
         self._impl.start_activity(intent, on_complete=lambda code, data: done.set_result(data))
         data = await done
         uri = data.getData() if data is not None else None
@@ -1080,11 +1092,11 @@ class HeOCR(toga.App):
         device.write_to(uri, exports.export(doc, kind))
         shown = device.display_name(uri)
         shown = file_name if shown == "document" else shown
-        viewer = device.view_intent(uri, exports.MIME[kind]) is not None
+        viewer = device.view_intent(uri, mime) is not None
         print(f"HeOCR saved {kind}: downloads={device.in_downloads(uri)} viewer={viewer}", flush=True)
         if self.doc is not doc or self.screen not in ("result", "side"):
             return
-        self.saved = (uri, exports.MIME[kind])
+        self.saved = (uri, mime)
         # "Saved to Downloads" only when it is there; the user may pick another folder.
         text = self.t["saved"] if device.in_downloads(uri) else escape(self.d["saved"])
         self.toast(text, f"<bdi>{escape(shown)}</bdi>", action=(self.t["open_it"], "open-saved") if viewer else None)

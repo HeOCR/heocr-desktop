@@ -145,10 +145,11 @@ def copy_text(text: str) -> None:
 # -- documents from other apps: the system picker and the share sheet ---------------------
 
 # What the picker offers and the share sheet accepts. heocr decides the format from the content.
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MIME_TYPES = (
     "application/pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    XLSX_MIME,
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "text/html",
     "image/*",

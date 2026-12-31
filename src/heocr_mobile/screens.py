@@ -35,6 +35,7 @@ ICONS = {
     "sample": ('<path d="M5 3h14v18H5z"/><rect x="8" y="7" width="8" height="5"/><path d="M8 16h8"/>', False),
     "copy": ('<path d="M9 9h11v11H9z"/><path d="M15 9V4H4v11h5"/>', False),
     "share": ('<path d="M8 11l8-4M8 13l8 4"/><rect x="3" y="9.5" width="5" height="5"/><rect x="16" y="3.5" width="5" height="5"/><rect x="16" y="15.5" width="5" height="5"/>', False),
+    "table-file": ('<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M10 9v11"/>', False),
     "word-doc": ('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M8.5 11.5l1.3 5.5 2.2-4 2.2 4 1.3-5.5"/>', False),
     "text-file": ('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 15h6M9 18h3"/>', False),
     "info": ('<rect x="3.5" y="3.5" width="17" height="17"/><path d="M12 11v6"/><path d="M12 7v1"/>', False),
@@ -285,6 +286,8 @@ def more_sheet(t: dict, formats: list[str]) -> str:
 
     # On the iPhone, saving is a choice in the share sheet itself ("Save to Files").
     rows = row("word-doc", t["save_word"], t["sh_docx_sub"], "save-docx") if "docx" in formats and not IOS else ""
+    if "xlsx" in formats and not IOS:
+        rows += row("table-file", t["save_xlsx"], t["save_xlsx_sub"], "save-xlsx")
     if "txt" in formats and not IOS:
         rows += row("text-file", t["save_txt"], t["save_txt_sub"], "save-txt")
     return (f'<section class="sheet" id="more" role="dialog" aria-label="{t["sheet_title"]}">'
