@@ -130,7 +130,11 @@ cold_start = True  # until the app has started once in this process
 class HeOCR(toga.App):
     def startup(self):
         global cold_start
-        device.prepare()
+        if IOS:
+            device.prepare()
+        else:
+            # Stay offline from the first screen. Set up the readers on the reading worker.
+            engine.install_offline_guard()
         if cold_start:  # else Android rebuilt the screen (dark theme, split screen), and a reading may still use its file
             camera.clear_abandoned_sessions(Path(self.paths.cache))
         cold_start = False
@@ -372,7 +376,7 @@ class HeOCR(toga.App):
         self.show(self.home_html(), "home")
 
     def home_html(self):
-        handwriting = not IOS and self.choices.handwriting and engine.mobile_handwriting_available()
+        handwriting = not IOS and self.choices.handwriting and device.handwriting_available()
         return screens.home(self.t, self.lang, self.saved_readings.entries()[:5], handwriting=handwriting)
 
     def go_home(self):
@@ -405,7 +409,7 @@ class HeOCR(toga.App):
             self.show_settings()
 
     def set_handwriting(self, value=""):
-        if self.screen != "settings" or not engine.mobile_handwriting_available():
+        if self.screen != "settings" or not (engine.mobile_handwriting_available() if IOS else device.handwriting_available()):
             return
         if value in ("on", "off") or (value == "auto" and self.choices.can_try_handwriting_first()):
             self.choices = replace(self.choices, handwriting=value != "off", handwriting_auto_line=value == "auto")
@@ -967,6 +971,7 @@ class HeOCR(toga.App):
                 return
         started = time.monotonic()
         current = engine.Progress()
+        preparing = not IOS and not device.readers_ready()
 
         def refresh(progress=None):
             nonlocal current
@@ -976,7 +981,8 @@ class HeOCR(toga.App):
                 current = progress
             total = current.total or 0
             done = current.done
-            label = screens.reading_status(self.t, self.d, shared, done, total, finishing=current.stage == "finishing")
+            label = self.t["preparing"] if preparing else screens.reading_status(
+                self.t, self.d, shared, done, total, finishing=current.stage == "finishing")
             payload = json.dumps({"label": label, "total": total, "done": done,
                                   "segments": screens.segments(done, total)})
             # Keep the WebView and its focused controls in place when the page count changes.
@@ -1012,13 +1018,19 @@ class HeOCR(toga.App):
                     self.js(f"(function(){{var e=document.getElementById('elapsed');if(e)e.textContent={value};}})()")
 
         self.refresh_reading = refresh
-        self.reading_page = screens.reading(self.t, self.d, self.lang, name, size, shared)
+        self.reading_page = screens.reading(self.t, self.d, self.lang, name, size, shared, preparing=preparing)
         self.show(self.reading_page, "reading")
         ticker = loop.create_task(tick())
         try:
             async with self.document_io:
                 if self.reading is not token:
                     return
+                if preparing:
+                    await asyncio.to_thread(device.prepare_readers)
+                    if self.reading is not token:
+                        return
+                    preparing = False
+                    refresh()
                 read = partial(engine.convert, path, report, stop, handwriting_lines=self.choices.handwriting,
                                handwriting_auto_line=self.choices.handwriting_auto_line,
                                **self.choices.engine_options())
