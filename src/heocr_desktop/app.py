@@ -289,7 +289,7 @@ class Api:
             "html": render.document_html(doc) if r.kind == "ok" else "",
             "text": doc.text if r.kind == "ok" else "",
             "markdown": doc.markdown if r.kind == "ok" else "",
-            "formats": list(exports.formats()),
+            "formats": list(exports.desktop_formats(doc)),
             "chose": r.chose,
             "model": r.used.get("model"),
             "model_choice": r.used.get("choice"),
@@ -300,9 +300,11 @@ class Api:
         import webview
 
         r = self._result
-        if r is None or r.doc is None or kind not in exports.formats():
+        if r is None or r.doc is None or kind not in exports.desktop_formats(r.doc):
             return None
         stem = self._source.stem if self._source else "heocr"
+        if kind == "xlsx" and self._source and self._source.suffix.lower() == ".xlsx":
+            stem += "-tables"
         target = self._window.create_file_dialog(
             webview.FileDialog.SAVE,
             save_filename=f"{stem}.{kind}",
