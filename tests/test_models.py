@@ -5,6 +5,7 @@ import json
 import os
 import zipfile
 from types import SimpleNamespace
+from xml.etree import ElementTree as ET
 
 import pytest
 
@@ -105,24 +106,40 @@ def test_the_read_with_line_names_the_version_model_reason_and_any_fallback():
 def _docx() -> bytes:
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:
-        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>')
+        z.writestr("_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>')
         z.writestr("word/document.xml", '<w:document><w:body><w:p><w:r><w:t>גינה</w:t></w:r></w:p><w:sectPr/></w:body></w:document>')
     return out.getvalue()
 
 
 def test_markdown_word_and_json_carry_the_line_plain_text_does_not(monkeypatch):
     monkeypatch.setattr(exports, "has_docx", lambda: True)
-    doc = SimpleNamespace(text="גינה", markdown="# גינה", to_dict=lambda: {"text": "גינה"}, to_docx=_docx)
+    original = _docx()
+    doc = SimpleNamespace(text="גינה", markdown="# גינה", to_dict=lambda: {"text": "גינה"}, to_docx=lambda: original)
     note = {"line": "Read with HeOCR 0.4.0, model heocr_phist_measured (automatic: <probe> & lexicon).",
             "choice": "auto", "model": "heocr_phist_measured", "route_reason": "<probe> & lexicon"}
     assert exports.export(doc, "txt", note) == exports.export(doc, "txt")
     assert exports.export(doc, "md", note).decode().endswith("\n\n" + note["line"] + "\n")
     record = json.loads(exports.export(doc, "json", note))
     assert record["app"]["model"] == "heocr_phist_measured" and record["app"]["route_reason"] == "<probe> & lexicon"
-    xml = zipfile.ZipFile(io.BytesIO(exports.export(doc, "docx", note))).read("word/document.xml").decode()
-    assert "automatic: &lt;probe&gt; &amp; lexicon" in xml
-    assert xml.index("lexicon") < xml.index("<w:sectPr")  # inside the body, before the section properties
-    assert exports.export(doc, "docx") == _docx()  # without the menu, heocr's file as it is
+    assert exports.export(doc, "docx") == original
+    saved = exports.export(doc, "docx", note)
+    with zipfile.ZipFile(io.BytesIO(saved)) as word, zipfile.ZipFile(io.BytesIO(original)) as base:
+        assert word.read("word/document.xml") == base.read("word/document.xml")
+        core = ET.fromstring(word.read("docProps/core.xml"))
+        assert core.findtext("{http://purl.org/dc/elements/1.1/}description") == note["line"]
+        assert b'<Types xmlns=' in word.read("[Content_Types].xml")
+        assert b'<Relationships xmlns=' in word.read("_rels/.rels")
+        types = ET.fromstring(word.read("[Content_Types].xml"))
+        part = types.find("{*}Override[@PartName='/docProps/core.xml']")
+        assert part.get("ContentType") == "application/vnd.openxmlformats-package.core-properties+xml"
+        rels = ET.fromstring(word.read("_rels/.rels"))
+        link = rels.find("{*}Relationship[@Target='docProps/core.xml']")
+        assert link.get("Type") == "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties"
+    with zipfile.ZipFile(io.BytesIO(exports._docx_with_line(saved, "Another note"))) as word:
+        assert word.namelist().count("docProps/core.xml") == 1
+        core = ET.fromstring(word.read("docProps/core.xml"))
+        assert core.findtext("{*}description") == note["line"] + "\nAnother note"
 
 
 def test_the_folder_report_lists_each_files_model():

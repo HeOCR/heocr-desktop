@@ -17,7 +17,7 @@ from __future__ import annotations
 import io
 import json
 import zipfile
-from xml.sax.saxutils import escape
+from xml.dom import minidom
 
 import heocr
 
@@ -55,23 +55,49 @@ def desktop_formats(doc) -> tuple[str, ...]:
 
 
 def _docx_with_line(data: bytes, line: str) -> bytes:
-    """heocr's Word file with one closing paragraph (left to right) appended to the body."""
-    paragraph = (
-        '<w:p><w:pPr><w:bidi w:val="0"/></w:pPr><w:r><w:t xml:space="preserve">'
-        + escape(line) + "</w:t></w:r></w:p>"
-    )
-    source = zipfile.ZipFile(io.BytesIO(data))
+    """Add the reading credit to Word's Comments property, outside the printed document."""
+    cp = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+    dc = "http://purl.org/dc/elements/1.1/"
+    core = "docProps/core.xml"
     out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as target:
+    with zipfile.ZipFile(io.BytesIO(data)) as source, zipfile.ZipFile(out, "w") as target:
+        updates = {}
+
+        def append_part(name, tag, **attributes):
+            # Keep the package manifests' default namespaces. Some Office readers
+            # cannot open a DOCX when these roots are rewritten with prefixes.
+            manifest = minidom.parseString(source.read(name))
+            entry = manifest.createElement(tag)
+            for key, value in attributes.items():
+                entry.setAttribute(key, value)
+            manifest.documentElement.appendChild(entry)
+            updates[name] = manifest
+
+        if core in source.namelist():
+            props = minidom.parseString(source.read(core))
+        else:
+            props = minidom.parseString(f'<cp:coreProperties xmlns:cp="{cp}"/>')
+            append_part("[Content_Types].xml", "Override", PartName="/" + core,
+                        ContentType="application/vnd.openxmlformats-package.core-properties+xml")
+            append_part("_rels/.rels", "Relationship", Id="rIdHeocrCore", Target=core,
+                        Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties")
+        comments = props.getElementsByTagNameNS(dc, "description")
+        if comments:
+            comment = comments[0]
+            if comment.hasChildNodes():
+                comment.appendChild(props.createTextNode("\n"))
+        else:
+            comment = props.createElementNS(dc, "dc:description")
+            comment.setAttribute("xmlns:dc", dc)
+            props.documentElement.appendChild(comment)
+        comment.appendChild(props.createTextNode(line))
+        updates[core] = props
         for item in source.infolist():
-            content = source.read(item.filename)
-            if item.filename == "word/document.xml":
-                xml = content.decode("utf-8")
-                # Before the last section properties if there are any, else before the body closes.
-                at = xml.rfind("<w:sectPr")
-                at = at if at != -1 and at > xml.rfind("</w:p>") else xml.rfind("</w:body>")
-                content = (xml[:at] + paragraph + xml[at:]).encode("utf-8")
-            target.writestr(item, content)
+            if item.filename not in updates:
+                target.writestr(item, source.read(item))
+        for name, root in updates.items():
+            info = source.getinfo(name) if name in source.namelist() else zipfile.ZipInfo(name)
+            target.writestr(info, root.toxml(encoding="utf-8"), zipfile.ZIP_DEFLATED)
     return out.getvalue()
 
 
