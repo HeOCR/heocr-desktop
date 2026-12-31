@@ -211,3 +211,40 @@ def test_file_extension_follows_hebrew_stem_without_changing_the_name(page, lang
     page("heocr.batchFile({name: 'נספח', index: 2, total: 3})")
     assert page("el('work-name').textContent === 'נספח' && el('work-name').dir === 'auto'")
     page("heocr.finished({kind: 'cancelled'})")
+
+
+@pytest.mark.parametrize("language", ["he", "en"])
+def test_excel_options_follow_keyboard_and_window_language(page, language):
+    if language == "en":
+        page("el('lang').click()")
+    page("""
+        const saves = [];
+        pywebview.api.save = async (...args) => {saves.push(args); return null;};
+        pywebview.api.result = async () => ({
+            kind: 'ok', routes: {ocr: 1}, pages: 1, seconds: 1, ocr_available: true,
+            html: '<p>Garden</p>', text: 'Garden', markdown: 'Garden',
+            formats: ['docx','xlsx','txt'], excel_page_text: true
+        });
+        const key = (key, shiftKey = false) => document.activeElement.dispatchEvent(
+            new KeyboardEvent('keydown', {key, shiftKey, cancelable: true, bubbles: true}));
+        heocr.started({name: 'sample.pdf'});
+        heocr.finished({kind: 'ok'});
+    """)
+    page("heocr.action('saveAs'); key('ArrowDown'); document.activeElement.click()")
+    assert page("el('excel-options').open && document.activeElement === el('excel-context')")
+    assert page("el('excel-context').checked && !saves.length")
+    assert page("el('excel-hint').textContent") == i18n.text(language, "excel_hint")
+    assert page("el('excel-options').scrollWidth <= el('excel-options').clientWidth")
+    page("key('Tab', true)")
+    assert page("document.activeElement.value === 'cancel'")
+    page("key('Tab'); el('excel-context').click(); key('Tab')")
+    assert page("document.activeElement.value === 'save' && !el('excel-context').checked")
+    page("document.activeElement.click()")
+    assert page("JSON.stringify(saves)") == '[["xlsx",false]]'
+    assert page("document.activeElement === el('save')")
+    page("heocr.action('saveAs'); key('ArrowDown'); document.activeElement.click()")
+    assert page("el('excel-context').checked")
+    page("heocr.action('save'); key('Enter')")
+    assert page("JSON.stringify(saves)") == '[["xlsx",false],["xlsx",true]]'
+    page("heocr.action('saveAs'); key('ArrowDown'); document.activeElement.click(); key('Tab',true); document.activeElement.click()")
+    assert page("!el('excel-options').open && saves.length === 2")

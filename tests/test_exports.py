@@ -1,6 +1,8 @@
 """What Save writes: .txt carries a UTF-8 byte-order mark (Windows Notepad), the others plain UTF-8."""
 
 import json
+from io import BytesIO
+from zipfile import ZipFile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -72,6 +74,30 @@ def test_excel_save_uses_the_reading_and_suggests_a_separate_workbook(tmp_path):
     api._result = SimpleNamespace(doc=doc, chose=None)
     api._window = SimpleNamespace(create_file_dialog=lambda kind, **kw: [tmp_path / kw["save_filename"]])
     assert api.save("xlsx")["name"] == "garden-tables.xlsx"
-    assert (tmp_path / "garden-tables.xlsx").read_bytes() == doc.to_xlsx()
+    with ZipFile(tmp_path / "garden-tables.xlsx") as saved, ZipFile(BytesIO(doc.to_xlsx())) as original:
+        assert saved.read("xl/worksheets/sheet1.xml") == original.read("xl/worksheets/sheet1.xml")
     doc.blocks.clear()
     assert api.save("xlsx") is None
+
+
+def test_excel_save_requests_page_text_only(tmp_path, monkeypatch):
+    from heocr_desktop import app, excel
+
+    calls = []
+    doc = SimpleNamespace(blocks=[SimpleNamespace(kind="table", cells=[[1]])], to_xlsx=lambda: b"old")
+    api = app.Api()
+    api._result = SimpleNamespace(doc=doc, chose=None)
+    api._language = "en"
+    target = tmp_path / "result.xlsx"
+    api._window = SimpleNamespace(create_file_dialog=lambda *a, **kw: [target])
+
+    def save(record, language, include):
+        assert record is doc and language == "en"
+        calls.append(include)
+        return b"saved"
+
+    monkeypatch.setattr(excel, "workbook", save)
+    api.save("xlsx")
+    api.save("xlsx", False)
+    assert calls == [True, False]
+    assert target.read_bytes() == b"saved"

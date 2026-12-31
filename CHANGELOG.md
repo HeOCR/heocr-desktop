@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Desktop Excel exports can include the text around tables on a separate sheet. You can leave it out when saving. Table tabs use a recorded heading or the source page.
+
 - Desktop: when a file needs converting, the instructions now name the right app and format for spreadsheets and presentations.
 
 - Phones: “Report a problem”, on the About screen, opens an email to the HeOCR team in your mail app. Nothing from your

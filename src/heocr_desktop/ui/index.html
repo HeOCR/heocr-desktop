@@ -208,6 +208,18 @@
 <button type="button" id="toast-reveal" data-i18n="show_file" hidden></button>
 </div>
 
+<dialog id="excel-options" aria-labelledby="excel-title" aria-describedby="excel-hint">
+<h2 id="excel-title" data-i18n="save_xlsx"></h2>
+<form method="dialog">
+<label><input type="checkbox" id="excel-context" checked autofocus><span data-i18n="excel_context"></span></label>
+<p id="excel-hint" data-i18n="excel_hint"></p>
+<div class="row">
+<button type="submit" class="btn primary" value="save" data-i18n="save_as"></button>
+<button type="submit" class="btn" value="cancel" data-i18n="cancel"></button>
+</div>
+</form>
+</dialog>
+
 <dialog id="batch-confirm" aria-labelledby="batch-confirm-title" aria-describedby="batch-confirm-hint">
 <h2 id="batch-confirm-title" data-i18n="open_folder" dir="auto"></h2>
 <p class="fname"><bdi id="batch-confirm-name"></bdi></p>
