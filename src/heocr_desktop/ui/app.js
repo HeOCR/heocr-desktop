@@ -576,6 +576,7 @@
       $("update").hidden = !$("update-check").checked;
     },
     started: function (p) {
+      if ($("excel-options").open) $("excel-options").close("cancel");
       readingId++;
       working = true;
       current = null;
@@ -693,9 +694,30 @@
   }
 
   function saveFile(format) {
+    if (format === "xlsx" && current && current.excel_page_text) {
+      var result = current;
+      var dialog = $("excel-options");
+      var choice = $("excel-context");
+      choice.checked = true;
+      dialog.returnValue = "";
+      dialog.onclose = function () {
+        dialog.onclose = null;
+        if (current !== result) return;
+        $("save").focus();
+        if (dialog.returnValue === "save") writeFile(format, choice.checked);
+      };
+      dialog.showModal();
+      choice.focus();
+      return;
+    }
+    writeFile(format, false);
+  }
+
+  function writeFile(format, pageText) {
     if (!current || !api()) return;
     var result = current;
-    api().save(format).then(function (saved) {
+    var request = format === "xlsx" ? api().save(format, pageText) : api().save(format);
+    request.then(function (saved) {
       if (saved && current === result) toast(t("saved"), saved);
     });
   }
@@ -829,7 +851,7 @@
   };
 
   window.heocr.action = function (name) {
-    if ($("report").open || $("batch-confirm").open) return;
+    if ($("report").open || $("batch-confirm").open || $("excel-options").open) return;
     if ($("about").open && name !== "report") return;
     if (Object.prototype.hasOwnProperty.call(actions, name)) actions[name]();
   };
@@ -856,7 +878,7 @@
   }
 
   function keyboard(event) {
-    if (event.isComposing || $("report").open || $("about").open || $("batch-confirm").open) return;
+    if (event.isComposing || $("report").open || $("about").open || $("batch-confirm").open || $("excel-options").open) return;
     var menuOpen = document.body.classList.contains("menu-open");
     if (event.key === "Escape") {
       if (menuOpen) setSaveMenu(false, true);
@@ -923,6 +945,19 @@
     $("batch-close").addEventListener("click", closeFile);
     $("batch-reveal").addEventListener("click", function () {
       if (batchResult && batchResult.reveal && api()) api().reveal_saved(batchResult.reveal);
+    });
+    // WebKit can skip buttons and checkboxes when full keyboard access is off.
+    $("excel-options").addEventListener("keydown", function (event) {
+      if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+      if (event.key === "Tab") {
+        event.preventDefault();
+        var fields = Array.from(this.querySelectorAll("input, button"));
+        var index = fields.indexOf(document.activeElement) + (event.shiftKey ? -1 : 1);
+        fields[(index + fields.length) % fields.length].focus();
+      } else if (event.key === "Enter" && event.target === $("excel-context")) {
+        event.preventDefault();
+        this.close("save");
+      }
     });
     $("batch-confirm").addEventListener("close", function () {
       if (this.returnValue === "read" && !working && api()) api().start_folder();

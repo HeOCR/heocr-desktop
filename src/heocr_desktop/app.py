@@ -18,7 +18,7 @@ from importlib import metadata
 from pathlib import Path
 from uuid import uuid4
 
-from heocr_desktop import batch, engine, exports, i18n, licences, menus, model_updates, models, problem, render, report, reveal, self_update, updates
+from heocr_desktop import batch, engine, excel, exports, i18n, licences, menus, model_updates, models, problem, render, report, reveal, self_update, updates
 
 UI = Path(__file__).resolve().parent / "ui"
 APP_NAME = "HeOCR"
@@ -290,13 +290,14 @@ class Api:
             "text": doc.text if r.kind == "ok" else "",
             "markdown": doc.markdown if r.kind == "ok" else "",
             "formats": list(exports.desktop_formats(doc)),
+            "excel_page_text": excel.has_page_text(doc),
             "chose": r.chose,
             "model": r.used.get("model"),
             "model_choice": r.used.get("choice"),
             "route_reason": r.used.get("route_reason"),
         }
 
-    def save(self, kind: str) -> dict | None:
+    def save(self, kind: str, page_text: bool = True) -> dict | None:
         import webview
 
         r = self._result
@@ -314,7 +315,10 @@ class Api:
             return None
         target = target[0] if isinstance(target, (list, tuple)) else target
         target = Path(target)
-        target.write_bytes(exports.export(r.doc, kind, self._note(r)))
+        if kind == "xlsx":
+            target.write_bytes(excel.workbook(r.doc, self._language, page_text is True))
+        else:
+            target.write_bytes(exports.export(r.doc, kind, self._note(r)))
         path = reveal.local_file(target)
         token = None
         if self._result is r:

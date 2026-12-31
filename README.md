@@ -21,6 +21,7 @@ It is a window around [heocr](https://github.com/HeOCR/heocr), HeOCR's open pipe
   - from the document file itself, for Word, Excel and PowerPoint.
   It also says when parts could not be read (details in the JSON record), and marks OCR text as a reading that may have mistakes.
 - **Copies** the text, or **saves** it as Word (`.docx`), `.txt`, `.md` (Markdown, tables kept) or `.json` (heocr's full `heocr_document.v1` record).
+- **Save → Excel** writes a sheet for each table. With an engine that supports page text, tabs use the heading recorded immediately above a table or its page number. The last sheet includes the text around the tables. Clear the checkbox when saving to leave it out. Check the text before sharing, as it can include unrelated material.
 - **Progress:** page by page for long PDFs, with Cancel.
 - **Language:** Hebrew or English, following your system, with a toggle.
 
