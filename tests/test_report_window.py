@@ -53,6 +53,29 @@ def page(monkeypatch):
     return js
 
 
+def test_handwriting_guidance_and_one_caution_across_views(page):
+    assert page("document.querySelector('.lede').textContent.includes('כתב יד')")
+    page("""
+        function reading(routes) {
+          heocr.started({name: 'note.jpg'});
+          pywebview.api.result = async () => ({
+            kind: 'ok', routes, pages: 1, seconds: 1, ocr_available: true,
+            html: '<p>שלום</p>', text: 'שלום', markdown: 'שלום'
+          });
+          heocr.finished({kind: 'ok'});
+        }
+        reading({ocr: 1});
+    """)
+    for view in ("formatted", "text", "markdown"):
+        page(f"""document.querySelector('[data-view="{view}"]').click()""")
+        assert page("el('ocr-caution').getClientRects().length && el('ocr-caution').textContent.includes('כתב יד')")
+        assert page(f"el('doc-{view}').textContent") == "שלום"
+    page("el('lang').click()")
+    assert page("el('ocr-caution').textContent.includes('handwriting')")
+    page("reading({text_layer: 1})")
+    assert page("el('ocr-caution').hidden")
+
+
 def test_report_buttons_and_accepted_but_blank_mail_handoff(page):
     page("heocr.action('report')")
     assert page("el('report').open && !el('about').open && opened.length === 0")
