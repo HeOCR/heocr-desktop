@@ -121,3 +121,20 @@ def test_send_only_on_press_no_double_send_and_keep_text_on_failure(page):
     page("el('report-send').click(); finish('123456789ABC')")
     assert page("attempts.length === 2 && el('report-form').hidden && !el('report-message').value")
     assert "123456789ABC" in page("el('report-result').textContent")
+
+
+@pytest.mark.parametrize("language", ["he", "en"])
+def test_file_extension_follows_hebrew_stem_without_changing_the_name(page, language):
+    if language == "en":
+        page("el('lang').click()")
+    page("heocr.started({name: 'מכתב 12.pdf'})")
+    assert page("el('work-name').textContent") == "מכתב 12.pdf"
+    # Measure the rendered positions, including in the English interface.
+    assert page("""(() => {
+        const name = el('work-name'), suffix = document.createRange();
+        suffix.selectNodeContents(name.lastChild);
+        return suffix.getBoundingClientRect().left >= name.firstChild.getBoundingClientRect().right - 1;
+    })()""")
+    page("heocr.batchFile({name: 'נספח', index: 2, total: 3})")
+    assert page("el('work-name').textContent === 'נספח' && el('work-name').dir === 'auto'")
+    page("heocr.finished({kind: 'cancelled'})")

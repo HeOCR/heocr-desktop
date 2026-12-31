@@ -86,10 +86,25 @@
     document.body.classList.remove("toast-on");
   }
 
+  // Isolate the stem so the dot and extension follow even a Hebrew name ending in digits.
+  // Keep the actual name intact for selection and for the file-type badge.
+  function fileName(node, value) {
+    var dot = value.lastIndexOf(".");
+    if (dot <= 0 || dot === value.length - 1) {
+      node.dir = "auto";
+      node.textContent = value;
+      return;
+    }
+    var stem = document.createElement("bdi");
+    stem.textContent = value.slice(0, dot);
+    node.dir = "ltr";
+    node.replaceChildren(stem, value.slice(dot));
+  }
+
   function toast(text, saved) {
     hideToast();
     $("toast-label").textContent = text;
-    $("toast-name").textContent = saved ? saved.name : "";
+    fileName($("toast-name"), saved ? saved.name : "");
     $("toast-name").parentElement.hidden = !saved;
     var reveal = $("toast-reveal");
     reveal.hidden = !(saved && saved.reveal);
@@ -295,7 +310,7 @@
 
   function render(r) {
     current = r;
-    $("result-name").textContent = $("work-name").textContent;
+    fileName($("result-name"), $("work-name").textContent);
     ["doc-formatted", "doc-text", "doc-markdown"].forEach(function (id) { $(id).dir = r.direction || "auto"; });
     $("doc-formatted").innerHTML = r.html; // built by Python from the record, every text escaped
     if (r.ocr_blocks || (r.routes && r.routes.ocr)) {
@@ -340,7 +355,7 @@
     var state = messages[kind] || messages.unreadable;
     if (hint) state = Object.assign({}, state, { body: hint });
     currentMessage = { state: state, progress: stopped && stopped.total && stopped.done > 0 ? stopped : null };
-    $("message-name").textContent = $("work-name").textContent;
+    fileName($("message-name"), $("work-name").textContent);
     document.querySelectorAll("[data-message-mark]").forEach(function (icon) {
       icon.toggleAttribute("hidden", icon.dataset.messageMark !== state.mark);
     });
@@ -368,12 +383,12 @@
     result.items.forEach(function (item) {
       var row = document.createElement("li");
       var name = document.createElement("bdi");
-      name.textContent = item.name;
+      fileName(name, item.name);
       row.appendChild(name);
       var detail = document.createElement("small");
       if (item.output) {
         var output = document.createElement("bdi");
-        output.textContent = item.output;
+        fileName(output, item.output);
         detail.appendChild(output);
         if (item.unread) {
           detail.append(" · " + t(item.unread === 1 ? "unread_1" : "unread_n", { n: item.unread }));
@@ -472,7 +487,7 @@
       batchResult = null;
       batchPosition = null;
       progress = null;
-      $("work-name").textContent = p.name;
+      fileName($("work-name"), p.name);
       readingStarted = Date.now();
       clearInterval(elapsedTimer);
       elapsedTimer = setInterval(showElapsed, 1000);
@@ -483,7 +498,7 @@
     },
     batchFile: function (p) {
       batchPosition = p;
-      $("work-name").textContent = p.name;
+      fileName($("work-name"), p.name);
       progress = null;
       showProgress(null);
     },
