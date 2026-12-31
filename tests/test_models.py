@@ -128,6 +128,8 @@ def test_markdown_word_and_json_carry_the_line_plain_text_does_not(monkeypatch):
         assert word.read("word/document.xml") == base.read("word/document.xml")
         core = ET.fromstring(word.read("docProps/core.xml"))
         assert core.findtext("{http://purl.org/dc/elements/1.1/}description") == note["line"]
+        assert b'<Types xmlns=' in word.read("[Content_Types].xml")
+        assert b'<Relationships xmlns=' in word.read("_rels/.rels")
         types = ET.fromstring(word.read("[Content_Types].xml"))
         part = types.find("{*}Override[@PartName='/docProps/core.xml']")
         assert part.get("ContentType") == "application/vnd.openxmlformats-package.core-properties+xml"

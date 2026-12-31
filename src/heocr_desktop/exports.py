@@ -16,7 +16,7 @@ from __future__ import annotations
 import io
 import json
 import zipfile
-from xml.etree import ElementTree as ET
+from xml.dom import minidom
 
 import heocr
 
@@ -42,35 +42,47 @@ def formats() -> tuple[str, ...]:
 def _docx_with_line(data: bytes, line: str) -> bytes:
     """Add the reading credit to Word's Comments property, outside the printed document."""
     cp = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
-    description = "{http://purl.org/dc/elements/1.1/}description"
-    rel = "http://schemas.openxmlformats.org/package/2006/relationships"
-    ct = "http://schemas.openxmlformats.org/package/2006/content-types"
+    dc = "http://purl.org/dc/elements/1.1/"
     core = "docProps/core.xml"
     out = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(data)) as source, zipfile.ZipFile(out, "w") as target:
-        # heocr currently writes no core properties. Keep any existing ones if it starts to.
         updates = {}
+
+        def append_part(name, tag, **attributes):
+            # Keep the package manifests' default namespaces. Some Office readers
+            # cannot open a DOCX when these roots are rewritten with prefixes.
+            manifest = minidom.parseString(source.read(name))
+            entry = manifest.createElement(tag)
+            for key, value in attributes.items():
+                entry.setAttribute(key, value)
+            manifest.documentElement.appendChild(entry)
+            updates[name] = manifest
+
         if core in source.namelist():
-            props = ET.fromstring(source.read(core))
+            props = minidom.parseString(source.read(core))
         else:
-            props = ET.Element(f"{{{cp}}}coreProperties")
-            types = updates["[Content_Types].xml"] = ET.fromstring(source.read("[Content_Types].xml"))
-            ET.SubElement(types, f"{{{ct}}}Override", PartName="/" + core,
-                          ContentType="application/vnd.openxmlformats-package.core-properties+xml")
-            rels = updates["_rels/.rels"] = ET.fromstring(source.read("_rels/.rels"))
-            ET.SubElement(rels, f"{{{rel}}}Relationship", Id="rIdHeocrCore",
-                          Type=rel + "/metadata/core-properties", Target=core)
-        comment = props.find(description)
-        if comment is None:
-            comment = ET.SubElement(props, description)
-        comment.text = "\n".join(filter(None, (comment.text, line)))
+            props = minidom.parseString(f'<cp:coreProperties xmlns:cp="{cp}"/>')
+            append_part("[Content_Types].xml", "Override", PartName="/" + core,
+                        ContentType="application/vnd.openxmlformats-package.core-properties+xml")
+            append_part("_rels/.rels", "Relationship", Id="rIdHeocrCore", Target=core,
+                        Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties")
+        comments = props.getElementsByTagNameNS(dc, "description")
+        if comments:
+            comment = comments[0]
+            if comment.hasChildNodes():
+                comment.appendChild(props.createTextNode("\n"))
+        else:
+            comment = props.createElementNS(dc, "dc:description")
+            comment.setAttribute("xmlns:dc", dc)
+            props.documentElement.appendChild(comment)
+        comment.appendChild(props.createTextNode(line))
         updates[core] = props
         for item in source.infolist():
             if item.filename not in updates:
                 target.writestr(item, source.read(item))
         for name, root in updates.items():
             info = source.getinfo(name) if name in source.namelist() else zipfile.ZipInfo(name)
-            target.writestr(info, ET.tostring(root, encoding="utf-8", xml_declaration=True), zipfile.ZIP_DEFLATED)
+            target.writestr(info, root.toxml(encoding="utf-8"), zipfile.ZIP_DEFLATED)
     return out.getvalue()
 
 
