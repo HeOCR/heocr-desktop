@@ -148,6 +148,7 @@ class HeOCR(toga.App):
         self.side_position = 0
         self.image_request = None
         self.result_name = ""
+        self.result_ocr = False
         self.result_page = ""
         self.reading_page = ""
         self.toast_id = 0
@@ -351,7 +352,8 @@ class HeOCR(toga.App):
         self.show(self.home_html(), "home")
 
     def home_html(self):
-        return screens.home(self.t, self.lang, self.saved_readings.entries()[:5])
+        handwriting = not IOS and self.choices.handwriting and engine.mobile_handwriting_available()
+        return screens.home(self.t, self.lang, self.saved_readings.entries()[:5], handwriting=handwriting)
 
     def go_home(self):
         """Home. A reading in progress stops at its next page: one left running would hold up the next document."""
@@ -572,7 +574,7 @@ class HeOCR(toga.App):
             return
         try:
             markup = screens.side(self.t, self.lang, self.result_name, exports.formats(),
-                                  pages, record_page, image, lines, selected)
+                                  pages, record_page, image, lines, selected, ocr=self.result_ocr)
         finally:
             if image:
                 image.close()
@@ -1040,6 +1042,7 @@ class HeOCR(toga.App):
         page_count = sum(result.routes.values()) if result.routes else 0
         self.annotations = unsure.Annotations()
         self.result_name = name
+        self.result_ocr = ocr
         self.side_position = 0
         model = result.used.get("choice")
         label = self.d.get(f"model_{model}") if ocr else None

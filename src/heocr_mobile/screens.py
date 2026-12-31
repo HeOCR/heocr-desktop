@@ -199,8 +199,9 @@ def elapsed_text(seconds: float) -> str:
 
 
 # ------------------------------------------------------------------ screens
-def home(t: dict, lang: str, recent=()) -> str:
+def home(t: dict, lang: str, recent=(), *, handwriting=False) -> str:
     """Start screen with the camera, pickers and any locally saved readings."""
+    tip = " " + t["handwriting_tip"] if handwriting else ""
     if recent:
         rows = "".join(
             f'<a class="row" href="heocr:view-saved?value={item.id}-{"text" if item.text else "photo"}" role="button">'
@@ -213,7 +214,7 @@ def home(t: dict, lang: str, recent=()) -> str:
         history = f'<p class="muted">{t["first_run"]}</p>'
     return html(lang, appbar_home(t) + f'''
 <main class="screen start">
-<div class="band"><h1><span class="bb">{t["tagline"]}</span></h1><p class="lede">{t["lede"]}</p></div>
+<div class="band"><h1><span class="bb">{t["tagline"]}</span></h1><p class="lede">{t["lede"]}{tip}</p></div>
 <a class="hero capture" href="heocr:photo" role="button">{ico("camera", "lg")}<strong>{t["shoot"]}</strong></a>
 <div class="ways">
 <a class="btn secondary" href="heocr:gallery" role="button">{ico("image-file")}{t["gallery"]}</a>
@@ -336,6 +337,11 @@ def result_actions(t, with_image=False, side=False):
             '</div></footer>')
 
 
+def ocr_caution(t, ocr):
+    """Stay outside the selectable document and the lines used for comparison."""
+    return f'<p class="unsure-note">{t["ocr_caution"]}</p>' if ocr and not IOS else ""
+
+
 def result(t, d, lang, doc, name, pages, ocr, formats, annotations, model=None, automatic=False):
     chips = []
     if pages:
@@ -350,7 +356,7 @@ def result(t, d, lang, doc, name, pages, ocr, formats, annotations, model=None, 
     return html(lang, appbar_back(t, escape(name), file=True, settings=True) + f'''
 <main class="screen result">
 <div class="chips">{chips_html}</div>
-{note}{article}
+{ocr_caution(t, ocr)}{note}{article}
 </main>
 {result_actions(t, bool(result_image.pages_for(doc)))}{share_sheet(t, formats)}{more_sheet(t, formats)}''', zoom=True, body_class="has-toolbar" if IOS else "")
 
@@ -373,7 +379,7 @@ def unsure_sheet(t, mark, index, picture, can_compare):
             f'<a class="scrim" href="heocr:dismiss" role="button" aria-label="{t["close"]}"></a>')
 
 
-def side(t, lang, name, formats, pages, page, image, lines, selected):
+def side(t, lang, name, formats, pages, page, image, lines, selected, *, ocr=False):
     position = pages.index(page) if page in pages else 0
     pager = []
     for delta, label, icon in ((-1, "side_prev", "back"), (1, "side_next", "next-page")):
@@ -401,7 +407,7 @@ def side(t, lang, name, formats, pages, page, image, lines, selected):
 <section id="image-pane" aria-label="{t["side_source"]}">{source}</section>
 <div id="split-control" role="separator" tabindex="0" aria-label="{t["side_split"]}"
      aria-valuemin="20" aria-valuemax="75" aria-valuenow="44"></div>
-<section id="text-pane" tabindex="0" aria-label="{t["side_text"]}">{rows}</section>
+<section id="text-pane" tabindex="0" aria-label="{t["side_text"]}">{ocr_caution(t, ocr)}{rows}</section>
 </main>{result_actions(t, True, side=True)}{share_sheet(t, formats)}{more_sheet(t, formats)}''', body_class="side-screen has-toolbar" if IOS else "side-screen")
 
 
