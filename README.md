@@ -11,7 +11,9 @@ It is a window around [heocr](https://github.com/HeOCR/heocr), HeOCR's open pipe
 ## What it does
 
 - **Opens** PDF, Word (DOCX), and images (PNG, JPEG, TIFF; also GIF, BMP, WebP, JPEG 2000), plus Excel (XLSX), PowerPoint (PPTX) and saved web pages (HTML). Drag a file into the window, or use **Open file…**. The format is decided from the file's content, not its name.
-  - **Older Word files (.doc), RTF and OpenDocument** need LibreOffice to convert, which the app does not include (its licence is copyleft). The app says so, and asks you to save the file as DOCX or PDF.
+  - With the current engine pin, **older Word files (.doc), RTF and OpenDocument** need LibreOffice to convert, which the app does not include (its licence is copyleft). The app says so, and asks you to save the file as DOCX or PDF.
+  - With the combined readers in HeOCR 0.4.33, choose or drop **EPUB books**, **saved web pages** (HTML, HTM, MHTML, MHT) and **saved email** (EML, Outlook MSG). Attachments are listed at the end. Save an attachment separately to read it.
+  - With that engine on macOS, **DOC and RTF** also open as plain text through the sandboxed system reader. Pictures and the structure of tables, notes and fields are unavailable. Save as DOCX in Word or LibreOffice for a fuller reading.
 - **Shows** the text right to left where it is Hebrew and left to right where it is English, with headings, paragraphs, lists and tables. Three views: formatted, plain text, and Markdown.
 - **Says how it was read:**
   - from the PDF's own text layer, when it can be trusted;

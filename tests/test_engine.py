@@ -44,7 +44,8 @@ def test_docx_keeps_headings_and_table():
     assert "| שקי אדמה | 20 | 1,400 |" in result.doc.markdown
 
 
-def test_doc_needs_a_converter_and_says_so():
+def test_doc_needs_a_converter_and_says_so(monkeypatch):
+    monkeypatch.setattr(engine, "MAC_TEXT", False)
     result = engine.convert(FIX / "garden.doc")
     assert result.kind == "needs_converter"
 

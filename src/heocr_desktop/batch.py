@@ -71,7 +71,8 @@ def _report_bytes(items: list[dict], total: int, cancelled: bool, language: str)
     ]
     if cancelled:
         lines.append(strings["batch_report_remaining"].format(n=total - len(items)))
-    partial = [item for item in items if item["kind"] == "ok" and item["unread"]]
+    partial = [item for item in items if item["kind"] == "ok" and item["unread"]
+               and not (item["unread"] == 1 and "mac_text" in item.get("notes", []))]
     if partial:
         lines.append("")
         for item in partial:
@@ -79,6 +80,10 @@ def _report_bytes(items: list[dict], total: int, cancelled: bool, language: str)
             unread = item["unread"]
             warning = strings["unread_1" if unread == 1 else "unread_n"].format(n=unread)
             lines.append(f"- {name}: {warning}")
+    for item in items:
+        for key in item.get("notes", []):
+            name = json.dumps(item["name"], ensure_ascii=False)
+            lines.append(f"- {name}: {strings['note_' + key]}")
     chosen = [item for item in items if item.get("model")]
     if chosen:
         # The model menu (docs/plan-models.md): which model read each file, and with Automatic why.
@@ -124,6 +129,8 @@ def convert_folder(
         if cancel.is_set():
             break
         item = {"name": path.name, "kind": result.kind, "unread": result.unread}
+        if result.kind == "ok" and result.notes:
+            item["notes"] = result.notes
         if result.kind == "needs_converter":
             item["hint"] = i18n.converter_hint(result.format)
         note = None
