@@ -167,7 +167,7 @@ body.doc { margin: 0; padding: 16px 16px 28px; }
 .doc h2.section ~ h2.section { margin-top: 22px; }
 
 /* notes from the app, shown above the document (the OCR note today) */
-.doc .note { margin: 0 0 16px; padding: 1px 12px; border-inline-start: 2px solid var(--line-strong);
+#ocr-caution { margin: 0; padding: 1px 12px; border-inline-start: 2px solid var(--line-strong);
   color: var(--muted); font-size: 13.5px; line-height: 1.5; }
 
 /* HeOCR desktop: the window.

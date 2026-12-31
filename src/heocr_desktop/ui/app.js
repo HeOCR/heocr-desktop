@@ -313,13 +313,7 @@
     fileName($("result-name"), $("work-name").textContent);
     ["doc-formatted", "doc-text", "doc-markdown"].forEach(function (id) { $(id).dir = r.direction || "auto"; });
     $("doc-formatted").innerHTML = r.html; // built by Python from the record, every text escaped
-    if (r.ocr_blocks || (r.routes && r.routes.ocr)) {
-      var caution = document.createElement("p");
-      caution.className = "note";
-      caution.dir = "auto";
-      caution.dataset.i18n = "ocr_note";
-      $("doc-formatted").prepend(caution);
-    }
+    $("ocr-caution").hidden = !(r.ocr_blocks || (r.routes && r.routes.ocr) || (r.sources && r.sources.ocr));
     $("doc-text").textContent = r.text;
     $("doc-markdown").textContent = r.markdown;
     // Save offers what the installed heocr can write: Word first when it can.
