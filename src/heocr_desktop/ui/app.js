@@ -194,7 +194,7 @@
     if (r.unread_picture_page) {
       var slots = { n: r.unread, page: r.unread_picture_page };
       note(t("unread_picture_body", slots), t("unread_picture_title", slots));
-    } else if (r.unread) {
+    } else if (r.unread && !(r.unread === 1 && (r.notes || []).includes("mac_text"))) {
       var count = t(r.unread === 1 ? "unread_1" : "unread_n", { n: r.unread });
       note(count + " " + t("unread_details"));
     }
@@ -375,7 +375,8 @@
         var output = document.createElement("bdi");
         output.textContent = item.output;
         detail.appendChild(output);
-        if (item.unread) {
+        (item.notes || []).forEach(function (n) { detail.append(" · " + t("note_" + n)); });
+        if (item.unread && !(item.unread === 1 && (item.notes || []).includes("mac_text"))) {
           detail.append(" · " + t(item.unread === 1 ? "unread_1" : "unread_n", { n: item.unread }));
         }
       } else {

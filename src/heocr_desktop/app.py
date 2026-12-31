@@ -76,9 +76,13 @@ def page_html(language: str) -> str:
     import heocr
 
     version = app_version()
+    strings = i18n.STRINGS
+    if engine.SAVED_FORMATS:
+        key = "saved_hint_mac" if engine.MAC_TEXT else "saved_hint"
+        strings = {lang: {**values, "drop_hint": values[key]} for lang, values in strings.items()}
     boot = {
         "language": language,
-        "strings": i18n.STRINGS,
+        "strings": strings,
         "version": version,
         "report_details": problem.details(version),
         "report_address": report.EMAIL,

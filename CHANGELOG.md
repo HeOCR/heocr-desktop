@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Desktop with HeOCR 0.4.33 can open EPUB books, saved web pages (HTML and MHTML) and saved email (EML and Outlook MSG). Attachments are listed and stay closed. On a Mac, DOC and RTF can open as plain text.
+
 - Desktop: when a file needs converting, the instructions now name the right app and format for spreadsheets and presentations.
 
 - Phones: “Report a problem”, on the About screen, opens an email to the HeOCR team in your mail app. Nothing from your

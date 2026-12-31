@@ -5,7 +5,7 @@ heocr itself is built from pinned upstream source. The bridge uses its document 
 - **OCR** runs the Tesseract binary and models shipped inside the app (``resources/``), never
   one found on the system, so every user gets the same reading.
 - **Conversion** (LibreOffice, for DOC/RTF/ODT/XLS/ODS/PPT/ODP) is off: the app ships no
-  copyleft tool and starts no program it did not bring. Those files get a clear message.
+  converter. On macOS, heocr can use the sandboxed system text reader for DOC and RTF.
 - **Models** are the pinned stock Tesseract files: Hebrew ``heb`` and English ``eng`` for the numbers check.
   Passing ``ocr_model=None`` explicitly selects the stock language and never looks for a HeOCR model.
 - **Mobile handwriting** supplies a bundled line reader when the user opts in. HeOCR decides which
@@ -16,6 +16,7 @@ heocr itself is built from pinned upstream source. The bridge uses its document 
 
 from __future__ import annotations
 
+import hashlib
 import inspect
 import os
 import socket
@@ -23,7 +24,8 @@ import subprocess
 import sys
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Callable
@@ -34,14 +36,18 @@ from heocr_desktop import models
 
 RESOURCES = Path(__file__).resolve().parent / "resources"
 
-# Formats heocr reads only through LibreOffice, which the app does not ship.
+# Formats that need a conversion hint when no local reader is available.
 NEEDS_CONVERTER = {"doc", "rtf", "odt", "xls", "ods", "ppt", "odp"}
+
+# The released desktop pin can predate the combined saved-file readers.
+SAVED_FORMATS = all(find_spec("heocr." + name) is not None for name in ("html_source", "epub", "mail", "outlook"))
+MAC_TEXT = sys.platform == "darwin" and find_spec("heocr.mac_text") is not None
 
 # What the open dialog offers. heocr decides the format from the content, never the name.
 SUPPORTED_SUFFIXES = (
     "pdf", "docx", "doc", "png", "jpg", "jpeg", "tif", "tiff",
     "xlsx", "pptx", "html", "htm", "gif", "bmp", "webp", "jp2",
-)
+) + (("epub", "mhtml", "mht", "eml", "msg") if SAVED_FORMATS else ()) + (("rtf",) if MAC_TEXT else ())
 
 
 class Cancelled(Exception):
@@ -351,6 +357,23 @@ def summarize(doc) -> tuple[dict[str, int], dict[str, int]]:
     return routes, sources
 
 
+def _mac_text(path, doc):
+    """Use only the engine's sandboxed text reader. Never discover or start LibreOffice."""
+    from heocr.mac_text import read_text
+
+    # Identification and the input size limit have already run. A replacement
+    # between reads must not be passed to the importer under the old record.
+    with open(path, "rb") as source:
+        data = source.read(doc.size + 1)
+    if hashlib.sha256(data).hexdigest() != doc.sha256:
+        return doc
+    result = replace(doc, blocks=[], components=dict(doc.components), options=dict(doc.options),
+                     flags=[f for f in doc.flags if f != "not_read"],
+                     unread=[u for u in doc.unread if u.reason != "converter_unavailable"])
+    read_text(data, result)
+    return result
+
+
 def convert(
     path: str | os.PathLike[str],
     report: Callable[[Progress], None] | None = None,
@@ -405,6 +428,13 @@ def convert(
             options["progress"] = _follow(remember, cancel)
         try:
             doc = heocr.extract(str(path), **options)
+            if (MAC_TEXT and doc.format in ("doc", "rtf")
+                    and any(u.reason == "converter_unavailable" for u in doc.unread)):
+                doc = _mac_text(path, doc)
+            if "email_attachments_not_read" in doc.flags:
+                notes.append("attachments")
+            if "textutil_text_only" in doc.flags:
+                notes.append("mac_text")
         except getattr(heocr, "Cancelled", ()):  # a BaseException: ``except Exception`` would miss it
             raise Cancelled(done=at_page.done, total=at_page.total) from None
     finally:
@@ -417,7 +447,7 @@ def convert(
     seconds = time.monotonic() - started
     routes, sources = summarize(doc)
     document_unread = {u.reason for u in doc.unread if u.scope == "document"}
-    if doc.format in NEEDS_CONVERTER and "converter_unavailable" in document_unread:
+    if doc.format in NEEDS_CONVERTER and document_unread & {"converter_unavailable", "conversion_failed"}:
         kind = "needs_converter"
     elif "format_not_supported" in document_unread:
         kind = "unsupported"

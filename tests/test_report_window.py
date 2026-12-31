@@ -121,3 +121,16 @@ def test_send_only_on_press_no_double_send_and_keep_text_on_failure(page):
     page("el('report-send').click(); finish('123456789ABC')")
     assert page("attempts.length === 2 && el('report-form').hidden && !el('report-message').value")
     assert "123456789ABC" in page("el('report-result').textContent")
+
+
+def test_attachment_notice_follows_display_language(page):
+    page("""
+        pywebview.api.result = async () => ({
+          kind: "ok", notes: ["attachments"], text: "Garden", markdown: "Garden",
+          html: "<p>Garden</p>", formats: [], ocr_available: true, seconds: 1
+        });
+        heocr.finished({kind: "ok"});
+    """)
+    assert page("el('notes').textContent") == i18n.STRINGS["he"]["note_attachments"]
+    page("el('lang').click()")
+    assert page("el('notes').textContent") == i18n.STRINGS["en"]["note_attachments"]
