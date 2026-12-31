@@ -78,7 +78,8 @@ def test_find_text_on_either_keyboard_layout_without_moving_or_changing_the_read
         const original = "גַּן גן גן־ירק";
         pywebview.api.result = async () => ({
           kind: "ok", routes: {ocr: 1}, pages: 12, seconds: 1, ocr_available: true,
-          html: '<p class="block">' + original + '</p>' + '<p class="block">עוד שורה</p>'.repeat(60) +
+          html: '<div class="page-break" data-n="1">1</div><p class="block">' + original + '</p>' +
+            '<p class="block">עוד שורה</p>'.repeat(60) + '<div class="page-break" data-n="2">2</div>' +
             '<table><tr><td>גָן</td></tr></table>', text: original, markdown: original
         });
         heocr.started({name: "דף.pdf"});
@@ -104,6 +105,7 @@ def test_find_text_on_either_keyboard_layout_without_moving_or_changing_the_read
     page('key("Enter", {shiftKey: true})')
     assert page('el("find-count").textContent') == "4 מתוך 4"
     assert page('document.querySelector("td mark").textContent') == "גָן"
+    assert page('document.querySelector("#index [aria-current]").textContent') == "2"
     page('el("find-next").click(); key("Enter"); el("find-prev").click(); el("lang").click()')
     assert page('el("find-count").textContent') == "1 of 4"
     page('find("גָּן")')

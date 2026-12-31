@@ -213,7 +213,13 @@
   function updateIndexCurrent() {
     if ($("index").hidden || !indexRows.length) return;
     var reader = $("reader");
-    var cutoff = reader.getBoundingClientRect().top + 36;
+    var bounds = reader.getBoundingClientRect();
+    var cutoff = bounds.top + 36;
+    // A centred hit can be on a different page than the top line of the viewport.
+    if (activeHit) {
+      var rect = activeHit.getBoundingClientRect();
+      if (rect.bottom >= bounds.top && rect.top <= bounds.bottom) cutoff = rect.top;
+    }
     // Rows are in document order, so a scroll needs only a few position lookups.
     var low = 0;
     var high = indexRows.length;
@@ -281,10 +287,10 @@
   }
 
   // Find in the active view. Never include page labels, notices or the hidden views.
-  var hits = [], hit = -1, origin = 0, restoreHit = null;
+  var hits = [], hit = -1, origin = 0, activeHit = null, restoreHit = null;
   function unmark() {
     if (restoreHit) restoreHit();
-    restoreHit = null;
+    restoreHit = activeHit = null;
   }
 
   function closeFind() {
@@ -295,6 +301,7 @@
     $("find-bar").hidden = true;
     $("find").setAttribute("aria-expanded", "false");
     $("reader").scrollTop = origin;
+    updateIndexCurrent();
     $("find").focus({ preventScroll: true });
   }
 
@@ -331,10 +338,12 @@
         mark.remove();
         tail.remove();
       };
+      activeHit = mark;
       mark.scrollIntoView({ block: "center", inline: "nearest" });
     } else {
       $("reader").scrollTop = origin;
     }
+    updateIndexCurrent();
     findStatus();
   }
 
