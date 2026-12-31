@@ -39,7 +39,7 @@ All are Apache-2.0, with cards and DOIs. The app also keeps stock `heb` (heocr's
   4. A heocr version or tag to pin. Until heocr publishes a release, integration pins heocr at the router PR's merge commit (`heocr @ git+…@<sha>`, as #62 does now). It moves to the tagged release once one exists.
 - **Written to the output:**
   - The JSON record carries heocr's own fields.
-  - Markdown and Word get one closing line: "Read with HeOCR <version>, model <name> (<automatic: reason>)."
+  - Word stores the reading credit in the Comments property. Markdown keeps the same credit on its final line. "Read with HeOCR <version>, model <name> (<automatic: reason>)."
   - Plain text stays plain (no added line), and the folder report gets `model` and `route_reason` columns.
 
 ## 3. Bundling

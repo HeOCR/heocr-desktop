@@ -16,7 +16,7 @@ from __future__ import annotations
 import io
 import json
 import zipfile
-from xml.sax.saxutils import escape
+from xml.etree import ElementTree as ET
 
 import heocr
 
@@ -40,23 +40,37 @@ def formats() -> tuple[str, ...]:
 
 
 def _docx_with_line(data: bytes, line: str) -> bytes:
-    """heocr's Word file with one closing paragraph (left to right) appended to the body."""
-    paragraph = (
-        '<w:p><w:pPr><w:bidi w:val="0"/></w:pPr><w:r><w:t xml:space="preserve">'
-        + escape(line) + "</w:t></w:r></w:p>"
-    )
-    source = zipfile.ZipFile(io.BytesIO(data))
+    """Add the reading credit to Word's Comments property, outside the printed document."""
+    cp = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+    description = "{http://purl.org/dc/elements/1.1/}description"
+    rel = "http://schemas.openxmlformats.org/package/2006/relationships"
+    ct = "http://schemas.openxmlformats.org/package/2006/content-types"
+    core = "docProps/core.xml"
     out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as target:
+    with zipfile.ZipFile(io.BytesIO(data)) as source, zipfile.ZipFile(out, "w") as target:
+        # heocr currently writes no core properties. Keep any existing ones if it starts to.
+        updates = {}
+        if core in source.namelist():
+            props = ET.fromstring(source.read(core))
+        else:
+            props = ET.Element(f"{{{cp}}}coreProperties")
+            types = updates["[Content_Types].xml"] = ET.fromstring(source.read("[Content_Types].xml"))
+            ET.SubElement(types, f"{{{ct}}}Override", PartName="/" + core,
+                          ContentType="application/vnd.openxmlformats-package.core-properties+xml")
+            rels = updates["_rels/.rels"] = ET.fromstring(source.read("_rels/.rels"))
+            ET.SubElement(rels, f"{{{rel}}}Relationship", Id="rIdHeocrCore",
+                          Type=rel + "/metadata/core-properties", Target=core)
+        comment = props.find(description)
+        if comment is None:
+            comment = ET.SubElement(props, description)
+        comment.text = "\n".join(filter(None, (comment.text, line)))
+        updates[core] = props
         for item in source.infolist():
-            content = source.read(item.filename)
-            if item.filename == "word/document.xml":
-                xml = content.decode("utf-8")
-                # Before the last section properties if there are any, else before the body closes.
-                at = xml.rfind("<w:sectPr")
-                at = at if at != -1 and at > xml.rfind("</w:p>") else xml.rfind("</w:body>")
-                content = (xml[:at] + paragraph + xml[at:]).encode("utf-8")
-            target.writestr(item, content)
+            if item.filename not in updates:
+                target.writestr(item, source.read(item))
+        for name, root in updates.items():
+            info = source.getinfo(name) if name in source.namelist() else zipfile.ZipInfo(name)
+            target.writestr(info, ET.tostring(root, encoding="utf-8", xml_declaration=True), zipfile.ZIP_DEFLATED)
     return out.getvalue()
 
 
