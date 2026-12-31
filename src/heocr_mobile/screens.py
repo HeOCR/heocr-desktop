@@ -250,9 +250,10 @@ def reading_status(t: dict, d: dict, shared: bool, done: int, total: int, *, fin
     return d["reading"]
 
 
-def reading(t: dict, d: dict, lang: str, name: str, size: int | None, shared: bool, done: int = 0, total: int = 0, seconds: float = 0) -> str:
+def reading(t: dict, d: dict, lang: str, name: str, size: int | None, shared: bool,
+            done: int = 0, total: int = 0, seconds: float = 0, *, preparing=False) -> str:
     """Show the reading screen once, with a meter the bridge updates in place."""
-    count = escape(reading_status(t, d, shared, done, total))
+    count = escape(t["preparing"] if preparing else reading_status(t, d, shared, done, total))
     values = f' aria-valuemax="{total}" aria-valuenow="{done}" aria-valuetext="{count}"' if total else ""
     chip = f'<div class="chips" style="margin-top: 6px"><span class="chip ok">{ico("check", "sm")}{t["shared_chip"]}</span></div>' if shared else ""
     title = t["shared_title"] if shared else t["reading_title"]

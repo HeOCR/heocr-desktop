@@ -13,6 +13,8 @@ from __future__ import annotations
 import io
 import os
 import platform
+import sys
+import threading
 from base64 import b64encode
 from pathlib import Path
 
@@ -53,6 +55,36 @@ def prepare() -> None:
     engine.configure(tesseract=native_dir / EXECUTABLE, tessdata=RESOURCES / "tessdata")
 
 
+# A reconstructed activity can outlive the window that requested the first reading.
+# Registration changes process-wide engine hooks. Serialize it and retry after a failure.
+_reader_lock = threading.Lock()
+_readers_ready = False
+
+
+def readers_ready():
+    return _readers_ready
+
+
+def prepare_readers():
+    global _readers_ready
+    with _reader_lock:
+        if not _readers_ready:
+            prepare()
+            _readers_ready = True
+
+
+def handwriting_available():
+    """Before registration, use the same asset requirements as handwriting.configure."""
+    registered = engine.mobile_handwriting_available()
+    if sys.platform == "ios" or _readers_ready or registered:
+        return registered
+    folder = RESOURCES / "models" / "handwriting"
+    if not all((folder / f).is_file() for f in ("pins.json", "reader.ort", "priors.json.gz")):
+        return False
+    native = native_library_dir()
+    return all((native / f).is_file() for f in ("libonnxruntime.so", "libheocr_handwriting.so"))
+
+
 def private_storage() -> Path:
     return Path(str(_android_context().getNoBackupFilesDir().getAbsolutePath()))
 
@@ -77,7 +109,7 @@ def model_files():
         if all(path.is_file() for path in parts):
             rows.append((key, sum(path.stat().st_size for path in parts)))
     handwritten = RESOURCES / "models" / "handwriting" / "reader.ort"
-    if engine.mobile_handwriting_available() and handwritten.is_file():
+    if handwriting_available() and handwritten.is_file():
         rows.append(("handwriting", handwritten.stat().st_size))
     return rows
 
