@@ -118,7 +118,7 @@ def test_android_file_errors_use_the_approved_copy_and_escape_the_file():
         page = screens.problem(t, d, "he", kind, file=("<צילום>.pages", 24_000))
         assert f'<h2 role="alert">{t["uf_t"]}</h2>' in page
         assert f'<p>{t["uf_b"]}</p>' in page and "open" in links(page)
-        assert "&lt;צילום&gt;.pages" in page and "23 KB" in page
+        assert '<bdi dir="ltr"><bdi>&lt;צילום&gt;</bdi>.pages</bdi>' in page and "23 KB" in page
 
 
 def test_photo_warning_uses_original_source_actions_and_can_be_bypassed():
