@@ -1,5 +1,7 @@
 # HeOCR for the desktop
 
+**🌐 Website: [heocr.org](https://heocr.org)** · [Download](https://heocr.org/download.html)
+
 **Drop in a PDF, a Word file or an image, and get its Hebrew text out, with its headings, paragraphs and tables.** For macOS and Windows. Free and open source (Apache-2.0).
 
 **Works offline.** Documents stay on this computer. On launch the desktop app can check GitHub for a newer release. Turn this off in About. There is no telemetry.
