@@ -1,5 +1,6 @@
 """What "Save" writes, for the desktop and Android apps alike: one function per format, as bytes.
 
+- ``xlsx``: desktop tables only, in one workbook from heocr.
 - ``txt``: the plain text, UTF-8 **with a byte-order mark**, so Windows Notepad and older Windows tools
   show the Hebrew instead of mojibake; macOS TextEdit reads it either way.
 - ``md``: heocr's Markdown, UTF-8.
@@ -39,6 +40,20 @@ def formats() -> tuple[str, ...]:
     return (("docx",) if has_docx() else ()) + FORMATS
 
 
+def _has_tables(doc) -> bool:
+    """Match the engine's worksheet inputs. A table without cells would give an empty sheet."""
+    return callable(getattr(doc, "to_xlsx", None)) and any(
+        block.kind == "table" and block.cells for block in doc.blocks
+    )
+
+
+def desktop_formats(doc) -> tuple[str, ...]:
+    """Offer Excel alongside Word only for a reading with tables."""
+    kinds = formats()
+    index = kinds.index("txt")
+    return kinds[:index] + ("xlsx",) + kinds[index:] if _has_tables(doc) else kinds
+
+
 def _docx_with_line(data: bytes, line: str) -> bytes:
     """heocr's Word file with one closing paragraph (left to right) appended to the body."""
     paragraph = (
@@ -61,12 +76,14 @@ def _docx_with_line(data: bytes, line: str) -> bytes:
 
 
 def export(doc, kind: str, note: dict | None = None) -> bytes:
-    """The saved file's bytes for a reading, in one of ``formats()``.
+    """The saved file's bytes for a reading, in one of ``desktop_formats(doc)``.
 
     ``note`` (model menu on): ``{"line": …, "choice": …, "model": …, "route_reason": …}``."""
     if kind == "docx" and has_docx():
         data = doc.to_docx()
         return _docx_with_line(data, note["line"]) if note else data
+    if kind == "xlsx" and _has_tables(doc):
+        return doc.to_xlsx()
     if kind == "txt":
         return doc.text.encode("utf-8-sig")
     if kind == "md":

@@ -47,3 +47,31 @@ def test_word_export_keeps_fixture_structure(name):
     result = engine.convert(fixtures / name)
     assert result.kind == "ok"
     assert smoke.word_roundtrip_problems(result.doc, expected["docx_structure"], expected["contains"]) == []
+
+
+def test_excel_only_for_desktop_results_with_cells_and_a_writer():
+    table = SimpleNamespace(kind="table", cells=[])
+    doc = SimpleNamespace(blocks=[table], to_xlsx=lambda: b"workbook")
+    assert exports.desktop_formats(doc) == exports.formats()
+    with pytest.raises(ValueError):
+        exports.export(doc, "xlsx")
+    table.cells = [["007"]]
+    assert "xlsx" in exports.desktop_formats(doc)
+    assert "xlsx" not in exports.formats()
+    assert exports.export(doc, "xlsx") == b"workbook"
+    del doc.to_xlsx
+    assert exports.desktop_formats(doc) == exports.formats()
+
+
+def test_excel_save_uses_the_reading_and_suggests_a_separate_workbook(tmp_path):
+    from heocr_desktop import app, engine
+
+    doc = engine.convert(Path(__file__).parent / "fixtures" / "garden.docx").doc
+    api = app.Api()
+    api._source = tmp_path / "garden.XLSX"
+    api._result = SimpleNamespace(doc=doc, chose=None)
+    api._window = SimpleNamespace(create_file_dialog=lambda kind, **kw: [tmp_path / kw["save_filename"]])
+    assert api.save("xlsx")["name"] == "garden-tables.xlsx"
+    assert (tmp_path / "garden-tables.xlsx").read_bytes() == doc.to_xlsx()
+    doc.blocks.clear()
+    assert api.save("xlsx") is None
