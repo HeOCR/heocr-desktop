@@ -73,6 +73,54 @@ def test_report_buttons_and_accepted_but_blank_mail_handoff(page):
     assert page("el('report-status').textContent") == i18n.STRINGS["he"]["report_gmail_failed"]
 
 
+def test_find_text_on_either_keyboard_layout_without_moving_or_changing_the_reading(page):
+    page("""
+        const original = "גַּן גן גן־ירק";
+        pywebview.api.result = async () => ({
+          kind: "ok", routes: {ocr: 1}, pages: 12, seconds: 1, ocr_available: true,
+          html: '<p class="block">' + original + '</p>' + '<p class="block">עוד שורה</p>'.repeat(60) +
+            '<table><tr><td>גָן</td></tr></table>', text: original, markdown: original
+        });
+        heocr.started({name: "דף.pdf"});
+        heocr.finished({kind: "ok"});
+        function key(name, options = {}) {
+          document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {key: name, bubbles: true, ...options}));
+        }
+        function find(value) {
+          el("find-query").value = value;
+          el("find-query").dispatchEvent(new Event("input"));
+        }
+    """)
+    page("""
+        el("reader").scrollTop = 220;
+        const before = el("reader").scrollTop;
+        const html = document.querySelector(".block").innerHTML;
+        key("כ", {code: "KeyF", metaKey: true});
+    """)
+    assert page('document.activeElement === el("find-query") && before > 0')
+    page('find("גן")')
+    assert page('el("find-count").textContent') == "1 מתוך 4"
+    assert page('document.querySelector("mark").textContent') == "גַּן"
+    page('key("Enter", {shiftKey: true})')
+    assert page('el("find-count").textContent') == "4 מתוך 4"
+    assert page('document.querySelector("td mark").textContent') == "גָן"
+    page('el("find-next").click(); key("Enter"); el("find-prev").click(); el("lang").click()')
+    assert page('el("find-count").textContent') == "1 of 4"
+    page('find("גָּן")')
+    assert page('el("find-count").textContent') == "1 of 4"
+    page('find("גן־ירק")')
+    assert page('el("find-count").textContent') == "1 of 1"
+    page('find("<img>")')
+    assert page('el("find-next").disabled && !document.querySelector("mark,img")')
+    page('find("גן"); el("copy").click(); key("Escape")')
+    assert page('copied[0] === original && document.querySelector(".block").innerHTML === html')
+    assert page('el("find-bar").hidden && el("reader").scrollTop === before')
+    page('heocr.action("text"); heocr.action("find"); find("גן")')
+    assert page('el("find-count").textContent') == "1 of 3"
+    page('heocr.action("close")')
+    assert page('el("find-query").value === "" && !document.querySelector("mark")')
+
+
 def test_from_about_after_switching_language_with_clipboard_denied(page):
     page("""
         el('lang').click(); el('about-open').click(); el('report-open').click();

@@ -93,6 +93,7 @@
 </div>
 </div>
 <div class="actions">
+<button type="button" class="btn quiet" id="find" aria-controls="find-bar" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg><span data-i18n="find"></span></button>
 <button type="button" class="btn" id="copy"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9z"/><path d="M15 9V4H4v11h5"/></svg><span data-i18n="copy"></span>
 </button>
 <div class="menuwrap">
@@ -130,6 +131,14 @@
 </div>
 <div class="how" id="how" hidden><span class="long" data-i18n="route"></span><span id="routes" class="chips"></span><select id="again-select" class="again-select" data-label="read_again_with" hidden></select>
 </div>
+</div>
+<div id="find-bar" role="search" hidden>
+<label for="find-query" data-i18n="find_text"></label>
+<input id="find-query" dir="auto" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off">
+<span id="find-count" role="status"></span>
+<button class="btn" id="find-prev" type="button" data-i18n="find_prev"></button>
+<button class="btn" id="find-next" type="button" data-i18n="find_next"></button>
+<button class="btn quiet" id="find-close" type="button" data-i18n="close"></button>
 </div>
 <div class="split" id="result-split">
 <nav class="index" id="index" data-label="index" hidden>

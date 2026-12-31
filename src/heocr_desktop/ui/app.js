@@ -61,6 +61,7 @@
     if (currentMessage) localizeMessage();
     if (batchResult) localizeBatch();
     setShortcutTitles();
+    if (!$("find-bar").hidden) findStatus();
     fillModelOptions();
     $("about-version").textContent = t("version", { v: BOOT.version, h: BOOT.heocr, t: BOOT.tesseract });
     if (current) {
@@ -72,6 +73,7 @@
   }
 
   function show(name) {
+    if (name !== "result") closeFind();
     setSaveMenu(false);
     hideToast();
     ["start", "reading", "result", "message", "batch"].forEach(function (v) {
@@ -278,7 +280,98 @@
     });
   }
 
+  // Find in the active view. Never include page labels, notices or the hidden views.
+  var hits = [], hit = -1, origin = 0, restoreHit = null;
+  function unmark() {
+    if (restoreHit) restoreHit();
+    restoreHit = null;
+  }
+
+  function closeFind() {
+    if ($("find-bar").hidden) return;
+    unmark();
+    hits = [];
+    $("find-query").value = "";
+    $("find-bar").hidden = true;
+    $("find").setAttribute("aria-expanded", "false");
+    $("reader").scrollTop = origin;
+    $("find").focus({ preventScroll: true });
+  }
+
+  function openFind() {
+    if (!current) return;
+    if ($("find-bar").hidden) {
+      origin = $("reader").scrollTop;
+      $("find-bar").hidden = false;
+      $("find").setAttribute("aria-expanded", "true");
+      findText();
+    }
+    $("find-query").focus();
+    $("find-query").select();
+  }
+
+  function findStatus() {
+    $("find-prev").disabled = $("find-next").disabled = !hits.length;
+    $("find-count").textContent = hits.length ? t("find_count", { i: hit + 1, n: hits.length }) :
+      ($("find-query").value.trim() ? t("find_none") : "");
+  }
+
+  function moveHit(step) {
+    unmark();
+    if (hits.length) {
+      hit = (hit + step + hits.length) % hits.length;
+      var match = hits[hit], node = match.node;
+      var mark = document.createElement("mark");
+      mark.textContent = node.data.slice(match.start, match.end);
+      var tail = node.splitText(match.end);
+      node.deleteData(match.start, match.end - match.start);
+      tail.before(mark);
+      restoreHit = function () {
+        node.appendData(mark.textContent + tail.data);
+        mark.remove();
+        tail.remove();
+      };
+      mark.scrollIntoView({ block: "center", inline: "nearest" });
+    } else {
+      $("reader").scrollTop = origin;
+    }
+    findStatus();
+  }
+
+  // Keep punctuation such as maqaf. Offsets include trailing combining marks
+  // so a highlight never separates a vowel from its base letter.
+  var points = /[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/g;
+  function findText() {
+    unmark();
+    hits = [];
+    hit = 0;
+    var query = $("find-query").value.trim().replace(points, "").toLowerCase();
+    if (query) {
+      var walker = document.createTreeWalker($("doc-" + view), NodeFilter.SHOW_TEXT);
+      for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement.closest("[data-i18n]")) continue;
+        var plain = node.data.replace(points, "").toLowerCase();
+        var pos = plain.indexOf(query);
+        if (pos < 0) continue;
+        var offsets = [];
+        if (plain.length !== node.length) {
+          for (var i = 0; i < node.length; i++) {
+            var folded = node.data[i].replace(points, "").toLowerCase();
+            for (var j = 0; j < folded.length; j++) offsets.push(i);
+          }
+          offsets.push(node.length);
+        }
+        for (; pos >= 0; pos = plain.indexOf(query, pos + query.length)) {
+          hits.push({ node: node, start: offsets.length ? offsets[pos] : pos,
+            end: offsets.length ? offsets[pos + query.length] : pos + query.length });
+        }
+      }
+    }
+    moveHit(0);
+  }
+
   function setView(name) {
+    closeFind();
     view = name;
     document.querySelectorAll("[data-view]").forEach(function (b) {
       b.setAttribute("aria-selected", String(b.dataset.view === name));
@@ -686,6 +779,7 @@
 
   // Native menus and keyboard shortcuts share the web view's screen guards.
   var actions = {
+    find: openFind,
     open: openFile,
     openFolder: openFolder,
     close: closeFile,
@@ -730,6 +824,7 @@
       $(id).title = t(key) + " (" + shortcut + ")";
     }
     title("open", "open", mod + "O");
+    title("find", "find_text", mod + "F");
     title("again", "open", mod + "O");
     title("copy", "copy_all", (mac ? shift + mod : mod + shift) + "C");
     title("save", "save", mod + "S");
@@ -747,6 +842,7 @@
     var menuOpen = document.body.classList.contains("menu-open");
     if (event.key === "Escape") {
       if (menuOpen) setSaveMenu(false, true);
+      else if (!$("find-bar").hidden) closeFind();
       else if (working && api()) api().cancel();
       else return;
       event.preventDefault();
@@ -776,9 +872,11 @@
     var modifier = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
     if (!modifier || event.altKey) return;
     var key = event.key.toLowerCase();
+    if (key === "a" && event.target === $("find-query")) return;
+    if (event.code === "KeyF") key = "f"; // Hebrew keyboard layout
     var zoomShortcut = { "+": "larger", "=": "larger", "-": "smaller", "−": "smaller", "0": "actual" }[key];
     var shortcut = zoomShortcut || (event.shiftKey ? { s: "saveAs", c: "copyAll" }[key] :
-      { o: "open", s: "save", w: "close", a: "selectAll", "1": "formatted", "2": "text", "3": "markdown" }[key]);
+      { f: "find", o: "open", s: "save", w: "close", a: "selectAll", "1": "formatted", "2": "text", "3": "markdown" }[key]);
     // The web view handles the system copy shortcut and keeps the selection's logical order.
     if (shortcut) {
       event.preventDefault();
@@ -787,6 +885,17 @@
   }
 
   function bind() {
+    $("find").addEventListener("click", openFind);
+    $("find-close").addEventListener("click", closeFind);
+    $("find-prev").addEventListener("click", function () { moveHit(-1); });
+    $("find-next").addEventListener("click", function () { moveHit(1); });
+    $("find-query").addEventListener("input", findText);
+    $("find-query").addEventListener("keydown", function (event) {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        moveHit(event.shiftKey ? -1 : 1);
+      }
+    });
     $("reader").addEventListener("scroll", updateIndexCurrent, { passive: true });
     $("zoom-in").addEventListener("click", actions.larger);
     $("zoom-out").addEventListener("click", actions.smaller);
