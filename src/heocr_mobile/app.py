@@ -1087,7 +1087,7 @@ class HeOCR(toga.App):
         self.saved = (uri, exports.MIME[kind])
         # "Saved to Downloads" only when it is there; the user may pick another folder.
         text = self.t["saved"] if device.in_downloads(uri) else escape(self.d["saved"])
-        self.toast(text, f"<bdi>{escape(shown)}</bdi>", action=(self.t["open_it"], "open-saved") if viewer else None)
+        self.toast(text, f"<bdi>{screens.file_name(shown)}</bdi>", action=(self.t["open_it"], "open-saved") if viewer else None)
 
     def open_saved(self):
         """Open the file just saved, in the phone's app for its type (shown only when one exists)."""

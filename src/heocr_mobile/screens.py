@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import unicodedata
 from html import escape
 from pathlib import Path
 
@@ -174,11 +175,20 @@ def size_text(size: int | None) -> str:
     return f"{size / (1024 * 1024):.1f} MB"
 
 
+def file_name(name: str) -> str:
+    """Keep a file extension after a Hebrew stem, including one ending in a number."""
+    stem, dot, suffix = name.rpartition(".")
+    # A camera reading can be titled with its first line of text instead of a file name.
+    if IOS or not stem or not suffix.isalnum() or not any(unicodedata.bidirectional(c) in ("R", "AL") for c in stem):
+        return escape(name)
+    return f'<bdi dir="ltr"><bdi>{escape(stem)}</bdi>{dot}{escape(suffix)}</bdi>'
+
+
 def file_card(name: str, size: int | None, chip: str = "") -> str:
     suffix = Path(name).suffix.lower()
     icon = "image-file" if suffix in IMAGE_SUFFIXES else "text-file"
     meta = " · ".join(x for x in (escape(suffix.lstrip(".").upper()), f'<span class="num">{size_text(size)}</span>' if size else "") if x)
-    return (f'<div class="file">{ico(icon)}<div><div class="name" dir="auto">{escape(name)}</div>'
+    return (f'<div class="file">{ico(icon)}<div><div class="name" dir="auto">{file_name(name)}</div>'
             f'<div class="meta"><bdi dir="ltr">{meta}</bdi></div>{chip}</div></div>')
 
 
@@ -204,7 +214,7 @@ def home(t: dict, lang: str, recent=()) -> str:
     if recent:
         rows = "".join(
             f'<a class="row" href="heocr:view-saved?value={item.id}-{"text" if item.text else "photo"}" role="button">'
-            f'{ico("image-file" if item.photo else "text-file")}<div><strong dir="auto">{escape(item.name)}</strong></div>'
+            f'{ico("image-file" if item.photo else "text-file")}<div><strong dir="auto">{file_name(item.name)}</strong></div>'
             f'{ico("chevron")}</a>' for item in recent
         )
         history = (f'<section><h2 class="sectionhead">{t["recent"]}</h2><div class="rows">{rows}</div>'
@@ -347,7 +357,7 @@ def result(t, d, lang, doc, name, pages, ocr, formats, annotations, model=None, 
     chips_html = "".join(f'<span class="chip">{c}</span>' for c in chips)
     article = document(doc, d, None, annotations)
     note = f'<p class="unsure-note">{t["unsure_note"]}</p>' if annotations.marks else ""
-    return html(lang, appbar_back(t, escape(name), file=True, settings=True) + f'''
+    return html(lang, appbar_back(t, file_name(name), file=True, settings=True) + f'''
 <main class="screen result">
 <div class="chips">{chips_html}</div>
 {note}{article}
@@ -384,7 +394,7 @@ def side(t, lang, name, formats, pages, page, image, lines, selected):
             pager.append("")
     count = t["side_page"].format(page=page.index + 1, total=max(p.index for p in pages) + 1)
     header = (f'<header class="appbar"><a class="iconbtn" href="heocr:back" role="button" '
-              f'aria-label="{t["back"]}">{ico("back")}</a><span class="title fname"><bdi>{escape(name)}</bdi></span>'
+              f'aria-label="{t["back"]}">{ico("back")}</a><span class="title fname"><bdi>{file_name(name)}</bdi></span>'
               f'<div class="pager">{pager[0]}<bdi>{count}</bdi>{pager[1]}</div></header>')
     if IOS:
         header = ios_nav(ios_back(t, "back"), f"<bdi>{escape(name)}</bdi>",
@@ -629,7 +639,7 @@ def saved_readings(t, lang, readings, confirm=False):
                                f'{t["saved_" + part]}</a>')
                 actions.append(f'<a class="btn quiet" href="heocr:delete-saved?value={item.id}-{part}" role="button">'
                                f'{t["delete_" + part]}</a>')
-        cards.append(f'<article class="saved-reading"><h2 dir="auto">{escape(item.name)}</h2>'
+        cards.append(f'<article class="saved-reading"><h2 dir="auto">{file_name(item.name)}</h2>'
                      f'<div class="stack">{"".join(actions)}</div></article>')
     if confirm:
         controls = (f'<p role="alert">{t["delete_confirm"]}</p><div class="stack">'
@@ -652,5 +662,5 @@ def saved_reading(t, lang, name, *, text=None, photos=()):
                           for n, photo in enumerate(photos, 1))
     else:
         content = f'<p>{t["photo_unavailable"]}</p>'
-    return html(lang, appbar_back(t, escape(name), file=True, about=False, back="back")
+    return html(lang, appbar_back(t, file_name(name), file=True, about=False, back="back")
                 + f'<main class="screen settings">{content}</main>')
