@@ -208,6 +208,16 @@
 <button type="button" id="toast-reveal" data-i18n="show_file" hidden></button>
 </div>
 
+<dialog id="compare" aria-labelledby="compare-title" aria-describedby="compare-hint">
+<header><h2 id="compare-title"></h2>
+<form method="dialog"><button class="btn" autofocus data-i18n="close"></button></form></header>
+<p id="compare-hint" role="status"></p>
+<div id="comparison" hidden>
+<div id="scan-pane" tabindex="0" role="region" aria-labelledby="compare-title"><div id="scan"></div></div>
+<div id="page-text" class="selectable" role="region" data-label="view_text" tabindex="0" dir="auto"></div>
+</div>
+</dialog>
+
 <dialog id="batch-confirm" aria-labelledby="batch-confirm-title" aria-describedby="batch-confirm-hint">
 <h2 id="batch-confirm-title" data-i18n="open_folder" dir="auto"></h2>
 <p class="fname"><bdi id="batch-confirm-name"></bdi></p>

@@ -1,34 +1,11 @@
-"""On-demand page previews in the coordinate frame recorded by HeOCR."""
+"""Comparison of a phone reading with the original page and individual lines."""
 
 from __future__ import annotations
 
-import io
 import math
-from base64 import b64encode
-from contextlib import closing
 from dataclasses import dataclass
 
-MAX_EDGE = 1600
-
-
-def pages_for(doc):
-    """Only paged formats whose original can be displayed in this view."""
-    from heocr.api import IMAGE_FORMATS
-
-    return doc.pages if getattr(doc, "format", None) in ("pdf", *IMAGE_FORMATS) else []
-
-
-def box_on_page(box, page):
-    if not box or not page or page.width <= 0 or page.height <= 0:
-        return None
-    if not all(math.isfinite(value) for value in box):
-        return None
-    x0, y0, x1, y1 = box
-    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(page.width, x1), min(page.height, y1)
-    if x1 <= x0 or y1 <= y0:
-        return None
-    return tuple(round(100 * value / limit, 4) for value, limit in
-                 zip((x0, y0, x1 - x0, y1 - y0), (page.width, page.height, page.width, page.height)))
+from heocr_desktop.result_image import MAX_EDGE, box_on_page, image_uri, locations, pages_for, raster
 
 
 @dataclass(frozen=True)
@@ -64,34 +41,6 @@ def nearest_line(lines, box):
                               zip(lines[index].box[:2], lines[index].box[2:], (x + w / 2, y + h / 2))),
         default=0,
     )
-
-
-def raster(path, page, format):
-    from PIL import Image
-    from heocr.images import _oriented
-
-    if format == "pdf":
-        import pypdfium2 as pdfium
-
-        # Use the same reading frame as HeOCR, including PDFs whose visible text is sideways.
-        with closing(pdfium.PdfDocument(path)) as document, closing(document[page.index]) as pdf_page:
-            rotation = (360 - pdf_page.get_rotation()) % 360 if "text_sideways_on_screen" in page.flags else 0
-            edge = max(pdf_page.get_size())
-            if edge <= 0:
-                raise ValueError("empty page geometry")
-            with closing(pdf_page.render(scale=MAX_EDGE / edge, rotation=rotation)) as bitmap:
-                return bitmap.to_pil().convert("RGB")
-    with Image.open(path) as source:
-        source.seek(page.index)
-        image = _oriented(source)
-        image.thumbnail((MAX_EDGE, MAX_EDGE))
-        return image.convert("RGB")
-
-
-def image_uri(image):
-    buffer = io.BytesIO()
-    image.save(buffer, format="JPEG", quality=88)
-    return "data:image/jpeg;base64," + b64encode(buffer.getvalue()).decode("ascii")
 
 
 def crop(image, box):

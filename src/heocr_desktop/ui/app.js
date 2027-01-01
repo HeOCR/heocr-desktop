@@ -193,29 +193,92 @@
     $("how").hidden = !routeBox.childElementCount;
     var notes = $("notes");
     notes.textContent = "";
-    function note(text, title) {
+    function note(text) {
       var notice = document.createElement("div");
       notice.className = "notice";
       var body = document.createElement("p");
-      if (title) {
-        var strong = document.createElement("strong");
-        strong.textContent = title;
-        body.append(strong, " ");
-      }
       body.append(text);
       notice.appendChild(body);
-      notes.appendChild(notice);
+      return notes.appendChild(notice);
     }
     if (!r.ocr_available) note(t("no_ocr"));
     (r.notes || []).forEach(function (n) { note(t("note_" + n)); });
-    if (r.unread_picture_page) {
-      var slots = { n: r.unread, page: r.unread_picture_page };
-      note(t("unread_picture_body", slots), t("unread_picture_title", slots));
-    } else if (r.unread) {
-      var count = t(r.unread === 1 ? "unread_1" : "unread_n", { n: r.unread });
-      note(count + " " + t("unread_details"));
+    if (r.unread) {
+      var partial = note(t(r.unread === 1 ? "unread_1" : "unread_n", { n: r.unread }));
+      addChecks(partial, r.checks, $("work-name").textContent);
     }
     notes.hidden = !notes.childElementCount;
+  }
+
+  function addChecks(parent, groups, name) {
+    if (!groups || !groups.length) return;
+    var list = document.createElement("ul");
+    list.className = "checks";
+    list.tabIndex = 0;
+    list.setAttribute("aria-label", t("check_list") + " · " + name);
+    groups.forEach(function (group) {
+      var row = document.createElement("li");
+      var why = Array.from(new Set(group.parts.map(function (part) { return t(part.key); }))).join(" ");
+      if (group.token) {
+        var button = document.createElement("button");
+        button.className = "linkbtn";
+        setText(button, "check_page", group);
+        button.setAttribute("aria-haspopup", "dialog");
+        button.onclick = function () { compare(group, name); };
+        row.append(button, " ");
+        if (group.parts.some(function (part) { return !part.box; })) why += " " + t("check_scan");
+        button.setAttribute("aria-label", button.textContent + " · " + name + " · " + why);
+      } else {
+        if (group.page) row.append(t("check_on_page", group) + " · ");
+        why += " " + t("check_original");
+      }
+      row.append(why);
+      list.appendChild(row);
+    });
+    parent.appendChild(list);
+  }
+
+  var request = 0;
+  async function compare(group, name) {
+    var id = ++request;
+    var dialog = $("compare"), scan = $("scan"), hint = $("compare-hint");
+    var file = document.createElement("bdi");
+    fileName(file, name);
+    $("compare-title").replaceChildren(t("check_on_page", group) + " · ", file);
+    setText(hint, "check_loading");
+    $("comparison").hidden = true;
+    dialog.showModal();
+    var page;
+    try { page = await api().preview(group.token); } catch (_) { page = null; }
+    if (id !== request || !dialog.open) return;
+    if (!page) { setText(hint, "check_failed"); return; }
+    var picture = document.createElement("img");
+    picture.alt = t("check_on_page", group);
+    scan.replaceChildren(picture);
+    var regions = group.parts.filter(function (part) { return part.box; });
+    regions.forEach(function (part, index) {
+      var box = part.box, mark = document.createElement("span");
+      ["left", "top", "width", "height"].forEach(function (key, i) { mark.style[key] = box[i] + "%"; });
+      mark.tabIndex = 0;
+      mark.setAttribute("role", "img");
+      mark.setAttribute("aria-label", t("check_region", {
+        n: index + 1, page: group.page, x: Math.round(box[0]), y: Math.round(box[1])
+      }) + " " + t(part.key));
+      scan.appendChild(mark);
+    });
+    var hints = [];
+    if (regions.length) hints.push(t("check_box"));
+    if (regions.length < group.parts.length) hints.push(t("check_scan"));
+    hint.textContent = hints.join(" ");
+    $("page-text").textContent = page.text || t("check_empty");
+    $("comparison").hidden = false;
+    $("page-text").scrollTop = $("scan-pane").scrollTop = 0;
+    picture.onload = function () {
+      if (id === request && dialog.open && regions.length) {
+        scan.querySelector("span").scrollIntoView({block: "nearest"});
+      }
+    };
+    picture.src = page.image;
   }
 
   function setIndexCurrent(row) {
@@ -496,6 +559,7 @@
         setText(detail, key);
       }
       row.appendChild(detail);
+      addChecks(row, item.checks, item.name);
       list.appendChild(row);
     });
   }
@@ -576,6 +640,7 @@
       $("update").hidden = !$("update-check").checked;
     },
     started: function (p) {
+      if ($("compare").open) $("compare").close();
       readingId++;
       working = true;
       current = null;
@@ -829,7 +894,7 @@
   };
 
   window.heocr.action = function (name) {
-    if ($("report").open || $("batch-confirm").open) return;
+    if ($("report").open || $("batch-confirm").open || $("compare").open) return;
     if ($("about").open && name !== "report") return;
     if (Object.prototype.hasOwnProperty.call(actions, name)) actions[name]();
   };
@@ -856,7 +921,7 @@
   }
 
   function keyboard(event) {
-    if (event.isComposing || $("report").open || $("about").open || $("batch-confirm").open) return;
+    if (event.isComposing || $("report").open || $("about").open || $("batch-confirm").open || $("compare").open) return;
     var menuOpen = document.body.classList.contains("menu-open");
     if (event.key === "Escape") {
       if (menuOpen) setSaveMenu(false, true);
@@ -919,6 +984,11 @@
     $("zoom-out").addEventListener("click", actions.smaller);
     $("open").addEventListener("click", openFile);
     $("open-folder").addEventListener("click", openFolder);
+    $("compare").addEventListener("close", function () {
+      if (this.open) return;
+      $("scan").replaceChildren();
+      $("page-text").textContent = "";
+    });
     $("batch-again").addEventListener("click", openFolder);
     $("batch-close").addEventListener("click", closeFile);
     $("batch-reveal").addEventListener("click", function () {
