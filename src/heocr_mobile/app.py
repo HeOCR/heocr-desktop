@@ -1115,6 +1115,10 @@ class HeOCR(toga.App):
         if doc is None or kind not in save_formats(doc):
             return
         stem = self.name
+        if not IOS:
+            from heocr_mobile.scan_name import save_stem
+
+            stem = save_stem(stem, doc)
         if kind == "xlsx" and self.result_name.lower().endswith(".xlsx"):
             stem += "-tables"
         file_name = f"{stem}.{kind}"
