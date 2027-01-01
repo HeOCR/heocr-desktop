@@ -13,10 +13,14 @@ def printed_heading(doc):
     """A short, separate title above a body of smaller print. Never use a first line alone."""
     if doc.unread or len(doc.pages) != 1 or not doc.blocks:
         return None
+    # Android omits the optional desktop print line reader. Its absence is expected
+    # even when Tesseract confidently read every word of this heading.
+    if set(doc.flags) - {"line_reader_unavailable"}:
+        return None
     page = doc.pages[0]
     route = page.signals.get("hw_page_auto") or {}
     if (route.get("handwritten") is not False or route.get("routed") or route.get("print_weak") is not False
-            or page.signals.get("hw_page_manuscript") or doc.flags):
+            or page.signals.get("hw_page_manuscript")):
         return None
     if any("handwrit" in flag for flag in page.flags):
         return None

@@ -25,6 +25,14 @@ def test_only_generated_image_names_change():
     assert save_stem("1000000016", doc) == "1000000016"
 
 
+def test_android_print_without_the_optional_desktop_reader():
+    doc = photo()
+    doc.flags.append("line_reader_unavailable")
+    assert save_stem("1000000016", doc) == "שעות פתיחה"
+    doc.flags.append("ocr_call_failed")
+    assert save_stem("1000000016", doc) == f"scan-{date.today().isoformat()}"
+
+
 @pytest.mark.parametrize("change", [
     lambda d: d.unread.append(object()),
     lambda d: d.pages[0].signals.clear(),
