@@ -123,7 +123,7 @@ def group(rows: str) -> str:
 
 def strings(lang: str) -> dict:
     """The approved interface strings for ``he`` or ``en``. Values may hold inline markup (strong, bdi)."""
-    return UI[lang]
+    return UI[lang] | {k: v for k, v in i18n.STRINGS[lang].items() if k.startswith("check_")}
 
 
 # The app's screens never zoom (one CSS pixel per dp, whatever the WebView's own heuristics decide); the
@@ -356,38 +356,23 @@ def ocr_caution(t, ocr):
     return f'<p class="unsure-note">{t["ocr_caution"]}</p>' if ocr and not IOS else ""
 
 
-def check_reason(reason):
-    # Use only the record's reason codes. Detail may include document text or diagnostics.
-    if reason.startswith(("table_cell_", "table_row_", "table_figure_")):
-        return "check_cell"
-    if reason in ("number_possibly_missed", "digit_boxes_unsure"):
-        return "check_number"
-    if reason.startswith("image_region_"):
-        return "check_picture"
-    return "check_missing"
-
-
 def check_pages(t, doc):
-    """One link per affected page. A page index need not be its position in Compare."""
     if IOS or not getattr(doc, "unread", None):
         return ""
-    positions = {page.index: i for i, page in enumerate(result_image.pages_for(doc))}
-    reasons = {}
-    for part in doc.unread:
-        reasons.setdefault(part.page, []).append(part)
     items = []
-    for index, parts in reasons.items():
-        if index is None:
-            items.append(t["check_scan" if positions else "check_original"])
+    for group in result_image.locations(doc):
+        page, position, parts = group["page"], group["position"], group["parts"]
+        if page is None:
+            items.append(t["check_scan" if result_image.pages_for(doc) else "check_original"])
             continue
-        why = " ".join(dict.fromkeys(t[check_reason(part.reason)] for part in parts))
-        if index in positions:
-            if any(not part.bbox for part in parts):
+        why = " ".join(dict.fromkeys(t[part["key"]] for part in parts))
+        if position is not None:
+            if any(not part["box"] for part in parts):
                 why += " " + t["check_scan"]
-            label = t["check_page"].format(page=index + 1)
-            items.append(f'{why}<a class="btn secondary block" role="button" href="heocr:side?page={positions[index]}">{label}</a>')
+            label = t["check_page"].format(page=page)
+            items.append(f'{why}<a class="btn secondary block" role="button" href="heocr:side?page={position}">{label}</a>')
         else:
-            items.append(t["check_on_page"].format(page=index + 1) + " · " + why + " " + t["check_original"])
+            items.append(t["check_on_page"].format(page=page) + " · " + why + " " + t["check_original"])
     rows = [f'<div class="unsure-note">{item}</div>' for item in items]
     if len(rows) > 3:
         return f'{rows[0]}<details><summary>{t["check_more"]}</summary>{"".join(rows[1:])}</details>'

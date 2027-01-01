@@ -63,3 +63,21 @@
 @media (max-height: 600px) {
   #report-form textarea { height: 84px; }
 }
+
+.notes .notice { display: block; }
+.checks { margin: 6px 0 0; padding-inline-start: 20px; font-size: 14px; line-height: 1.6; }
+.checks li + li { margin-block-start: 6px; }
+.checks button { text-align: start; }
+#compare { margin: auto; padding: 20px; width: min(1140px, 94vw); max-height: 94vh;
+  border: 1px solid var(--control-line); border-radius: var(--radius); background: var(--bg); color: var(--text); }
+#compare::backdrop { background: var(--scrim); }
+#compare header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#compare h2 { font-size: 18px; overflow-wrap: anywhere; }
+#compare-hint { margin: 8px 0 14px; }
+#comparison { display: grid; grid-template-columns: 55fr 45fr; gap: 14px; height: 68vh; }
+#scan-pane, #page-text { overflow: auto; padding: 8px; border: 1px solid var(--line-strong); }
+#page-text { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+#scan { position: relative; }
+#scan img { display: block; width: 100%; }
+#scan span { position: absolute; outline: 3px solid #bf3700; box-shadow: 0 0 0 5px white, inset 0 0 0 1px white; }
+#scan span:focus { outline: 4px dashed #122fc0; background: #ffe60055; z-index: 1; }

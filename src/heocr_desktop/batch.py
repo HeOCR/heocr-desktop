@@ -102,6 +102,7 @@ def convert_folder(
     *,
     language: str = "en",
     model: str | None = None,
+    locations: Callable | None = None,
 ) -> BatchResult:
     files = sorted(
         (p for p in folder.iterdir() if not p.name.startswith(".") and not p.is_symlink() and p.is_file()),
@@ -134,6 +135,8 @@ def convert_folder(
                     "line": models.read_with_line(result.used, heocr.__version__, result.chose)}
         if result.kind == "ok":
             doc = result.doc
+            if locations and result.unread:
+                item["checks"] = locations(path, doc)
             item["pages"] = doc.page_count if doc.page_count is not None else len(doc.pages)
             try:
                 data = exports.export(doc, "docx", note)

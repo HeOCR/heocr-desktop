@@ -7,6 +7,7 @@ load nothing at all. Python does the reading; the page only shows it.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -18,7 +19,7 @@ from importlib import metadata
 from pathlib import Path
 from uuid import uuid4
 
-from heocr_desktop import batch, engine, exports, i18n, licences, menus, model_updates, models, problem, render, report, reveal, self_update, updates
+from heocr_desktop import batch, engine, exports, i18n, licences, menus, model_updates, models, problem, render, report, result_image, reveal, self_update, updates
 
 UI = Path(__file__).resolve().parent / "ui"
 APP_NAME = "HeOCR"
@@ -117,6 +118,8 @@ class Api:
         self._installer = None
         self._result: engine.Result | None = None
         self._source: Path | None = None
+        self._previews = {}
+        self._checks = []
         self._saved: tuple[str, Path] | None = None
         self._folder: Path | None = None
         self._cancel = threading.Event()
@@ -268,11 +271,6 @@ class Api:
         if r is None or r.doc is None:
             return {}
         doc = r.doc
-        picture_page = None
-        if len(doc.unread) == 1:
-            part = doc.unread[0]
-            if part.reason == "image_region_ocr_low_confidence" and part.page is not None:
-                picture_page = part.page + 1
         return {
             "kind": r.kind,
             "format": r.format,
@@ -280,7 +278,7 @@ class Api:
             "routes": r.routes,
             "sources": r.sources,
             "unread": r.unread,
-            "unread_picture_page": picture_page,
+            "checks": self._checks,
             "seconds": max(0.1, round(r.seconds, 1)),
             "ocr_blocks": r.sources.get("ocr", 0),
             "ocr_available": r.ocr_available,
@@ -295,6 +293,49 @@ class Api:
             "model_choice": r.used.get("choice"),
             "route_reason": r.used.get("route_reason"),
         }
+
+    def _locations(self, path, doc):
+        groups = result_image.locations(doc)
+        # Folder results outlive each document. Keep only affected page text, never bitmaps.
+        text = {}
+        for group in groups:
+            position = group.pop("position")
+            if position is None:
+                continue
+            page = doc.pages[position]
+            token = uuid4().hex
+            group["token"] = token
+            text[page.index] = []
+            self._previews[token] = (path, doc.sha256, doc.format, page, text[page.index])
+        if text:
+            for block in doc.blocks:
+                if block.page in text:
+                    lines = text[block.page]
+                    if block.cells:
+                        lines.extend("\t".join(cell.text for cell in row) for row in block.cells)
+                    elif block.text:
+                        lines.append(block.text)
+        return groups
+
+    def preview(self, token: str) -> dict | None:
+        # Never accept a path or a page number from the view. Serialize PDFium with OCR.
+        if not isinstance(token, str) or token not in self._previews:
+            return None
+        self._busy.acquire()
+        try:
+            if token not in self._previews:
+                return None
+            path, digest, fmt, page, lines = self._previews[token]
+            with path.open("rb") as source:
+                if hashlib.file_digest(source, "sha256").hexdigest() != digest:
+                    return None  # The original was replaced. Its old boxes would mislead.
+                source.seek(0)
+                with result_image.raster(source, page, fmt) as image:
+                    return {"image": result_image.image_uri(image), "text": "\n".join(lines)}
+        except Exception:
+            return None  # Missing, inaccessible or no longer renderable.
+        finally:
+            self._busy.release()
 
     def save(self, kind: str) -> dict | None:
         import webview
@@ -378,6 +419,8 @@ class Api:
         self._cancel.clear()
         self._forget_progress()
         self._result = None
+        self._checks = []
+        self._previews.clear()
         self._saved = None
         return True
 
@@ -430,7 +473,7 @@ class Api:
         try:
             result = batch.convert_folder(
                 folder, self._start_batch_file, self._progress, self._cancel, language=self._language,
-                model=self._menu_choice(),
+                model=self._menu_choice(), locations=self._locations,
             )
             files = [item["output"] for item in result.items if "output" in item]
             token = None
@@ -465,6 +508,8 @@ class Api:
             if self._cancel.is_set():
                 # Unpaginated formats may complete without reaching a cancel checkpoint.
                 raise engine.Cancelled()
+            if result.kind == "ok":
+                self._checks = self._locations(path, result.doc)
             self._result = result
             self._forget_progress()
             payload = {"kind": result.kind}
